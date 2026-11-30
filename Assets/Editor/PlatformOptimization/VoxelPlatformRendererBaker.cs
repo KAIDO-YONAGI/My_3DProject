@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Core.Scripts.VoxelPlatform.Authoring;
+using Core.Scripts.VoxelPlatform.Baking;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

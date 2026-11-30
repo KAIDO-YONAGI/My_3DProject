@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Core.Scripts.VoxelPlatform.Authoring;
+using Core.Scripts.VoxelPlatform.Baking;
 using Core.Scripts.VoxelPlatform.Data;
 using Core.Scripts.VoxelPlatform.Destruction;
 using Core.Scripts.VoxelPlatform.Fragments;

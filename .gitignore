@@ -38,6 +38,10 @@ Thumbs.db
 /Assets/Plugins/AddressableAssetsData/link.xml
 /Assets/Plugins/AddressableAssetsData/link.xml.meta
 
+# Addressables 编辑器在默认路径生成的重复配置，正式配置位于 Plugins/AddressableAssetsData
+/Assets/AddressableAssetsData/
+/Assets/AddressableAssetsData.meta
+
 # Local-only push helper (lives outside the repo on each machine)
 scripts/push.sh
 /push.sh

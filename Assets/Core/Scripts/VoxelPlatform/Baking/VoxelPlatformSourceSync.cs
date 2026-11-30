@@ -8,13 +8,22 @@ using System.IO;
 using UnityEditor;
 #endif
 
-namespace Core.Scripts.VoxelPlatform.Authoring
+namespace Core.Scripts.VoxelPlatform.Baking
 {
     /// <summary>维护编辑布局的源方块状态，并把它同步到运行索引。</summary>
+    /// <remarks>
+    /// 编辑布局是平台层级里保留源组件的那份方块集合，方块的初始启停、局部矩阵和渲染配置只从源组件读取。
+    /// 菜单重建、烘焙和检测到布局移动时都由这里重新采集；运行期只检查已登记方块的启停与移动，不遍历整棵层级。
+    /// 采集把源渲染关闭，显示交给合并表面；清除运行状态时按采集前的原值恢复。
+    /// 网格合并、分块碰撞与烘焙落盘分别由网格构建器、碰撞构建器和烘焙入口负责。
+    /// </remarks>
     public class VoxelPlatformSourceSync
     {
+        // 平台根组件：采集范围限定在它的层级内，平台局部空间也取自它。
         private readonly VoxelPlatformRenderer owner;
+        // 采集结果的登记目标，运行期查询与重建都从这张表出发。
         private readonly VoxelPlatformBlockTable blocks;
+        // 启停变化按分块归并，由运行时统一重建受影响的表面与碰撞。
         private readonly VoxelPlatformChunkUpdates chunkUpdates;
         // 启停同步复用同一缓冲，轮询不再分配临时列表。
         private readonly List<VoxelPlatformBlock> changedBlocks = new();
@@ -22,6 +31,10 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         /// <summary>当前索引是否来自保留源组件的编辑布局。</summary>
         public bool HasSourceBlocks { get; private set; }
 
+        /// <summary>绑定平台、运行方块表与分块更新器。</summary>
+        /// <param name="owner">平台根组件，采集范围限定在它的层级内。</param>
+        /// <param name="blocks">接收采集结果的运行方块表。</param>
+        /// <param name="chunkUpdates">启停变化时登记待重建分块的归并器。</param>
         public VoxelPlatformSourceSync(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks,
             VoxelPlatformChunkUpdates chunkUpdates)
         {
@@ -31,10 +44,14 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         }
 
         /// <summary>从保留源组件的编辑布局重新收集并登记方块。</summary>
+        /// <remarks>平台层级内每个通过统一条件的源方块登记一条记录，记录局部矩阵、落格、分块与渲染配置；
+        /// 采集同时关闭源渲染，避免源 Cube 与合并表面重复绘制。</remarks>
         public void IndexSourceBlocks()
         {
             HasSourceBlocks = false;
+            // 平台变换只取一次逆，每块矩阵都在平台局部空间里计算。
             Matrix4x4 worldToLocal = owner.transform.worldToLocalMatrix;
+            // 包含未激活对象：布局里预先关闭的方块也是初始状态的一部分，漏采后运行期无法恢复。
             foreach (MeshFilter filter in owner.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (!TryGetSourceRenderer(filter, out MeshRenderer renderer)) continue;
@@ -83,6 +100,8 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         }
 
         /// <summary>编辑布局是否保留符合采集条件的源方块。</summary>
+        /// <param name="owner">平台根组件，检查范围限定在它的层级内。</param>
+        /// <returns>至少存在一个通过统一条件的源方块时为 true。</returns>
         public static bool HasSourceGeometry(VoxelPlatformRenderer owner)
         {
             // 源对象全部跳过时使用已有烘焙结果，保留对象继续走自身的渲染与碰撞。
@@ -92,6 +111,11 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         }
 
         /// <summary>按统一的网格与材质条件识别源方块，并取得对应渲染组件。</summary>
+        /// <remarks>条件来自合并表面的约定：一块一个材质、网格可读以便生成可见面变体、不参与光照烘焙。
+        /// 排除标记内的对象保留自身的渲染与碰撞，不参与合并。</remarks>
+        /// <param name="filter">平台层级内扫描到的网格对象。</param>
+        /// <param name="renderer">通过条件时对应的渲染组件，不通过时为空。</param>
+        /// <returns>该对象是否作为源方块参与采集与合并。</returns>
         public static bool TryGetSourceRenderer(MeshFilter filter, out MeshRenderer renderer)
         {
             renderer = null;
@@ -108,6 +132,10 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         }
 
         /// <summary>同步源方块的启停与移动；返回 true 表示需要整体重建。</summary>
+        /// <remarks>只检查已登记方块，不遍历层级。启停变化按分块归并后就地重建；
+        /// 源方块被移动时落格记录失效，只能整体重建。</remarks>
+        /// <returns>true 表示有方块的局部矩阵发生变化，运行状态需要整体重建；
+        /// false 表示启停变化已就地应用，或这一轮没有变化。</returns>
         public bool PollAndApply()
         {
             // 脏分块每轮重新累积，上一轮的结果不能带进来。
@@ -150,6 +178,7 @@ namespace Core.Scripts.VoxelPlatform.Authoring
         }
 
         /// <summary>恢复源渲染状态并清除源布局标记。</summary>
+        /// <remarks>恢复依赖方块记录里的源组件引用，必须在方块表清空之前调用。</remarks>
         public void Reset()
         {
             // 恢复源渲染状态，编辑视图才能重新显示被合并表面顶替的源 Cube。
@@ -158,18 +187,27 @@ namespace Core.Scripts.VoxelPlatform.Authoring
             HasSourceBlocks = false;
         }
 
+        /// <summary>按采集前的原值恢复单个方块的源渲染开关。</summary>
+        /// <param name="block">方块记录；没有源组件引用时跳过。</param>
         private static void RestoreSourceRendering(VoxelPlatformBlock block)
         {
             if (block.Renderer) block.Renderer.forceRenderingOff = block.OriginalForceOff;
         }
 
         /// <summary>编辑期以源组件的启停作为唯一真相；原本就关闭的渲染不参与显示。</summary>
+        /// <param name="block">已采集的方块记录，源组件引用可能为空。</param>
+        /// <returns>该方块在布局中处于显示状态时为 true。</returns>
         private static bool IsSourceBlockActive(VoxelPlatformBlock block)
         {
             return block.Object && block.Renderer && block.Object.activeInHierarchy &&
                 block.Renderer.enabled && !block.OriginalForceOff;
         }
 
+        /// <summary>取方块对应的碎块来源 Prefab。</summary>
+        /// <remarks>编辑器里先取 Cube 的原始资源对象，再换成同目录的纯碎块 Prefab，
+        /// 剥离源层级后记录里的引用仍然有效。</remarks>
+        /// <param name="intact">源方块的 Intact 变换。</param>
+        /// <returns>可碎方块的碎块 Prefab；不可碎方块返回空。</returns>
         private static GameObject FindPrefab(Transform intact)
         {
             Transform container = FindContainer(intact);
@@ -183,15 +221,22 @@ namespace Core.Scripts.VoxelPlatform.Authoring
             return source;
         }
 
+        /// <summary>取带 Fragments 子节点的 Cube 容器。</summary>
+        /// <remarks>父级不挂 Fragments 子节点说明这块 Cube 不可碎，返回空让上层退回整块矩阵。</remarks>
+        /// <param name="intact">源方块的 Intact 变换。</param>
+        /// <returns>可碎方块的 Cube 容器；不可碎方块返回空。</returns>
         private static Transform FindContainer(Transform intact)
         {
-            // 父级不挂 Fragments 子节点说明这块 Cube 不可碎，返回空让上层退回整块矩阵。
             Transform container = intact ? intact.parent : null;
             return container && container.Find("Fragments") ? container : null;
         }
 
 #if UNITY_EDITOR
-        // 烘焙记录指向同目录的纯碎块 Prefab：Cube_stone → Fragments_stone。
+        /// <summary>按命名约定取同目录的纯碎块 Prefab。</summary>
+        /// <remarks>烘焙记录指向同目录的纯碎块 Prefab，例如 Cube_stone 对应 Fragments_stone。
+        /// 名称不符合 Cube_ 约定或纯碎块 Prefab 缺失时退回原 Cube，旧资源仍能完成烘焙。</remarks>
+        /// <param name="cubePrefab">Cube 资源的原始对象。</param>
+        /// <returns>对应的纯碎块 Prefab，或原 Cube。</returns>
         private static GameObject PureFragmentPrefab(GameObject cubePrefab)
         {
             string path = AssetDatabase.GetAssetPath(cubePrefab);

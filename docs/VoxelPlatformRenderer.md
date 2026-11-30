@@ -25,7 +25,7 @@
 
 组件里的 `bakedBlocks` 记录每块的位置、矩阵、资源与初始状态；`bakedChunks` 记录每个分块的表面、碰撞对象及网格引用。启用时把方块记录复制为运行状态，破坏修改副本；重新加载烘焙状态会复原布局。
 
-代码：[平台入口与生命周期](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L45)、[数据结构](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L67)、[排除区域识别](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformSourceSync.cs)。
+代码：[平台入口与生命周期](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L45)、[数据结构](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L67)、[排除区域识别](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)。
 
 ### 常驻服务与运行期配置
 
@@ -35,7 +35,7 @@
 
 `VoxelPlatformDestruction` 集中序列化本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限。组件订阅注册与场景卸载事件，自己持有跨场景平台注册表，执行射线与区域查询及同步破坏编排；每个平台的方块表、索引、网格与碰撞构建器、碎块池保存在其 `VoxelPlatformRuntime` 中。
 
-`Authoring/VoxelPlatformSourceSync` 负责源布局采集、源启停同步、渲染恢复和纯碎块 Prefab 解析，采集时直接登记方块表。命中反查由 `VoxelPlatformRuntime.TryGetBlockPosition` 根据 Collider 所属分块解析，批量破坏直接更新本平台方块状态、碎块和受影响分块。
+`Baking/VoxelPlatformSourceSync` 负责源布局采集、源启停同步、渲染恢复和纯碎块 Prefab 解析，采集时直接登记方块表。命中反查由 `VoxelPlatformRuntime.TryGetBlockPosition` 根据 Collider 所属分块解析，批量破坏直接更新本平台方块状态、碎块和受影响分块。
 
 对象池与合并缓冲的容量在网格构建器、碰撞构建器、碎块池与合并缓冲创建时读取管理器设置。射线缓冲容量在 `VoxelPlatformDestruction` 初始化时取得，首次查询时按初始容量分配，扩容不超过配置上限；上限容量仍填满时读取完整命中结果。本地攻击配置在每次 `DestroyFromAim` 调用时读取，显式接口使用调用方参数。方块表登记方块记录时断言网格与材质必填，构建与破坏链路直接使用这两个字段。
 
@@ -74,7 +74,7 @@
 
 实现边界：剔面通过替换三角形索引完成，保留原顶点属性；视觉没有做贪心面合并。碰撞使用完整方块网格，与剔面后的视觉网格分别生成，Collider 数量减少也不等于碰撞三角形同步减少。
 
-代码：[视觉合批](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L92)、[剔面与变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L85)、[碰撞合并](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L109)、[烘焙生成](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformBaking.cs#L14)、[源层级清理](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L171)。
+代码：[视觉合批](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L92)、[剔面与变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L85)、[碰撞合并](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L109)、[烘焙生成](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L14)、[源层级清理](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L171)。
 
 ## 3. 性能参数：来源、计算与优化归属
 
@@ -166,7 +166,7 @@
 | 剔除标记耗时 | Renderer 数量与包围盒范围随合批下降 | 性能文档第 3 节 |
 | `Physics.Simulate`、粗筛 | 每个非空分块合并成一个非凸 `MeshCollider` | [分块碰撞](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L78) |
 | 破坏帧的重建成本 | 脏分块去重、网格变体缓存、表面与网格对象池 | [脏分块](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[对象池](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L220) |
-| 冷启动的几何计算 | 编辑器烘焙提前完成采集、剔面与合并 | [烘焙入口](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformBaking.cs#L14) |
+| 冷启动的几何计算 | 编辑器烘焙提前完成采集、剔面与合并 | [烘焙入口](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L14) |
 | 托管分配 | 分组字典、实例数组与合并网格按轮复用 | [复用容器](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L26) |
 
 ### 3.5 不受影响与容易混淆的部分
@@ -200,9 +200,9 @@
 
 位置键是 `RoundToInt(局部中心 × PositionPrecision)`；分块键是各轴分别计算 `FloorToInt(局部中心 / ChunkSize)`。前者把小数中心量化为整数键，后者确定重建范围，尺寸单位属于平台局部空间。常量取值见 [VoxelPlatformGeometry.cs](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L12)。
 
-这些键都是 `Vector3Int`，与 GameObject 名称无关。烘焙方块没有逐块对象引用，通过位置键找到的是方块记录；分块级的视觉和碰撞对象由烘焙分块记录引用。按中心查询先查 `Occupied`，未命中再检查所属局部 chunk 的方块记录，以覆盖已破坏或不参与遮挡的方块。攻击另有世界 XZ chunk 列索引，按破坏中心邻接扩展候选。运行状态由平台根目录的 `VoxelPlatformRuntime` 编排并执行命中解析与批量破坏。方块表归 `Data/`，分块更新和合并缓冲归 `Rendering/`，破坏候选筛选归 `Destruction/`，源对象同步与烘焙归 `Authoring/`。
+这些键都是 `Vector3Int`，与 GameObject 名称无关。烘焙方块没有逐块对象引用，通过位置键找到的是方块记录；分块级的视觉和碰撞对象由烘焙分块记录引用。按中心查询先查 `Occupied`，未命中再检查所属局部 chunk 的方块记录，以覆盖已破坏或不参与遮挡的方块。攻击另有世界 XZ chunk 列索引，按破坏中心邻接扩展候选。运行状态由平台根目录的 `VoxelPlatformRuntime` 编排并执行命中解析与批量破坏。方块表归 `Data/`，分块更新和合并缓冲归 `Rendering/`，破坏候选筛选归 `Destruction/`，源对象同步与烘焙归 `Baking/`。
 
-代码：[采集矩阵和键](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformSourceSync.cs)、[运行表与查找](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L10)。
+代码：[采集矩阵和键](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[运行表与查找](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L10)。
 
 ### 命中解析与局部重建
 
@@ -266,7 +266,7 @@
 
 移动或旋转**平台根**，所有局部数据和子对象一起跟随，无须重烘。改变参与烘焙的单块布局，需要重新烘焙。`CombinedSurface`、`CombinedCollision` 是生成结果，直接移动它们会破坏网格与方块记录的对应关系。
 
-代码：[Prefab 与场景烘焙入口](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L15)、[输入筛选](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformSourceSync.cs)、[整体替换记录](../Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformBaking.cs#L29)。
+代码：[Prefab 与场景烘焙入口](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L15)、[输入筛选](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[整体替换记录](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L29)。
 
 ## 6. 接入破坏与碎块表现
 

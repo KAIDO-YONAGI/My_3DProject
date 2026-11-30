@@ -44,7 +44,7 @@
 - `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`
 - `Assets/Core/Scripts/VoxelPlatform/Destruction/`
 - `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs`
-- `Assets/Core/Scripts/VoxelPlatform/Authoring/`
+- `Assets/Core/Scripts/VoxelPlatform/Baking/`
 - `Assets/Core/Scripts/Scene/`
 - `Assets/Core/SO/`
 - `Assets/Core/Prefabs/Characters/`

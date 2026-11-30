@@ -367,7 +367,7 @@ public class VoxelPlatformRendererTests
         if (excludeChild)
         {
             Type exclusionType = Type.GetType(
-                "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformBakeExclusion, Assembly-CSharp");
+                "Core.Scripts.VoxelPlatform.Baking.VoxelPlatformBakeExclusion, Assembly-CSharp");
             retained.AddComponent(exclusionType);
         }
         else retainedRenderer.sharedMaterial = null;
@@ -805,7 +805,7 @@ public class VoxelPlatformRendererTests
             "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformChunkUpdates",
             "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformCombineBuffer",
             "Core.Scripts.VoxelPlatform.Destruction.VoxelPlatformDestructionTargeting",
-            "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformSourceSync"
+            "Core.Scripts.VoxelPlatform.Baking.VoxelPlatformSourceSync"
         };
         foreach (string typeName in typeNames)
         {
@@ -1289,7 +1289,7 @@ public class VoxelPlatformRendererTests
     private GameObject AddEditableRegion(Vector3 position)
     {
         Type exclusionType = Type.GetType(
-            "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformBakeExclusion, Assembly-CSharp");
+            "Core.Scripts.VoxelPlatform.Baking.VoxelPlatformBakeExclusion, Assembly-CSharp");
         Assert.That(exclusionType, Is.Not.Null, "可编辑区域需要显式排除烘焙的标记。");
         var group = new GameObject("CenterDisk");
         group.transform.SetParent(root.transform, false);
