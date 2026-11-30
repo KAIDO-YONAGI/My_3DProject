@@ -19,6 +19,8 @@ namespace Core.Scripts.Character
             Debug.Assert(playerSpawnEvent != null,
                 $"{nameof(playerSpawnEvent)} 未指定：加载完成后不会响应出生位置。", this);
             movementCollider = GetComponent<CharacterController>();
+            Debug.Assert(movementCollider != null,
+                $"{nameof(movementCollider)} 未配置：出生位置传送时无法停用 CharacterController，玩家不会移动到出生点。", this);
         }
 
         private void OnEnable()
@@ -43,10 +45,10 @@ namespace Core.Scripts.Character
                 if (!identity.isLocalPlayer) return;
             }
 
-            bool colliderWasEnabled = movementCollider != null && movementCollider.enabled;
-            if (movementCollider != null) movementCollider.enabled = false;
+            bool colliderWasEnabled = movementCollider.enabled;
+            movementCollider.enabled = false;
             transform.position = position;
-            if (movementCollider != null) movementCollider.enabled = colliderWasEnabled;
+            movementCollider.enabled = colliderWasEnabled;
         }
     }
 }

@@ -288,9 +288,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             if (inputBindings == null) return;
             foreach (var binding in inputBindings)
             {
-                bool pressed = binding.action != null
-                               && binding.action.action != null
-                               && binding.action.action.WasPressedThisFrame();
+                bool pressed = binding.action.action.WasPressedThisFrame();
                 inputState[binding.canvas] = inputState[binding.canvas] || pressed;
             }
         }
@@ -426,12 +424,9 @@ namespace Core.Scripts.UI.SystemCanvasManagers
         {
             focusStack.Clear();
 
-            if (toggleCanvasEvents != null)
+            foreach (var eventSO in toggleCanvasEvents)
             {
-                foreach (var eventSO in toggleCanvasEvents)
-                {
-                    eventSO.RaiseToggleCanvasEvent(false);
-                }
+                eventSO.RaiseToggleCanvasEvent(false);
             }
 
             ResetInputState();

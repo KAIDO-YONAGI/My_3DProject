@@ -168,10 +168,8 @@ namespace Core.Scripts.Inventory
             Loot loot = Instantiate(lootPrefab,
                 origin.position + Vector3.up * dropHeight, Quaternion.identity);
 
-            // 掉落物随当前玩法场景卸载；场景框架未就绪时退回活动场景。
-            UnityEngine.SceneManagement.Scene scene = SceneChanger.Instance != null
-                ? SceneChanger.Instance.GetCurrentScene()
-                : SceneManager.GetActiveScene();
+            // 掉落物随当前玩法场景卸载。
+            UnityEngine.SceneManagement.Scene scene = SceneChanger.RequiredInstance.GetCurrentScene();
             SceneManager.MoveGameObjectToScene(loot.gameObject, scene);
             loot.Initialize(item, quantity);
         }

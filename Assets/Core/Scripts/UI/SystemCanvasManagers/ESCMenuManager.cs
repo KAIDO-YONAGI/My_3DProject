@@ -53,6 +53,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
 
         private void OnESC(bool state)
         {
+            // _currentScene 为 null 表示首次场景加载完成事件尚未到达，此时不响应 ESC 开关。
             if (_currentScene == null || _currentScene.sceneType == SceneType.Menu) return;
             if (state)
             {

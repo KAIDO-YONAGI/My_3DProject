@@ -294,11 +294,8 @@ namespace Core.Scripts.Audio
 
             // 结束播放器的等待协程后再入队，避免等待结束回调再次归还同一实例。
             audioPlayer.StopAllCoroutines();
-            if (audioPlayer.gameObject != null)
-            {
-                audioPlayer.gameObject.SetActive(false);
-                audioPlayer.transform.SetParent(transform);
-            }
+            audioPlayer.gameObject.SetActive(false);
+            audioPlayer.transform.SetParent(transform);
 
             availableAudioPlayers.Enqueue(audioPlayer);
         }

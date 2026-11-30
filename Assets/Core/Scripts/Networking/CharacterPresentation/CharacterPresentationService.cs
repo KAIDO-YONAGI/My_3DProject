@@ -27,10 +27,10 @@ namespace Core.Scripts.Networking.CharacterPresentation
         /// </summary>
         public void ApplyCharacter(CharacterIdSync player, int requestedCharacterId)
         {
-            bool isLocalPlayer = player != null && player.IsLocalPlayerCharacter;
+            bool isLocalPlayer = player.IsLocalPlayerCharacter;
             GameObject prefab;
             bool hasPrefab = manager.TryGetCharacterPrefab(requestedCharacterId, out prefab);
-            if (player == null || !manager.isActiveAndEnabled || !hasPrefab)
+            if (!manager.isActiveAndEnabled || !hasPrefab)
             {
 #if UNITY_EDITOR
                 Debug.LogWarning(
@@ -41,8 +41,8 @@ namespace Core.Scripts.Networking.CharacterPresentation
             }
 
             // 生命周期回调与 SyncVar hook 共用缓存；身份变化且资源相同时仅刷新相机配置。
+            // Instance 为空属销毁期运行时状态：实例已被销毁但状态尚未移除。
             if (presentations.TryGetValue(player, out CharacterPresentationState currentInstance)
-                && currentInstance != null
                 && currentInstance.Instance != null
                 && currentInstance.CharacterId == requestedCharacterId
                 && currentInstance.SourcePrefab == prefab)
@@ -77,14 +77,6 @@ namespace Core.Scripts.Networking.CharacterPresentation
             characterInstance.transform.localScale = Vector3.one;
 
             CharacterVisual visual = characterInstance.GetComponent<CharacterVisual>();
-            if (visual == null)
-            {
-                Object.Destroy(characterInstance);
-#if UNITY_EDITOR
-                Debug.LogError($"角色 {requestedCharacterId} 的实例缺少 CharacterVisual。", characterInstance);
-#endif
-                return;
-            }
 
             // 替换旧实例：先解除旧视觉的动画与输入绑定，再销毁它。
             RemoveCharacter(player);
@@ -116,10 +108,10 @@ namespace Core.Scripts.Networking.CharacterPresentation
             // 先解除引用，再销毁这些引用所属的视觉实例。
             player.PlayerController.UnbindModel();
 
-            if (presentations.TryGetValue(player, out CharacterPresentationState presentation)
-                && presentation != null)
+            if (presentations.TryGetValue(player, out CharacterPresentationState presentation))
             {
                 RemoveGameplayModule(presentation);
+                // Instance 为空属销毁期运行时状态：实例已被销毁但状态尚未移除。
                 if (presentation.Instance != null)
                 {
                     presentation.Instance.SetActive(false);
@@ -188,9 +180,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
                 presentation.GameplayModule = instance.GetComponent<GameplayModule>();
             }
 
-            Transform aimSource = presentation.Visual.InputCamera != null
-                ? presentation.Visual.InputCamera.transform
-                : null;
+            Transform aimSource = presentation.Visual.InputCamera.transform;
             presentation.GameplayModule.Bind(player.transform, aimSource);
         }
 

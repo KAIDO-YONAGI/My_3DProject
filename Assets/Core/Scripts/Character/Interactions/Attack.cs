@@ -67,7 +67,7 @@ namespace Core.Scripts.Character.Interactions
         {
             if (targetPlayerRoot != null) playerRoot = targetPlayerRoot;
             if (targetAimSource != null) aimSource = targetAimSource;
-            characterIdentity = playerRoot != null ? playerRoot.GetComponent<NetworkIdentity>() : null;
+            characterIdentity = playerRoot.GetComponent<NetworkIdentity>();
         }
 
         // 必填引用只校验一次：缺失时按字段名断言，订阅点直接解引用。
@@ -184,9 +184,7 @@ namespace Core.Scripts.Character.Interactions
         /// <summary>补回相机位于角色身后的距离，使可感知攻击距离从角色位置起算。</summary>
         private float ResolveMaxDistance()
         {
-            float originDistance = playerRoot != null
-                ? Vector3.Distance(aimSource.position, playerRoot.position)
-                : 0f;
+            float originDistance = Vector3.Distance(aimSource.position, playerRoot.position);
             return originDistance + reachDistance;
         }
 

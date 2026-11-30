@@ -71,7 +71,7 @@ namespace Core.Scripts.Character.Presentation
         /// </summary>
         public void Apply()
         {
-            if (!initialized || !CanFollow(hairRigRoot))
+            if (!initialized)
             {
                 return;
             }

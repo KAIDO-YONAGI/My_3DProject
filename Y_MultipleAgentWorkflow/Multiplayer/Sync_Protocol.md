@@ -121,7 +121,7 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 ```text
 本地攻击
-  → 本地 VoxelPlatformDestruction.Instance 按射线命中立即结算
+  → 本地 VoxelPlatformDestruction.RequiredInstance 按射线命中立即结算
   → 本地 Attack 直接调用缓存的 NetworkDestructionManager.CommandAttack
   → 本地 Attack 在回路末尾发布 DestructionEventSO
   → 服务器

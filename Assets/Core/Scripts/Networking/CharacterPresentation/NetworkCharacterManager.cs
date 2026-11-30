@@ -83,6 +83,32 @@ namespace Core.Scripts.Networking.CharacterPresentation
 
             Debug.Assert(gameplayModulePrefab != null,
                 $"{nameof(gameplayModulePrefab)} 未指定：本地玩家不会装配玩法模块。", this);
+            Debug.Assert(standalonePlayer != null,
+                $"{nameof(standalonePlayer)} 未配置：单机角色不会随表现模式启停，单机模式没有可玩角色。", this);
+            Debug.Assert(standaloneCameras != null,
+                $"{nameof(standaloneCameras)} 未配置：单机相机不会随表现模式启停。", this);
+            Debug.Assert(standaloneCameraControllers != null,
+                $"{nameof(standaloneCameraControllers)} 未配置：单机相机控制器不会随表现模式启停。", this);
+            Debug.Assert(standaloneListeners != null,
+                $"{nameof(standaloneListeners)} 未配置：单机 AudioListener 不会随表现模式启停。", this);
+
+            for (int index = 0; index < standaloneCameras.Length; index++)
+            {
+                Debug.Assert(standaloneCameras[index] != null,
+                    $"{nameof(standaloneCameras)}[{index}] 为空：该相机不会随表现模式启停。", this);
+            }
+
+            for (int index = 0; index < standaloneCameraControllers.Length; index++)
+            {
+                Debug.Assert(standaloneCameraControllers[index] != null,
+                    $"{nameof(standaloneCameraControllers)}[{index}] 为空：该相机控制器不会随表现模式启停。", this);
+            }
+
+            for (int index = 0; index < standaloneListeners.Length; index++)
+            {
+                Debug.Assert(standaloneListeners[index] != null,
+                    $"{nameof(standaloneListeners)}[{index}] 为空：该监听器不会随表现模式启停。", this);
+            }
         }
 
         private void OnEnable()
@@ -119,10 +145,8 @@ namespace Core.Scripts.Networking.CharacterPresentation
         /// <summary>检查角色编号是否配置了完整角色 Prefab，供客户端请求和服务器校验使用。</summary>
         public bool IsValidCharacterId(int requestedCharacterId)
         {
-            return characters != null
-                   && requestedCharacterId >= 0
-                   && requestedCharacterId < characters.Length
-                   && characters[requestedCharacterId] != null;
+            return requestedCharacterId >= 0
+                   && requestedCharacterId < characters.Length;
         }
 
         /// <summary>校验角色条目，返回远程角色表现的 Prefab。</summary>
@@ -222,19 +246,16 @@ namespace Core.Scripts.Networking.CharacterPresentation
             }
 
             // 编号与当前一致时沿用现有实例，避免重复装配重置相机轨道。
-            if (standalonePlayer != null && standaloneCharacterId == requestedCharacterId)
+            if (standaloneCharacterId == requestedCharacterId)
             {
                 return;
             }
 
             // 旧实例先停用，新旧实例不会同时持有活动的 AudioListener。
             GameObject previous = standalonePlayer;
-            Vector3 position = previous != null ? previous.transform.position : Vector3.zero;
-            Quaternion rotation = previous != null ? previous.transform.rotation : Quaternion.identity;
-            if (previous != null)
-            {
-                previous.SetActive(false);
-            }
+            Vector3 position = previous.transform.position;
+            Quaternion rotation = previous.transform.rotation;
+            previous.SetActive(false);
 
             GameObject characterInstance = Instantiate(prefab, position, rotation);
             // 实例名沿用场景单机角色的命名，层级中可直接辨认当前角色。
@@ -251,10 +272,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
             standaloneListeners = visual.Listeners;
 
             // 旧实例已无引用，销毁时一并释放它的输入与光标占用。
-            if (previous != null)
-            {
-                Destroy(previous);
-            }
+            Destroy(previous);
 
             // 单机表现下新实例保持启用，相机、控制器和监听器与实例同步生效。
             SetStandalonePlayerEnabled(true);
@@ -279,7 +297,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
         // 角色现由场景序列化引用提供，停用后仍可直接访问，不再执行全局查找。
         private void SetStandalonePlayerEnabled(bool state)
         {
-            if (standalonePlayer != null && standalonePlayer.activeSelf != state)
+            if (standalonePlayer.activeSelf != state)
             {
                 standalonePlayer.SetActive(state);
             }
@@ -291,26 +309,17 @@ namespace Core.Scripts.Networking.CharacterPresentation
         {
             foreach (UnityEngine.Camera characterCamera in standaloneCameras)
             {
-                if (characterCamera != null)
-                {
-                    characterCamera.enabled = state;
-                }
+                characterCamera.enabled = state;
             }
 
             foreach (ThirdPersonCamera cameraController in standaloneCameraControllers)
             {
-                if (cameraController != null)
-                {
-                    cameraController.enabled = state;
-                }
+                cameraController.enabled = state;
             }
 
             foreach (AudioListener listener in standaloneListeners)
             {
-                if (listener != null)
-                {
-                    listener.enabled = state;
-                }
+                listener.enabled = state;
             }
         }
     }

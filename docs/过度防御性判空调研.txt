@@ -1,0 +1,102 @@
+# 调用点过度防御判空审查
+
+**审查标准**：[RULES.md](Y_MultipleAgentWorkflow/RULES.md#L47-L49) 第 47–49 行与 [Composition_Guide.md](Y_MultipleAgentWorkflow/Architecture/Composition/Composition_Guide.md) 的 §2.2、§2.3、§2.4、§2.5、§3.1、§3.2、§3.4、§3.6。
+
+**审查范围与方法**：[Assets/Core/Scripts/](Assets/Core/Scripts) 下 105 个 .cs 加 [Assets/Editor/](Assets/Editor) 下 2 个，共 107 个文件全部逐文件核对，约 330 处判空/断言点；[Assets/Tests/](Assets/Tests) 的 13 个 .cs 未纳入（测试装配不是运行时调用点）。每条候选都回读当前源码核对行号与校验位置，只读审查，未修改任何文件，未运行 Unity。
+
+**结论**：确认过度防御 21 项（P2 应修 10 项、P3 低风险 11 项，无 P0/P1），另有 4 项边界存疑。问题集中在三类：必填引用只判空不断言、已断言字段上的残留判空、初始化回落或就绪标记之后的不可达守卫。未发现 `Instance?.Method()`，订阅/退订点没有“非空才订阅”。
+
+## P2 应修（10 项）
+
+| 位置 | 判空内容与不应判空的依据 | 建议 |
+|---|---|---|
+| [NetworkCharacterManager.cs:225](Assets/Core/Scripts/Networking/CharacterPresentation/NetworkCharacterManager.cs#L225)（另 :232-234、:254、:282） | `standalonePlayer` 是必填场景引用：`PersistentScene` 已接线（[PersistentScene.unity:2160](Assets/Core/Scenes/PersistentScene.unity#L2160)），[Multiplayer_Guide.md:92](Y_MultipleAgentWorkflow/Multiplayer/Multiplayer_Guide.md#L92) 要求新增场景组件必须显式配置，[Project_Guide.md:294](Y_MultipleAgentWorkflow/Project/Project_Guide.md#L294) 同义，[MultiplayerSceneConfigurationTests.cs:16-31](Assets/Tests/Editor/MultiplayerSceneConfigurationTests.cs#L16-L31) 按非空断言；`ValidateReferences`（:73-86）未断言。缺失时单机角色/相机静默不切换 | 补 `Debug.Assert(standalonePlayer != null, ...)`，删除五处判空 |
+| [NetworkCharacterManager.cs:294](Assets/Core/Scripts/Networking/CharacterPresentation/NetworkCharacterManager.cs#L294)、:302、:310 | `standaloneCameras`/`standaloneCameraControllers`/`standaloneListeners` 的三个循环逐元素判空后静默跳过（§3.6）；`ValidateReferences` 未断言这三个数组；运行期替换来源 `CharacterVisual.TryValidate` 已保证元素非空（[CharacterVisual.cs:86-94](Assets/Core/Scripts/Character/Presentation/CharacterVisual.cs#L86-L94)） | 按集合语义断言已配置元素，删除循环内判空 |
+| [UIManager.cs:429](Assets/Core/Scripts/UI/SystemCanvasManagers/UIManager.cs#L429) | `toggleCanvasEvents` 已在单例初始化钩子断言容器非空且逐元素非空（:71-78）；同文件 :232 已直接 `foreach`。发布构建断言剥离后此分支会静默跳过画布复位 | 删除容器判空，直接遍历 |
+| [UIManager.cs:291-293](Assets/Core/Scripts/UI/SystemCanvasManagers/UIManager.cs#L291-L293) | `binding.action`、`binding.action.action` 已在 `ValidateReferences`（:89）断言，`CollectInputBindingRequests` 每帧又二次判空；同函数 :294 已直接解引用 `binding.canvas` | 改为 `binding.action.action.WasPressedThisFrame()` |
+| [NetworkCharacterManager.cs:122](Assets/Core/Scripts/Networking/CharacterPresentation/NetworkCharacterManager.cs#L122)、:125 | `characters` 容器与元素已在 `ValidateReferences`（:75-82）断言，`IsValidCharacterId` 仍判容器与元素 | 删除两处 null 判断，保留下标范围检查 |
+| [CharacterPresentationService.cs:30](Assets/Core/Scripts/Networking/CharacterPresentation/CharacterPresentationService.cs#L30)、:33 | `player` 唯一调用方 [CharacterIdSync.cs:151](Assets/Core/Scripts/Networking/Sync/CharacterIdSync.cs#L151) 传 `this`，恒非空；同文件 :117 也直接解引用 `player.PlayerController`。判空还使 :36 警告“缺少 Prefab 配置”与真实失败原因错位 | 删除 `player != null` 与 `player == null ||` |
+| [CharacterPresentationService.cs:80](Assets/Core/Scripts/Networking/CharacterPresentation/CharacterPresentationService.cs#L80) | 同一 prefab 根已在 :61-63 用 `GetComponent` + `TryValidate` 校验 `CharacterVisual`，实例根必然带同一组件；判空与销毁回退不可达 | 删除该判空分支 |
+| [CharacterPresentationService.cs:191](Assets/Core/Scripts/Networking/CharacterPresentation/CharacterPresentationService.cs#L191) | 该行只在本地玩家路径执行（:174 对远程已早退）；本地视觉的输入相机已由 `TryValidate(requireCamera:true)`（[CharacterVisual.cs:65-70](Assets/Core/Scripts/Character/Presentation/CharacterVisual.cs#L65-L70)）与 :213 的 `Debug.Assert` 保证非空，判空把缺失静默降级为 null 瞄准源 | 直接使用 `presentation.Visual.InputCamera.transform` |
+| [InitialLoad.cs:38](Assets/Core/Scripts/Scene/InitialLoad.cs#L38) | `persistentScenes` 元素已在 `ValidateReferences`（:24-31）断言，协程内仍“为空就跳过”；跳过后常驻场景静默缺失 | 删除 :38-39 判空 |
+| [InventoryManager.cs:172](Assets/Core/Scripts/Inventory/InventoryManager.cs#L172) | `SceneChanger.Instance != null` 的兜底不在 §2.4 允许暂缺清单；两个单例同在常驻层（[Scene_Guide.md:65](Y_MultipleAgentWorkflow/Scene/Scene_Guide.md#L65)），丢弃动作只发生在游戏内，不存在“场景框架未就绪”窗口；回退到活动场景反而写错场景 | 改 `SceneChanger.RequiredInstance.GetCurrentScene()`，删除 fallback |
+
+## P3 低风险（11 项）
+
+| 位置 | 问题 | 建议 |
+|---|---|---|
+| [AudioPlayerManager.cs:297](Assets/Core/Scripts/Audio/AudioPlayerManager.cs#L297) | 同方法 :290 已判 `audioPlayer == null` 并解引用 `audioPlayer.gameObject`，:297 的 `gameObject != null` 不可达 | 删除外层判空 |
+| [Attack.cs:70](Assets/Core/Scripts/Character/Interactions/Attack.cs#L70)、:187 | `playerRoot` 在 `Awake`（:58-59）已回落 `transform.root`/`transform`，Bind 里三元判空两分支等价；:187 的 `: 0f` 分支把缺失静默降级为 0 距离；同文件 `Awake`:60 对同一引用未判空 | 删除三元，直接解引用；如需容忍 Bind 早于 Awake，在 Bind 开头断言 |
+| [CharacterBoneFollower.cs:74](Assets/Core/Scripts/Character/Presentation/CharacterBoneFollower.cs#L74) | `initialized`（:40）已蕴含 `CanFollow` 成立，`LateUpdate` 每帧重复 `CanFollow` 的空引用与层级校验；Character 目录无运行期 `SetParent` 重挂发辫 | 改为只判 `!initialized`，校验留在 `Initialize`/`IsConfigured` |
+| [PlayerSpawnPointReceiver.cs:46-49](Assets/Core/Scripts/Character/PlayerSpawnPointReceiver.cs#L46-L49) | `movementCollider`（`Awake`:21 `GetComponent` 结果）在 4 行内判空 3 次，必填或可缺失语义均未断言/注释；Character_Guide 描述玩家根直接停用 `CharacterController` | 必填则在 `Awake` 断言并删三处判空；可缺失则注释缺失语义并只读一次 |
+| [VoxelPlatformCollisionBuilder.cs:115](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L115) | `source` 在 :90 赋值、:94 `instances.Count == 0` 提前返回后必然非空，三元兜底是死分支 | 改为 `child.layer = source.Layer;` |
+| [VoxelPlatformDestruction.cs:103](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L103)、:229 | `platform`/`platformId` 的唯一发布方 [VoxelPlatformRegister.cs:39-43](Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRegister.cs#L39-L43) 已断言且 :81 先解引用；`markers` 的唯一调用方 [VoxelPlatformDestructionTrigger.cs:79](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs#L79) 传自有 `List`，null 分支不可达（:103 的 `scene` 有效性判断保留） | 删除 `platform == null`、`platformId <= 0` 与 `markers == null` |
+| [VoxelPlatformBlockDestroyer.cs:32](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformBlockDestroyer.cs#L32) | `targets` 元素来自方块表与网络结算链路，恒非空，`block == null` 不可达且注释只解释 `!block.Active` | 删除 `block == null`，保留 `!block.Active` |
+| [CharacterPresentationService.cs:45](Assets/Core/Scripts/Networking/CharacterPresentation/CharacterPresentationService.cs#L45)、:120、:123 | `presentations` 字典值由本类创建、恒非空，两处 `!= null` 冗余；`presentation.Instance != null` 属销毁期运行时状态但无原因注释 | 删纯 C# 判空，保留的 `Instance` 判空补注释 |
+| [Loot.cs:83](Assets/Core/Scripts/Inventory/Loot.cs#L83) | `item` 是运行时注入且专用预制体可留空，判空本身合规，但字段注释（:21-22）只写用途，未写留空后的行为（§3.4） | 补“为空时不可拾取、不覆盖外观”的留空语义 |
+| [VoxelPlatformFragments.cs:46](Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L46) | `block.FragmentPrefab` 留空表示“该方块无碎块表现”，判空合规，但字段处（[VoxelPlatformData.cs:15-16](Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L15-L16)）未写留空语义 | 补注释或改为必填断言 |
+| [ESCMenuManager.cs:56](Assets/Core/Scripts/UI/SystemCanvasManagers/ESCMenuManager.cs#L56) | `_currentScene == null` 属首次场景加载完成前的运行时状态，判空保留正确，但缺少原因注释（§2.3） | 补一行注释说明 null 含义，保持判空 |
+
+## 边界/存疑（4 项）
+
+- [VoxelPlatformDestruction.cs:236](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L236) `if (!marker) continue;`：来源链路已断言元素非空，但 Unity 对象在销毁期可能变空。按运行时状态保留需注释理由，否则删除。
+- [AudioPlayerManager.cs:136](Assets/Core/Scripts/Audio/AudioPlayerManager.cs#L136) `cachedNetworkAudioPlayer != null`：本地玩家层级缺少该组件时远端音效静默失败；[Composition_Guide.md:71](Y_MultipleAgentWorkflow/Architecture/Composition/Composition_Guide.md#L71) 把 `NetworkAudioPlayer` 列为 Awake 校验入口，但 [NetworkAudioPlayer.cs](Assets/Core/Scripts/Networking/Sync/NetworkAudioPlayer.cs) 全文无 `Awake`/断言，必填性需先定文档与实现哪边为准。
+- [ICanvasManager.cs:101](Assets/Core/Scripts/UI/ICanvasManager.cs#L101) `canvas == null`：`ToggleCanvas` 默认方法在全工程只有定义没有调用方（`UIManager.ToggleCanvas` 是另一个私有方法），属死 API 内的死守卫；若保留该 API，应在实现方 `Awake` 断言 `Canvas` 引用。
+- 烘焙数据与运行时查询的静默跳过：[VoxelPlatformMeshBuilder.cs:73](Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L73)、[VoxelPlatformCollisionBuilder.cs:63](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L63)/:228 的 `!surface.Object` 与 [Attack.cs:147](Assets/Core/Scripts/Character/Interactions/Attack.cs#L147)/:168 的运行时查询判空。前两处注释声明是对不完整烘焙数据的兼容，后两处是单机/联机运行时状态，本次未按违规计。
+
+## 合规但容易被误判
+
+- `inputBindings` 六处容器判空（UIManager.cs:81/98/109/288/344/379）与 `mutexCanvases != null`（:225）属可选集合，§2.4 声明可留空，§3.4 要求保留判空。
+- [ThirdPersonCamera.cs:94](Assets/Core/Scripts/Camera/ThirdPersonCamera.cs#L94)、:114、:129、:139 的 `target` 判空：§2.3 明列运行时注入，由表现层 `SetTarget` 运行时替换。
+- `Instance != null` 的允许暂缺路径：UIManager.Report（:167）、[ICanvasManager.cs:97](Assets/Core/Scripts/UI/ICanvasManager.cs#L97)、[InventoryCanvasView.cs:57](Assets/Core/Scripts/Inventory/InventoryCanvasView.cs#L57)/:214、`CharacterIdSync.OnStopClient`，均在 §2.4 清单内或有销毁期注释。
+- SO 事件资产 11 处 `?.Invoke()` 与 CharacterVisual.cs:36/43、HealthView.cs:31、HierarchicalState.cs:99、VoxelPlatformRenderer.cs:58-60 的 `?.`：纯 C# 事件或普通 C# 对象，§3.1 允许。
+- 运行时状态判空：AudioPlayerManager.cs:158/267（对象池为空）、[FloatingSignboard.cs:45](Assets/Core/Scripts/Scene/FloatingSignboard.cs#L45)（`Camera.main`）、`NetworkClient.localPlayer` 等，§2.3。
+- [CharacterVisual.cs:46-84](Assets/Core/Scripts/Character/Presentation/CharacterVisual.cs#L46-L84) 的判空是 §2.2 指定的装配期校验入口（`TryValidate`），不是调用点防御。
+- [SceneChanger.cs:199](Assets/Core/Scripts/Scene/SceneChanger.cs#L199)/:255/:345、PersistentSceneRegistry、NetworkSpawnManager 的公共入口参数与框架生命周期校验，不按调用点防御计。
+
+## 说明
+
+- 范围外一行：[DeathTrigger.cs:14](Assets/Core/Scripts/Scene/DeathTrigger.cs#L14) 是相反的缺失校验（`playerDamagedEvent` 无断言、`StatsManager` 未用 `RequiredInstance`），不展开。
+- 文档差异一行：[Composition_Guide.md:71](Y_MultipleAgentWorkflow/Architecture/Composition/Composition_Guide.md#L71) 与 `NetworkAudioPlayer` 实现不一致，未修改文档。
+- 审查期间工作区出现未提交的资源变更（`PersistentScene.unity`、`AmountFont.asset`、`Prefabs/UI` → `Prefabs/Inventory` 迁移，mtime 13:33-13:34），均不涉及 .cs，不影响本次结论。
+- 行号以审查时工作区源码为准；未运行 Unity 编译或测试。
+
+
+对，上一轮在平台破坏这块报少了。重新逐文件核对后：该链路确认过度防御从 4 处增到 10 处，另有 7 处同一种兜底散落在各处、需要统一定性。
+
+## 新增：明确过度防御（6 处 / 5 项）
+
+| 位置 | 判空内容与判定依据 | 建议 |
+|---|---|---|
+| [VoxelPlatformRuntime.cs:105](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformRuntime.cs#L105)、[VoxelPlatformHitResolver.cs:17](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformHitResolver.cs#L17) | 同一个 `RaycastHit` 的 `hit.collider` 判了两次：Runtime:105 判完才调用，HitResolver 唯一调用点就是 Runtime:112。物理查询返回且在 `count` 内读取的命中恒带 collider，两处都是死守卫 | 删除两处 `!hit.collider`，collider 直接用于查 chunk 与 `IsChildOf` |
+| [VoxelPlatformDestruction.cs:265](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L265) | 候选来自 `RaycastNonAlloc`/`RaycastAll` 且在有效计数内，collider 恒非空，`!collider` 不可达 | 删除 `!collider` |
+| [VoxelPlatformDestructionTargeting.cs:109](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformDestructionTargeting.cs#L109) | `volumes == null` 不可达：唯一调用方 Runtime:125 传的是 `private readonly List<> volumes = new()`（Destruction.cs:72），且 `DestroyInRegions` 已先在 Destruction.cs:229 过滤 markers | 删除 null 判断，保留 `Count == 0` 与 `ChunkCount == 0` |
+| [VoxelPlatformFragments.cs:53](Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L53) | `if (!instance) return;` 不可达：`Take`（:133-148）只返回池内非销毁实例或 `Instantiate` 结果 | 删除该判断 |
+| [VoxelPlatformDestructionTrigger.cs:87](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs#L87) | `regions != null` 与两处既有保证重复：字段初始化 `Array.Empty<Collider>()`（:19），`ValidateReferences` 已在 :46 处理 null；使用点再判容器属 §3.6 禁止的容器二次判空 | 删除 `regions != null`，保留 `Length > 0` |
+
+上一轮已列的 4 处不变：[VoxelPlatformDestruction.cs:103](Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L103)、:229，[VoxelPlatformCollisionBuilder.cs:115](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L115)，[VoxelPlatformBlockDestroyer.cs:32](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformBlockDestroyer.cs#L32)。
+
+## 同一类兜底散落 7 处（需统一定性）
+
+`block.Mesh` / `block.Material` 的隐式判空在破坏与重建链路上各判各的：
+
+| 位置 | 代码 |
+|---|---|
+| [VoxelPlatformCollisionBuilder.cs:89](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L89) | `if (!block.Active \|\| !block.Mesh) continue;` |
+| [VoxelPlatformMeshBuilder.cs:104](Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L104) | `if (!block.Active \|\| !block.Mesh \|\| !block.Material) continue;` |
+| [VoxelPlatformDestructionTargeting.cs:43](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformDestructionTargeting.cs#L43) | `if (!block.Mesh) return;`（重建水平列索引时整块丢弃） |
+| [VoxelPlatformDestructionTargeting.cs:83](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformDestructionTargeting.cs#L83)、:146 | `if (!block.Active \|\| !block.Mesh) continue;` |
+| [VoxelPlatformHitResolver.cs:29](Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformHitResolver.cs#L29) | `if (!block.Active \|\| !block.Mesh) continue;` |
+| [VoxelPlatformBlockTable.cs:36](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformBlockTable.cs#L36) | `if (block.Mesh)`（不参与最大尺寸统计） |
+
+现行数据链路上 `Mesh`/`Material` 为空只可能来自不完整烘焙数据，而 [VoxelPlatformMeshBuilder.cs:64](Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L64)/:72/:82 的注释已声明支持旧烘焙数据。按 §3.6，元素为空应当断言而不是静默过滤；合理做法是二选一：把网格与材质定为必填，在烘焙完成或加载入口断言一次；或者把“旧数据允许缺网格/材质”写成正式留空语义，只保留一个校验点。目前 7 个调用点各自兜底，注释只说“缺网格/缺材质”，未说明空白来源。
+
+## 同链合法、不计为过度防御
+
+- `FindRegisteredPlatform` 的 `!platform`（Destruction.cs:162）、注册表项的 `!registered.Renderer`/:316、`:245` 的 `isActiveAndEnabled`：平台注册表属运行时状态（未注册、场景卸载、已销毁）。
+- [VoxelPlatformSourceSync.cs:51](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformSourceSync.cs#L51)/:92、[VoxelPlatformRuntime.cs:85](Assets/Core/Scripts/VoxelPlatform/Runtime/VoxelPlatformRuntime.cs#L85) 的 `block.Object`/`Renderer`/`Transform`：VoxelPlatformData.cs:11 注释声明源引用只在编辑布局存在。
+- `VoxelPlatformFragments` 的 `!instance`（:94/:108/:140）与 `FragmentBurst` 的 `!body`（:60/:88/:120）：对象池与预切片结构状态。
+- `VoxelPlatformDestructionTrigger.cs:63` 的 `gameStartEventSO`：Tooltip 已写留空语义，§3.4 合规。
+- `DestroyAt`/`DestroyFromRay` 的 `IsFinite` 校验（Destruction.cs:158/:182）：网络下行与公共入口的运行时输入校验。
+
+本次补充复核未修改任何 .cs。

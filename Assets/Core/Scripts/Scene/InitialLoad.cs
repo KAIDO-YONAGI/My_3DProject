@@ -18,7 +18,7 @@ namespace Core.Scripts.Scene
             StartCoroutine(LoadPersistentScenes());
         }
 
-        // 常驻场景清单是必填配置：缺失时按项断言，加载流程仍按现有条目继续。
+        // 常驻场景清单是必填配置：缺失时按项断言，加载流程直接使用已配置条目。
         private void ValidateReferences()
         {
             Debug.Assert(persistentScenes != null && persistentScenes.Count > 0,
@@ -27,7 +27,7 @@ namespace Core.Scripts.Scene
             for (int index = 0; index < persistentScenes.Count; index++)
             {
                 Debug.Assert(persistentScenes[index] != null,
-                    $"{nameof(persistentScenes)}[{index}] 为空：该条目会被跳过。", this);
+                    $"{nameof(persistentScenes)}[{index}] 为空：该条目会使常驻场景加载中断。", this);
             }
         }
 
@@ -35,9 +35,6 @@ namespace Core.Scripts.Scene
         {
             foreach (GameSceneSO sceneReference in persistentScenes)
             {
-                if (sceneReference == null)
-                    continue;
-
                 string sceneName = sceneReference.sceneName;
                 if (string.IsNullOrWhiteSpace(sceneName))
                 {

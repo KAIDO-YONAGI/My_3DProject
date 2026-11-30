@@ -18,7 +18,10 @@ namespace Core.Scripts.Inventory
         /// <summary>掉落物生成后不可立即拾取的秒数，避免在玩家脚下生成后被立刻捡回。</summary>
         private const float PickupLockSeconds = 0.5f;
 
-        /// <summary>掉落物承载的道具，可在预制体实例上单独配置。</summary>
+        /// <summary>
+        /// 掉落物承载的道具，可在预制体实例上单独配置。
+        /// 留空时该掉落物不可拾取，也不会覆盖预制体自带的外观。
+        /// </summary>
         public ItemSO item;
 
         /// <summary>图标渲染器；通用掉落物在生成时把道具图标写到这里。</summary>
