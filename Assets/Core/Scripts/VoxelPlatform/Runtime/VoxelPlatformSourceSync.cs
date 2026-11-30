@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Runtime
 {
     /// <summary>维护编辑布局的源方块状态，并把它同步到运行索引。</summary>
-    class VoxelPlatformSourceSync
+    public class VoxelPlatformSourceSync
     {
         private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformBlockTable blocks;
@@ -16,9 +16,9 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         private readonly List<VoxelPlatformBlock> changedBlocks = new();
 
         /// <summary>当前索引是否来自保留源组件的编辑布局。</summary>
-        internal bool HasSourceBlocks { get; private set; }
+        public bool HasSourceBlocks { get; private set; }
 
-        internal VoxelPlatformSourceSync(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks,
+        public VoxelPlatformSourceSync(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks,
             VoxelPlatformChunkUpdates chunkUpdates)
         {
             this.owner = owner;
@@ -27,7 +27,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>从保留源组件的编辑布局重新收集并登记方块。</summary>
-        internal void IndexSourceBlocks()
+        public void IndexSourceBlocks()
         {
             collected.Clear();
             VoxelPlatformManager.CollectSourceBlocks(owner, collected);
@@ -37,7 +37,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>同步源方块的启停与移动；返回 true 表示需要整体重建。</summary>
-        internal bool PollAndApply()
+        public bool PollAndApply()
         {
             // 脏分块每轮重新累积，上一轮的结果不能带进来。
             chunkUpdates.Clear();
@@ -79,7 +79,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>恢复源渲染状态并清除源布局标记。</summary>
-        internal void Reset()
+        public void Reset()
         {
             // 恢复源渲染状态，编辑视图才能重新显示被合并表面顶替的源 Cube。
             // 恢复要用到方块记录，这一步必须排在区块表清空之前。

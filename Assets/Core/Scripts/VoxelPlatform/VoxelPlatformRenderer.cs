@@ -26,13 +26,13 @@ namespace Core.Scripts.VoxelPlatform
         private float nextRefresh;
         // 运行资源按需创建；破坏服务在同一程序集内直接使用该运行状态，不经过转发 API。
         /// <summary>按需创建并返回此平台唯一的运行状态对象。</summary>
-        internal VoxelPlatformRuntime Runtime => runtime ??= new VoxelPlatformRuntime(this);
+        public VoxelPlatformRuntime Runtime => runtime ??= new VoxelPlatformRuntime(this);
 
-        internal Transform SurfaceRoot { get => surfaceRoot; set => surfaceRoot = value; }
-        internal Transform CollisionRoot { get => collisionRoot; set => collisionRoot = value; }
-        internal Transform FragmentRoot { get => fragmentRoot; set => fragmentRoot = value; }
-        internal List<VoxelPlatformBakedBlock> BakedBlocks => bakedBlocks;
-        internal List<VoxelPlatformBakedChunk> BakedChunks => bakedChunks;
+        public Transform SurfaceRoot { get => surfaceRoot; set => surfaceRoot = value; }
+        public Transform CollisionRoot { get => collisionRoot; set => collisionRoot = value; }
+        public Transform FragmentRoot { get => fragmentRoot; set => fragmentRoot = value; }
+        public List<VoxelPlatformBakedBlock> BakedBlocks => bakedBlocks;
+        public List<VoxelPlatformBakedChunk> BakedChunks => bakedChunks;
 
         // 统计量取自当前运行资源，平台未创建时不参与统计。
         public int RenderedTriangleCount => runtime?.Meshes.RenderedTriangleCount ?? 0;
@@ -109,7 +109,7 @@ namespace Core.Scripts.VoxelPlatform
         }
 
         /// <summary>创建归属此平台且初始关闭的运行对象根节点。</summary>
-        internal Transform CreateRoot(string name)
+        public Transform CreateRoot(string name)
         {
             // 运行生成物由平台管理；烘焙时再将需要持久化的对象改为可保存。
             var group = new GameObject(name);
@@ -121,7 +121,7 @@ namespace Core.Scripts.VoxelPlatform
         }
 
         /// <summary>按播放状态选择延迟销毁或立即销毁 Unity 运行对象。</summary>
-        internal static void Release(Object value)
+        public static void Release(Object value)
         {
             if (!value) return;
             // 编辑模式的 Destroy 要等到帧末且对非播放对象无效，只能用 DestroyImmediate。

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Runtime
 {
     /// <summary>按空间分块保存运行方块，并维护遮挡占据索引与方块尺寸统计。</summary>
-    class VoxelPlatformBlockTable
+    public class VoxelPlatformBlockTable
     {
         // 运行时唯一的方块集合按区块登记，位置查找与分块重建都从所属区块起步。
         private readonly Dictionary<Vector3Int, List<VoxelPlatformBlock>> chunks = new();
@@ -17,16 +17,16 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         private Vector3 maxBlockHalfSize;
 
         /// <summary>只读遮挡索引，供接触面剔除与邻块查询使用。</summary>
-        internal IReadOnlyDictionary<Vector3Int, VoxelPlatformBlock> Occupied => occupied;
+        public IReadOnlyDictionary<Vector3Int, VoxelPlatformBlock> Occupied => occupied;
 
         /// <summary>已登记分块数量。</summary>
-        internal int ChunkCount => chunks.Count;
+        public int ChunkCount => chunks.Count;
 
         /// <summary>已索引方块的最大包围盒半尺寸。</summary>
-        internal Vector3 MaxBlockHalfSize => maxBlockHalfSize;
+        public Vector3 MaxBlockHalfSize => maxBlockHalfSize;
 
         /// <summary>登记方块记录、所属分块和尺寸统计。</summary>
-        internal void Index(VoxelPlatformBlock block)
+        public void Index(VoxelPlatformBlock block)
         {
             // 方块进入运行表的唯一入口：网格与材质是合并表面、接触面剔除和破坏表现的前提，
             // 为空说明烘焙数据不完整或源收集漏筛，这里断言一次，后续调用点直接使用。
@@ -41,7 +41,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>按位置键从占据索引或所属 chunk 定位方块记录。</summary>
-        internal bool TryGetBlock(Vector3Int position, out VoxelPlatformBlock block)
+        public bool TryGetBlock(Vector3Int position, out VoxelPlatformBlock block)
         {
             // 占据索引只登记启用方块，先查它能让常见命中早日结束；其余方块退回所属区块。
             if (occupied.TryGetValue(position, out block)) return true;
@@ -64,19 +64,19 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>取得一个三维 chunk 内登记的方块候选。</summary>
-        internal bool TryGetChunkBlocks(Vector3Int chunk, out List<VoxelPlatformBlock> blocks)
+        public bool TryGetChunkBlocks(Vector3Int chunk, out List<VoxelPlatformBlock> blocks)
         {
             return chunks.TryGetValue(chunk, out blocks);
         }
 
         /// <summary>对当前已登记的三维 chunk 执行只读回调。</summary>
-        internal void ForEachChunk(Action<Vector3Int> visitor)
+        public void ForEachChunk(Action<Vector3Int> visitor)
         {
             foreach (Vector3Int chunk in chunks.Keys) visitor(chunk);
         }
 
         /// <summary>对当前已登记的全部方块执行只读回调。</summary>
-        internal void ForEachBlock(Action<VoxelPlatformBlock> visitor)
+        public void ForEachBlock(Action<VoxelPlatformBlock> visitor)
         {
             foreach (List<VoxelPlatformBlock> list in chunks.Values)
                 for (int index = 0; index < list.Count; index++)
@@ -84,7 +84,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>
-        internal void AppendBakedBlocks(List<VoxelPlatformBakedBlock> results)
+        public void AppendBakedBlocks(List<VoxelPlatformBakedBlock> results)
         {
             foreach (List<VoxelPlatformBlock> list in chunks.Values)
                 for (int index = 0; index < list.Count; index++)
@@ -92,7 +92,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>按单个方块的当前状态更新遮挡占据索引。</summary>
-        internal void UpdateOccupancyForBlock(VoxelPlatformBlock block)
+        public void UpdateOccupancyForBlock(VoxelPlatformBlock block)
         {
             occupied.Remove(block.Position);
             if (!chunks.TryGetValue(block.Chunk, out List<VoxelPlatformBlock> candidates)) return;
@@ -105,7 +105,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>从当前运行记录重建启用且具有遮挡作用的方块索引。</summary>
-        internal void RebuildOccupancy()
+        public void RebuildOccupancy()
         {
             occupied.Clear();
             // 三维中心包含高度；重复键使用赋值建立索引，避免保存资源时抛出重复键异常。
@@ -119,7 +119,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>释放方块表、占据索引和尺寸统计。</summary>
-        internal void Clear()
+        public void Clear()
         {
             chunks.Clear();
             occupied.Clear();

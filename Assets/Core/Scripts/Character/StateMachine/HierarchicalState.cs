@@ -63,12 +63,12 @@ namespace Core.Scripts.StateMachine
 
         // 以下成员由状态机在程序集内驱动，子类只重写上面的生命周期钩子。
 
-        internal HierarchicalState<TContext> DefaultChild => InitialChild;
+        public HierarchicalState<TContext> DefaultChild => InitialChild;
 
-        internal HierarchicalState<TContext> EvaluateTransition(TContext context) => ResolveTransition(context);
+        public HierarchicalState<TContext> EvaluateTransition(TContext context) => ResolveTransition(context);
 
         /// <summary>激活本状态并挂到父状态的活动子节点上。</summary>
-        internal void Enter(TContext context)
+        public void Enter(TContext context)
         {
             if (Parent != null)
             {
@@ -81,7 +81,7 @@ namespace Core.Scripts.StateMachine
         /// <summary>
         /// 退出本状态。退出前先与父状态断开，避免父状态再沿活动路径退出本状态。
         /// </summary>
-        internal void Exit(TContext context)
+        public void Exit(TContext context)
         {
             if (Parent != null && ReferenceEquals(Parent.ActiveChild, this))
             {
@@ -93,7 +93,7 @@ namespace Core.Scripts.StateMachine
         }
 
         /// <summary>自上而下更新整条活动路径。</summary>
-        internal void UpdateActivePath(TContext context)
+        public void UpdateActivePath(TContext context)
         {
             OnUpdate(context);
             ActiveChild?.UpdateActivePath(context);

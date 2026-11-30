@@ -169,7 +169,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
         }
 
         /// <summary>绑定平台回收入口与实例根节点；须在碎块节点启用前调用。</summary>
-        internal void Bind(VoxelPlatformFragments owner, GameObject fragmentInstance)
+        public void Bind(VoxelPlatformFragments owner, GameObject fragmentInstance)
         {
             recycler = owner;
             instance = fragmentInstance;

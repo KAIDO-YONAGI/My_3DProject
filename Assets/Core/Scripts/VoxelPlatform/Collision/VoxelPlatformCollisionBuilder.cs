@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace Core.Scripts.VoxelPlatform.Collision
 {
     /// <summary>使用完整方块网格构建静态分块碰撞，并维护碰撞体到 chunk 的索引。</summary>
-    class VoxelPlatformCollisionBuilder
+    public class VoxelPlatformCollisionBuilder
     {
         // 回收池上限：稳态下破坏与重建的对象数量持平，超过上限说明碰上短时集中重建，继续留住只占内存。
         // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
@@ -16,7 +16,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformBlockTable blocks;
         // 分块到碰撞对象的映射，与表面表分开维护，两边生命周期互不依赖。
-        internal readonly Dictionary<Vector3Int, VoxelPlatformCollisionSurface> Surfaces = new ();
+        public readonly Dictionary<Vector3Int, VoxelPlatformCollisionSurface> Surfaces = new ();
         // 射线命中后按 Collider 直接取得所属 chunk，避免扫描整张碰撞分块表。
         private readonly Dictionary<Collider, Vector3Int> colliderChunks = new();
         // 合并用的实例列表与数组按轮复用，避免每次重建都分配临时集合。
@@ -30,10 +30,10 @@ namespace Core.Scripts.VoxelPlatform.Collision
         private Queue<GameObject> bakePool;
 #endif
 
-        internal int ColliderCount { get; private set; }
+        public int ColliderCount { get; private set; }
 
         /// <summary>根据合并碰撞体索引取得所属 chunk。</summary>
-        internal bool TryGetChunk(Collider collider, out Vector3Int chunk)
+        public bool TryGetChunk(Collider collider, out Vector3Int chunk)
         {
             if (collider && colliderChunks.TryGetValue(collider, out chunk)) return true;
             chunk = default;
@@ -41,7 +41,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>绑定平台与方块表。</summary>
-        internal VoxelPlatformCollisionBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformCollisionBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
         {
             this.owner = owner;
             this.blocks = blocks;
@@ -49,7 +49,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>创建并启用承载合并碰撞体的根节点。</summary>
-        internal void ActivateRoot()
+        public void ActivateRoot()
         {
             // 碰撞根与表面根一样按需创建，平台之间互不干扰。
             if (!owner.CollisionRoot) owner.CollisionRoot = owner.CreateRoot("CombinedCollision");
@@ -57,7 +57,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>登记烘焙碰撞体，并为缺少碰撞资产的平台重建碰撞。</summary>
-        internal void UseBakedChunks(List<VoxelPlatformBakedChunk> bakedChunks)
+        public void UseBakedChunks(List<VoxelPlatformBakedChunk> bakedChunks)
         {
             foreach (VoxelPlatformBakedChunk chunk in bakedChunks)
             {
@@ -75,7 +75,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>重建一个 chunk 的完整方块网格碰撞体。</summary>
-        internal void RebuildChunk(Vector3Int chunk)
+        public void RebuildChunk(Vector3Int chunk)
         {
             ClearChunk(chunk);
             // 分块里没有方块时，清完旧碰撞体就结束，不必生成空网格。
@@ -208,7 +208,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>清理所有碰撞 chunk 并关闭碰撞根节点。</summary>
-        internal void Clear()
+        public void Clear()
         {
             // 复制键集合再遍历，ClearChunk 会从字典里移除当前项。
             foreach (Vector3Int chunk in new List<Vector3Int>(Surfaces.Keys)) ClearChunk(chunk);
@@ -223,7 +223,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
 
 #if UNITY_EDITOR
         /// <summary>收集本轮烘焙可复用的旧碰撞对象。</summary>
-        internal void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
+        public void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
         {
             // 先收回旧碰撞对象供重建复用，平台内的碰撞引用因此保持不变。
             bakePool = new Queue<GameObject>();
@@ -233,7 +233,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>销毁未复用的旧对象并结束碰撞对象复用。</summary>
-        internal void EndBake()
+        public void EndBake()
         {
             // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
             while (bakePool.Count > 0) VoxelPlatformRenderer.Release(bakePool.Dequeue());

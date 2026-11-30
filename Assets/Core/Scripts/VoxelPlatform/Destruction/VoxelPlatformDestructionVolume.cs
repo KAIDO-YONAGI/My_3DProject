@@ -51,11 +51,11 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
         /// <summary>体积的世界包围盒，用于把多份体积合并成保守的查询范围。</summary>
         /// <summary>返回用于批量候选范围计算的世界包围盒。</summary>
-        internal Bounds WorldBounds => bounds;
+        public Bounds WorldBounds => bounds;
 
         // 方块传入旋转后的世界包围盒：球体积用点到盒的距离，盒体积用相交判定。
         /// <summary>使用球盒距离或包围盒相交判断方块是否命中体积。</summary>
-        internal bool Overlaps(Bounds block)
+        public bool Overlaps(Bounds block)
         {
             return spherical
                 ? block.SqrDistance(center) <= radius * radius

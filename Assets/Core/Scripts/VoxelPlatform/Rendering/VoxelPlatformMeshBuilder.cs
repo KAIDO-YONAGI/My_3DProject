@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace Core.Scripts.VoxelPlatform.Rendering
 {
     /// <summary>按分块和材质生成可见表面，并协调对应分块的碰撞刷新。</summary>
-    class VoxelPlatformMeshBuilder
+    public class VoxelPlatformMeshBuilder
     {
         // 回收池上限：稳态下破坏与重建的对象数量持平，超过上限说明碰上短时集中重建，继续留住只占内存。
         // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
@@ -19,8 +19,8 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         // 几何缓存按平台共享，同一分块重建时能直接命中已生成的变体。
         private readonly VoxelPlatformGeometry geometry = new();
         // 分块到表面对象的映射，清空与替换都以分块为单位进行。
-        internal readonly Dictionary<Vector3Int, List<VoxelPlatformSurface>> Surfaces =new();
-        internal VoxelPlatformCollisionBuilder Collisions { get; }
+        public readonly Dictionary<Vector3Int, List<VoxelPlatformSurface>> Surfaces =new();
+        public VoxelPlatformCollisionBuilder Collisions { get; }
 
         // 重建用的分组容器按轮复用，避免每次重建都分配字典与列表。
         private readonly Dictionary<Material, List<CombineInstance>> groups = new();
@@ -36,12 +36,12 @@ namespace Core.Scripts.VoxelPlatform.Rendering
 #endif
 
         // 两个计数随生成与释放同步增减，清空时归零，外部可以随时读取。
-        internal int RenderedTriangleCount { get; private set; }
-        internal int SurfaceRendererCount { get; private set; }
-        internal int CollisionColliderCount => Collisions.ColliderCount;
+        public int RenderedTriangleCount { get; private set; }
+        public int SurfaceRendererCount { get; private set; }
+        public int CollisionColliderCount => Collisions.ColliderCount;
 
         /// <summary>绑定平台与方块表，并创建对应的碰撞构建器。</summary>
-        internal VoxelPlatformMeshBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformMeshBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
         {
             this.owner = owner;
             this.blocks = blocks;
@@ -50,7 +50,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         /// <summary>创建并启用表面与碰撞根节点。</summary>
-        internal void ActivateRoots()
+        public void ActivateRoots()
         {
             // 根节点首次使用时才创建，平台之间不共享同一批子对象。
             if (!owner.SurfaceRoot) owner.SurfaceRoot = owner.CreateRoot("CombinedSurface");
@@ -60,7 +60,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         /// <summary>登记烘焙表面并加载对应 chunk 的碰撞。</summary>
-        internal void UseBakedChunks(List<VoxelPlatformBakedChunk> bakedChunks)
+        public void UseBakedChunks(List<VoxelPlatformBakedChunk> bakedChunks)
         {
             // 烘焙表面已经合并完成，直接登记引用；标记 Baked 让后续替换只隐藏，不销毁属于资产的网格。
             // 旧烘焙数据可能只保存方块记录，分块没有表面资产时退回按数据重生成。
@@ -89,7 +89,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         /// <summary>按材质重建一个 chunk 的可见表面和完整碰撞。</summary>
-        internal void RebuildChunk(Vector3Int chunk)
+        public void RebuildChunk(Vector3Int chunk)
         {
             // 上一轮的分组容器先还池，即便上一次重建中途抛异常，这一轮也从干净状态开始。
             ReleaseGroups();
@@ -271,7 +271,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         /// <summary>释放所有表面、碰撞和网格变体并关闭根节点。</summary>
-        internal void Clear()
+        public void Clear()
         {
             // 复制键集合再遍历，ClearChunk 会从字典里移除当前项。
             foreach (Vector3Int chunk in new List<Vector3Int>(Surfaces.Keys))
@@ -293,7 +293,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
 
 #if UNITY_EDITOR
         /// <summary>收集本轮烘焙可复用的旧表面对象并启动碰撞复用。</summary>
-        internal void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
+        public void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
         {
             // 烘焙会重建同一分块的表面，先收回旧对象供重建复用，平台内的序列化引用因此保持不变。
             bakeSurfacePool = new Queue<GameObject>();
@@ -306,7 +306,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         /// <summary>销毁未复用的旧表面对象并结束表面与碰撞复用。</summary>
-        internal void EndBake()
+        public void EndBake()
         {
             // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
             while (bakeSurfacePool.Count > 0) VoxelPlatformRenderer.Release(bakeSurfacePool.Dequeue());

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Runtime
 {
     /// <summary>把世界空间的破坏范围映射为平台内候选方块。</summary>
-    class VoxelPlatformDestructionTargeting
+    public class VoxelPlatformDestructionTargeting
     {
         private static readonly Vector2Int[] HorizontalDirections =
         {
@@ -24,17 +24,17 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         private Matrix4x4 horizontalIndexTransform;
         private bool horizontalIndexInitialized;
 
-        internal VoxelPlatformDestructionTargeting(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformDestructionTargeting(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
         {
             this.owner = owner;
             this.blocks = blocks;
         }
 
         /// <summary>最近一次圆形查询实际检查的水平 chunk 列数。</summary>
-        internal int LastCandidateColumnCount { get; private set; }
+        public int LastCandidateColumnCount { get; private set; }
 
         /// <summary>按当前平台世界变换重建水平 chunk 列索引。</summary>
-        internal void RebuildIndex()
+        public void RebuildIndex()
         {
             horizontalColumns.Clear();
             Matrix4x4 localToWorld = owner.transform.localToWorldMatrix;
@@ -51,7 +51,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>从破坏中心向邻接水平 chunk 列扩展并精确筛选命中方块。</summary>
-        internal void CollectAroundWorldCenter(Vector3 worldCenter, float worldRadius,
+        public void CollectAroundWorldCenter(Vector3 worldCenter, float worldRadius,
             List<VoxelPlatformBlock> results)
         {
             results.Clear();
@@ -102,7 +102,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         // 先把多份体积合并成保守的局部范围并映射到区块，每区块只扫描一次，
         // 最终仍按世界包围盒精确判定，重叠体积覆盖的同一方块只进入结果一次。
         /// <summary>只在区域体积覆盖的三维 chunk 中收集相交方块，合并重叠体积结果。</summary>
-        internal void CollectInVolumes(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, Matrix4x4 localToWorld,
+        public void CollectInVolumes(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, Matrix4x4 localToWorld,
             List<VoxelPlatformBlock> results)
         {
             results.Clear();
@@ -156,7 +156,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>释放世界列索引、扩展缓冲和查询统计。</summary>
-        internal void Clear()
+        public void Clear()
         {
             horizontalColumns.Clear();
             visitedHorizontalColumns.Clear();

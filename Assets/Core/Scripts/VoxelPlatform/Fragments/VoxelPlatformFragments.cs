@@ -10,7 +10,7 @@ using UnityEditor;
 namespace Core.Scripts.VoxelPlatform.Fragments
 {
     /// <summary>按需创建、复用和回收方块碎块实例，并管理碎块相对平台的装配位置。</summary>
-    class VoxelPlatformFragments
+    public class VoxelPlatformFragments
     {
         // 闲置实例上限按来源 Prefab 分别计算，超出上限的实例直接销毁，避免长期驻留占用内存。
         // 上限来自平台配置，构造时读一次，归还判断沿用同一取值。
@@ -36,13 +36,13 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             }
         }
 
-        internal VoxelPlatformFragments(VoxelPlatformRenderer owner)
+        public VoxelPlatformFragments(VoxelPlatformRenderer owner)
         {
             this.owner = owner;
             poolCapacity = VoxelPlatformManager.ResolveSettings().FragmentPoolCapacity;
         }
 
-        internal void Spawn(VoxelPlatformBlock block, float? collisionDuration = null)
+        public void Spawn(VoxelPlatformBlock block, float? collisionDuration = null)
         {
             // 同一方块重复破坏只保留一个实例，避免碎块叠加。
             if (spawned.ContainsKey(block.Position) || !block.FragmentPrefab)
@@ -82,7 +82,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             active.Add(instance, new ActiveFragment(block.Position, block.FragmentPrefab));
         }
 
-        internal void Remove(Vector3Int position)
+        public void Remove(Vector3Int position)
         {
             // 没有记录说明该方块没被破坏过，直接返回。
             if (!spawned.TryGetValue(position, out GameObject instance)) return;
@@ -104,7 +104,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
         }
 
         /// <summary>寿命结束的实例交还平台：清理映射、停用并放回来源 Prefab 的闲置池。</summary>
-        internal void RecycleInstance(GameObject instance)
+        public void RecycleInstance(GameObject instance)
         {
             if (!instance || !active.TryGetValue(instance, out ActiveFragment entry)) return;
             active.Remove(instance);
@@ -116,7 +116,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 owner.FragmentRoot.gameObject.SetActive(false);
         }
 
-        internal void Clear()
+        public void Clear()
         {
             // 复制键集合再遍历，Remove 会在遍历过程中修改字典。
             foreach (Vector3Int position in new List<Vector3Int>(spawned.Keys))
@@ -213,7 +213,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 || matrix.MultiplyVector(Vector3.forward).sqrMagnitude <= 0f;
         }
 
-        internal static GameObject FindPrefab(Transform intact)
+        public static GameObject FindPrefab(Transform intact)
         {
             Transform container = FindContainer(intact);
             if (!container) return null;
@@ -226,7 +226,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             return source;
         }
 
-        internal static Transform FindContainer(Transform intact)
+        public static Transform FindContainer(Transform intact)
         {
             // 父级不挂 Fragments 子节点说明这块 Cube 不可碎，返回空让上层退回整块矩阵。
             Transform container = intact ? intact.parent : null;

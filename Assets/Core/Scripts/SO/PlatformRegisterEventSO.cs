@@ -7,7 +7,7 @@ namespace Core.Scripts.SO
 {
     /// <summary>向场景常驻的破坏管理器发布平台、网络 ID 与所属场景。</summary>
     [CreateAssetMenu(fileName = "PlatformRegisterEvent", menuName = "Events/Platform Register")]
-    public sealed class PlatformRegisterEventSO : ScriptableObject
+    public class PlatformRegisterEventSO : ScriptableObject
     {
         /// <summary>平台根节点请求加入运行时注册表时触发。</summary>
         public event Action<VoxelPlatformRenderer, int, UnityScene> PlatformRegistrationRequested;

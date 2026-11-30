@@ -5,7 +5,7 @@ using Core.Scripts.VoxelPlatform.Fragments;
 namespace Core.Scripts.VoxelPlatform.Runtime
 {
     /// <summary>执行一次批量破坏：停用方块、生成碎块并刷新受影响分块。</summary>
-    class VoxelPlatformBlockDestroyer
+    public class VoxelPlatformBlockDestroyer
     {
         private readonly VoxelPlatformBlockTable blocks;
         private readonly VoxelPlatformChunkUpdates chunkUpdates;
@@ -13,7 +13,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         // 批量破坏的收集缓冲，避免每次破坏都分配临时列表。
         private readonly List<VoxelPlatformBlock> destroyedBlocks = new();
 
-        internal VoxelPlatformBlockDestroyer(VoxelPlatformBlockTable blocks,
+        public VoxelPlatformBlockDestroyer(VoxelPlatformBlockTable blocks,
             VoxelPlatformChunkUpdates chunkUpdates, VoxelPlatformFragments fragments)
         {
             this.blocks = blocks;
@@ -22,7 +22,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>停用目标方块、创建碎块并对受影响 chunk 各重建一次。</summary>
-        internal int Destroy(IReadOnlyList<VoxelPlatformBlock> targets, float? collisionDuration = null)
+        public int Destroy(IReadOnlyList<VoxelPlatformBlock> targets, float? collisionDuration = null)
         {
             destroyedBlocks.Clear();
             for (int index = 0; index < targets.Count; index++)

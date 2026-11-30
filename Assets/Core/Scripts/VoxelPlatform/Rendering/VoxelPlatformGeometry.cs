@@ -6,14 +6,14 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Rendering
 {
     /// <summary>处理方块几何和邻接面剔除，并缓存源网格的可见面变体。</summary>
-    class VoxelPlatformGeometry
+    public class VoxelPlatformGeometry
     {
         // 位置键保留局部中心的小数部分，避免把半格布局或不同高度压进同一格。
-        internal const int PositionPrecision = 10000;
+        public const int PositionPrecision = 10000;
         // 分块是重建的最小单位；8 格一块让一次改动只重算附近表面，同时保留足够的合并批量。
-        internal const int ChunkSize = 8;
+        public const int ChunkSize = 8;
         // 顺序与掩码位一一对应，调整顺序会让已缓存的变体和烘焙网格对不上。
-        internal static readonly Vector3Int[] Directions =
+        public static readonly Vector3Int[] Directions =
         {
             Vector3Int.right, Vector3Int.left, Vector3Int.up,
             Vector3Int.down, Vector3Int.forward, Vector3Int.back
@@ -23,13 +23,13 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         private readonly Dictionary<Mesh, Dictionary<int, Mesh>> meshVariants =new();
 
         // 局部中心按位置精度取整成方块键，收集与查找共用同一套落格规则。
-        internal static Vector3Int PositionKeyOf(Vector3 localPosition)
+        public static Vector3Int PositionKeyOf(Vector3 localPosition)
         {
             return Vector3Int.RoundToInt(localPosition * PositionPrecision);
         }
 
         // 方块键换算区块坐标；整数除法对负坐标向下取整，与局部中心的取整结果一致。
-        internal static Vector3Int ChunkOfPosition(Vector3Int position)
+        public static Vector3Int ChunkOfPosition(Vector3Int position)
         {
             const int length = PositionPrecision * ChunkSize;
             return new Vector3Int(FloorDiv(position.x, length),
@@ -37,19 +37,19 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         // 局部中心先取方块键再换算区块，负坐标与边界值都只有一种解释。
-        internal static Vector3Int ChunkOf(Vector3 localCenter)
+        public static Vector3Int ChunkOf(Vector3 localCenter)
         {
             return ChunkOfPosition(PositionKeyOf(localCenter));
         }
 
         // 方块在平台局部空间中的包围盒半尺寸，用于把世界破坏范围保守扩张到方块覆盖范围。
-        internal static Vector3 LocalHalfSize(VoxelPlatformBlock block)
+        public static Vector3 LocalHalfSize(VoxelPlatformBlock block)
         {
             return TransformExtents(block.Matrix, block.Mesh.bounds.extents);
         }
 
         // 3×3 线性部分取绝对值后变换半尺寸，局部与世界空间的轴对齐包围盒共用同一段数学。
-        internal static Vector3 TransformExtents(Matrix4x4 matrix, Vector3 extents)
+        public static Vector3 TransformExtents(Matrix4x4 matrix, Vector3 extents)
         {
             return new Vector3(
                 Mathf.Abs(matrix.m00) * extents.x + Mathf.Abs(matrix.m01) * extents.y + Mathf.Abs(matrix.m02) * extents.z,
@@ -64,7 +64,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             return value < 0 && quotient * divisor != value ? quotient - 1 : quotient;
         }
 
-        internal static bool IsUnitCube(Mesh mesh, Matrix4x4 matrix)
+        public static bool IsUnitCube(Mesh mesh, Matrix4x4 matrix)
         {
             // 接触面剔除依赖标准单位 Cube；缩放、斜转与镜像几何保留完整表面。
             if (mesh.vertexCount != 24 || mesh.triangles.Length != 36 ||
@@ -82,7 +82,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             return matrix.determinant > 0;
         }
 
-        internal static int VisibleMask(VoxelPlatformBlock block,
+        public static int VisibleMask(VoxelPlatformBlock block,
             IReadOnlyDictionary<Vector3Int, VoxelPlatformBlock> occupied)
         {
             int mask = 0;
@@ -100,7 +100,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             return mask;
         }
 
-        internal Mesh GetVariant(VoxelPlatformBlock block, int mask)
+        public Mesh GetVariant(VoxelPlatformBlock block, int mask)
         {
             // 六面全可见时没有面可剔，直接返回源网格，省掉一份完全相同的副本。
             if (mask == 63) return block.Mesh;
@@ -134,7 +134,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             return mesh;
         }
 
-        internal void Clear()
+        public void Clear()
         {
             // 变体是平台自己创建的临时网格，清空时必须逐个释放。
             foreach (Dictionary<int, Mesh> variants in meshVariants.Values)

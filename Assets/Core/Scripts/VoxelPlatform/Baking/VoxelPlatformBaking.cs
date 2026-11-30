@@ -9,9 +9,9 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Baking
 {
     /// <summary>将平台源布局转换为可序列化的方块、表面和碰撞分块数据。</summary>
-    static class VoxelPlatformBaking
+    public static class VoxelPlatformBaking
     {
-        internal static Mesh[] Bake(VoxelPlatformRenderer owner, VoxelPlatformRuntime runtime)
+        public static Mesh[] Bake(VoxelPlatformRenderer owner, VoxelPlatformRuntime runtime)
         {
             // 烘焙会写序列化字段和资产，播放中执行会让运行状态和磁盘数据分叉。
             if (Application.isPlaying)

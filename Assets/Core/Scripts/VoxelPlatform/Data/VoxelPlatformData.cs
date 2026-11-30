@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Core.Scripts.VoxelPlatform.Data
 {
     /// <summary>保存单个方块的运行状态、几何索引、渲染设置和可选源对象引用。</summary>
-    class VoxelPlatformBlock
+    public class VoxelPlatformBlock
     {
         // 源引用只在编辑布局里有效，烘焙时不会写进数据。
         public MeshRenderer Renderer;
@@ -64,7 +64,7 @@ namespace Core.Scripts.VoxelPlatform.Data
 
     /// <summary>保存可内联序列化到平台组件的单块烘焙数据。</summary>
     [Serializable]
-    class VoxelPlatformBakedBlock
+    public class VoxelPlatformBakedBlock
     {
         // FragmentPrefab 为空表示该方块没有碎块表现；Mesh 与 Material 必填，加载时由方块表断言。
         public GameObject FragmentPrefab;
@@ -111,7 +111,7 @@ namespace Core.Scripts.VoxelPlatform.Data
 
     /// <summary>记录一个分块表面对象及其网格、三角形统计和烘焙资产状态。</summary>
     [Serializable]
-    class VoxelPlatformSurface
+    public class VoxelPlatformSurface
     {
         public GameObject Object;
         public Mesh Mesh;
@@ -123,7 +123,7 @@ namespace Core.Scripts.VoxelPlatform.Data
 
     /// <summary>记录一个分块碰撞对象及其网格和烘焙资产状态。</summary>
     [Serializable]
-    class VoxelPlatformCollisionSurface
+    public class VoxelPlatformCollisionSurface
     {
         public GameObject Object;
         public Mesh Mesh;
@@ -133,7 +133,7 @@ namespace Core.Scripts.VoxelPlatform.Data
 
     /// <summary>保存一个 chunk 的全部材质表面和合并碰撞记录。</summary>
     [Serializable]
-    class VoxelPlatformBakedChunk
+    public class VoxelPlatformBakedChunk
     {
         public Vector3Int Position;
         // 同一分块可能按多种材质拆成多个表面，所以这里存列表。

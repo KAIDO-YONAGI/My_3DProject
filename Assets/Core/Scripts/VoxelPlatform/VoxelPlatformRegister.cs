@@ -6,7 +6,7 @@ using Core.Scripts.SO;
 namespace Core.Scripts.VoxelPlatform
 {
     /// <summary>集中配置同场景平台引用和网络 ID，并在场景加载后发布注册事件。</summary>
-    public sealed class VoxelPlatformRegister : MonoBehaviour
+    public class VoxelPlatformRegister : MonoBehaviour
     {
         /// <summary>保存一个平台根组件及其跨客户端一致的网络 ID。</summary>
         [System.Serializable]

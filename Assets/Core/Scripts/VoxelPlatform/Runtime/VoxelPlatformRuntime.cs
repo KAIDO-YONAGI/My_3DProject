@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Core.Scripts.VoxelPlatform.Runtime
 {
     /// <summary>编排平台运行状态的生命周期、方块变化与破坏结算。</summary>
-    class VoxelPlatformRuntime
+    public class VoxelPlatformRuntime
     {
         private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformFragments fragments;
@@ -23,10 +23,10 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         private readonly List<VoxelPlatformBlock> destroyTargets = new();
 
         /// <summary>网格构建器，供烘焙与平台统计读取分块结果。</summary>
-        internal VoxelPlatformMeshBuilder Meshes => meshes;
+        public VoxelPlatformMeshBuilder Meshes => meshes;
 
         /// <summary>创建平台运行状态，并连接方块表、破坏、源同步和网格构建器。</summary>
-        internal VoxelPlatformRuntime(VoxelPlatformRenderer owner)
+        public VoxelPlatformRuntime(VoxelPlatformRenderer owner)
         {
             this.owner = owner;
             fragments = new VoxelPlatformFragments(owner);
@@ -39,7 +39,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>从烘焙记录重建运行索引并启用已保存的网格。</summary>
-        internal void UseBakedSurface()
+        public void UseBakedSurface()
         {
             // 启用运行资源只恢复数据索引和已保存的网格，不重新收集源 Cube。
             Clear();
@@ -52,7 +52,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>从源几何或烘焙记录重新建立平台运行状态。</summary>
-        internal void Rebuild()
+        public void Rebuild()
         {
             // 运行资源已剥离源层级，没有可采集的源几何，只能沿用现有烘焙表面。
             if (owner.HasBakedSurface && !owner.HasBakeSources)
@@ -73,7 +73,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>按平台局部位置启用或破坏单个方块。</summary>
-        internal bool SetBlockActive(Vector3 localPosition, bool active)
+        public bool SetBlockActive(Vector3 localPosition, bool active)
         {
             // 返回值表示是否找到目标；重复设置同一状态不重复生成碎块。
             if (!blocks.TryGetBlock(VoxelPlatformGeometry.PositionKeyOf(localPosition), out VoxelPlatformBlock block))
@@ -100,7 +100,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>由命中 Collider 找到对应 chunk，并解析命中的平台局部方块位置。</summary>
-        internal bool TryGetBlockPosition(RaycastHit hit, out Vector3 localPosition)
+        public bool TryGetBlockPosition(RaycastHit hit, out Vector3 localPosition)
         {
             if (!meshes.Collisions.TryGetChunk(hit.collider, out Vector3Int chunk) ||
                 !blocks.TryGetChunkBlocks(chunk, out List<VoxelPlatformBlock> candidates))
@@ -114,20 +114,20 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>
-        internal void CollectBakedBlocks(List<VoxelPlatformBakedBlock> results)
+        public void CollectBakedBlocks(List<VoxelPlatformBakedBlock> results)
         {
             blocks.AppendBakedBlocks(results);
         }
 
         /// <summary>按区域体积收集命中方块并执行一次批量破坏。</summary>
-        internal int DestroyBlocksIn(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, float? collisionDuration)
+        public int DestroyBlocksIn(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, float? collisionDuration)
         {
             destructionTargeting.CollectInVolumes(volumes, owner.transform.localToWorldMatrix, destroyTargets);
             return destroyer.Destroy(destroyTargets, collisionDuration);
         }
 
         /// <summary>从破坏中心向邻接水平 chunk 列扩展并精确筛选命中方块。</summary>
-        internal int DestroyBlocksAroundWorldCenter(Vector3 worldCenter, float worldRadius,
+        public int DestroyBlocksAroundWorldCenter(Vector3 worldCenter, float worldRadius,
             float? collisionDuration = null)
         {
             destructionTargeting.CollectAroundWorldCenter(worldCenter, worldRadius, destroyTargets);
@@ -135,7 +135,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>同步源对象的启停与移动，并局部刷新或整体重建平台。</summary>
-        internal void RefreshChangedBlocks()
+        public void RefreshChangedBlocks()
         {
             // 运行资源只有数据，没有源组件，直接跳过编辑预览用的轮询。
             if (!sourceSync.HasSourceBlocks) return;
@@ -144,7 +144,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>恢复源渲染状态并释放平台的网格、碎块和空间索引。</summary>
-        internal void Clear()
+        public void Clear()
         {
             // 源渲染状态只能从方块表恢复，必须在表清空之前执行。
             sourceSync.Reset();

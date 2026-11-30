@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Core.Scripts.Camera
 {
     /// <summary>检测镜头焦点到候选位置之间的障碍，并裁剪镜头偏移以避免穿透碰撞体。</summary>
-    class CameraCollisionResolver
+    public class CameraCollisionResolver
     {
         // 使用固定数组接收无分配球形检测结果，容量足以覆盖镜头路径上的常见碰撞体。
         // 常见情况复用初始数组；结果填满时必须扩容重试，不能假定未排序的结果已包含最近障碍。

@@ -47,6 +47,8 @@
 - 单例访问禁止写成 `Instance?.Method()`。这种写法吞掉缺失异常；必需依赖用 `RequiredInstance`，允许暂缺的路径用 `Instance` 并在调用点写明原因。
 - 序列化引用（组件、资产、数组元素）不在调用点逐个判空，也不写防御性兜底；统一在 `Awake` 或 `OnSingletonInitialized` 用 `Debug.Assert` 校验一次，调用点直接使用。
 - 可选引用必须在 `Tooltip` 或源码注释中写明留空语义，并保留判空。
+- 禁止使用 `internal` 访问修饰符。跨文件可见的类型与成员写 `public`，仅类型内部使用的成员写 `private`；顶层类型必须显式写 `public`，不得依赖默认可见性。
+- 禁止使用 `sealed` 修饰符。
 
 ## 权威与取证
 
