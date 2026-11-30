@@ -13,7 +13,8 @@ namespace Core.Scripts.VoxelPlatform.Fragments
     class VoxelPlatformFragments
     {
         // 闲置实例上限按来源 Prefab 分别计算，超出上限的实例直接销毁，避免长期驻留占用内存。
-        private const int PoolCapacity = 16;
+        // 上限来自平台配置，构造时读一次，归还判断沿用同一取值。
+        private readonly int poolCapacity;
 
         private readonly VoxelPlatformRenderer owner;
         // 已破坏方块到碎块实例的映射，恢复和清空时据此回收。
@@ -38,6 +39,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
         internal VoxelPlatformFragments(VoxelPlatformRenderer owner)
         {
             this.owner = owner;
+            poolCapacity = VoxelPlatformManager.ResolveSettings().FragmentPoolCapacity;
         }
 
         internal void Spawn(VoxelPlatformBlock block, float? collisionDuration = null)
@@ -50,10 +52,9 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 owner.FragmentRoot = owner.CreateRoot("FragmentsRuntime");
 
             GameObject instance = Take(block.FragmentPrefab);
-            if (!instance) return;
             instance.name = "Fragments_" + block.Position;
             // 碎块整体换到专属层，废墟里瞄准时射线不会被这些碰撞体占满。
-            ApplyLayer(instance.transform, VoxelPlatformRenderer.FragmentLayer);
+            ApplyLayer(instance.transform, VoxelPlatformManager.ResolveFragmentLayer());
             // 先挂到容器再摆位，变换计算始终在平台局部空间里进行。
             instance.transform.SetParent(owner.FragmentRoot, false);
             ApplyLocalMatrix(instance.transform, ResolveFragmentMatrix(block));
@@ -155,7 +156,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             instance.SetActive(false);
             if (!pool.TryGetValue(prefab, out Stack<GameObject> instances))
                 pool.Add(prefab, instances = new Stack<GameObject>());
-            if (instances.Count >= PoolCapacity)
+            if (instances.Count >= poolCapacity)
             {
                 VoxelPlatformRenderer.Release(instance);
                 return;

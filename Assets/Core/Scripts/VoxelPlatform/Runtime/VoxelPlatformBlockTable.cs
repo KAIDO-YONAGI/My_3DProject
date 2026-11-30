@@ -28,13 +28,16 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         /// <summary>登记方块记录、所属分块和尺寸统计。</summary>
         internal void Index(VoxelPlatformBlock block)
         {
+            // 方块进入运行表的唯一入口：网格与材质是合并表面、接触面剔除和破坏表现的前提，
+            // 为空说明烘焙数据不完整或源收集漏筛，这里断言一次，后续调用点直接使用。
+            Debug.Assert(block.Mesh, "方块记录缺少网格：接触面剔除与命中反查无法建立。");
+            Debug.Assert(block.Material, "方块记录缺少材质：合并表面无法按材质分组。");
             // 区块坐标由位置键统一换算，收集、烘焙加载与位置查找因此指向同一分块。
             block.Chunk = VoxelPlatformGeometry.ChunkOfPosition(block.Position);
             if (!chunks.TryGetValue(block.Chunk, out List<VoxelPlatformBlock> list))
                 chunks.Add(block.Chunk, list = new List<VoxelPlatformBlock>());
             list.Add(block);
-            if (block.Mesh)
-                maxBlockHalfSize = Vector3.Max(maxBlockHalfSize, VoxelPlatformGeometry.LocalHalfSize(block));
+            maxBlockHalfSize = Vector3.Max(maxBlockHalfSize, VoxelPlatformGeometry.LocalHalfSize(block));
         }
 
         /// <summary>按位置键从占据索引或所属 chunk 定位方块记录。</summary>

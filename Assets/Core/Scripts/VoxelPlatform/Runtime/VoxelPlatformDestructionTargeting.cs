@@ -40,7 +40,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             Matrix4x4 localToWorld = owner.transform.localToWorldMatrix;
             blocks.ForEachBlock(block =>
             {
-                if (!block.Mesh) return;
+                // 网格是方块表登记时保证非空的必填字段，索引直接按它取中心。
                 Vector2Int column = HorizontalColumnOf(GetWorldBlockCenter(block, localToWorld));
                 if (!horizontalColumns.TryGetValue(column, out List<VoxelPlatformBlock> columnBlocks))
                     horizontalColumns.Add(column, columnBlocks = new List<VoxelPlatformBlock>());
@@ -80,7 +80,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
                     for (int index = 0; index < candidates.Count; index++)
                     {
                         VoxelPlatformBlock block = candidates[index];
-                        if (!block.Active || !block.Mesh) continue;
+                        if (!block.Active) continue;
 
                         Vector3 blockCenter = GetWorldBlockCenter(block, localToWorld);
                         float dx = blockCenter.x - worldCenter.x;
@@ -106,7 +106,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             List<VoxelPlatformBlock> results)
         {
             results.Clear();
-            if (volumes == null || volumes.Count == 0 || blocks.ChunkCount == 0) return;
+            if (volumes.Count == 0 || blocks.ChunkCount == 0) return;
 
             Bounds worldRange = volumes[0].WorldBounds;
             for (int index = 1; index < volumes.Count; index++) worldRange.Encapsulate(volumes[index].WorldBounds);
@@ -143,7 +143,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
                 for (int index = 0; index < candidates.Count; index++)
                 {
                     VoxelPlatformBlock block = candidates[index];
-                    if (!block.Active || !block.Mesh) continue;
+                    if (!block.Active) continue;
                     Bounds bounds = GetWorldBounds(block, localToWorld);
                     for (int volume = 0; volume < volumes.Count; volume++)
                     {

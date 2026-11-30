@@ -12,8 +12,9 @@ namespace Core.Scripts.VoxelPlatform.Data
         public MeshRenderer Renderer;
         public Transform Transform;
         public GameObject Object;
-        // 碎块 Prefab 要保留到烘焙数据里，运行时破坏后还要实例化。
+        // 碎块 Prefab 要保留到烘焙数据里，运行时破坏后还要实例化；为空表示该方块没有碎块表现。
         public GameObject FragmentPrefab;
+        // 网格与材质是合并表面、接触面剔除和破坏表现的前提，烘焙记录里必填。
         public Mesh Mesh;
         public Material Material;
         public Matrix4x4 Matrix; // Intact 网格局部空间到平台局部空间。
@@ -65,6 +66,7 @@ namespace Core.Scripts.VoxelPlatform.Data
     [Serializable]
     class VoxelPlatformBakedBlock
     {
+        // FragmentPrefab 为空表示该方块没有碎块表现；Mesh 与 Material 必填，加载时由方块表断言。
         public GameObject FragmentPrefab;
         public Mesh Mesh;
         public Material Material;

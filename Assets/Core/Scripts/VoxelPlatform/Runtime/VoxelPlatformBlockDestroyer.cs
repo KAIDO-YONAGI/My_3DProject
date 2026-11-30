@@ -29,7 +29,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             {
                 VoxelPlatformBlock block = targets[index];
                 // 同一帧多份体积可能覆盖同一块，已破坏的直接跳过。
-                if (block == null || !block.Active) continue;
+                if (!block.Active) continue;
                 block.Active = false;
                 if (block.Object) block.Object.SetActive(false);
                 fragments.Spawn(block, collisionDuration);

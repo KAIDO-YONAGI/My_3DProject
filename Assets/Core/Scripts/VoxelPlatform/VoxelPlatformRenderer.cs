@@ -14,26 +14,6 @@ namespace Core.Scripts.VoxelPlatform
     [ExecuteAlways, DisallowMultipleComponent]
     public class VoxelPlatformRenderer : MonoBehaviour
     {
-        // 碎块实例统一使用的专属层，破坏检测按层整体排除这些碰撞体。
-        public const string FragmentLayerName = "Fragment";
-
-        // MonoBehaviour 的静态字段初始化发生在反序列化期间，那里不能调用 Unity API，
-        // 所以静态构造只写常量，层索引推迟到第一次访问时解析。
-        private static int fragmentLayer = -1;
-
-        /// <summary>碎块层索引，首次访问时解析；工程里没有该层时为 -1。</summary>
-        public static int FragmentLayer
-        {
-            get
-            {
-                if (fragmentLayer < 0) fragmentLayer = LayerMask.NameToLayer(FragmentLayerName);
-                return fragmentLayer;
-            }
-        }
-
-        /// <summary>碎块层的位掩码，层不存在时为零。</summary>
-        public static int FragmentMask => FragmentLayer >= 0 ? 1 << FragmentLayer : 0;
-
         // 三个根节点由平台自己创建和维护；序列化是为了烘焙后仍能直接引用同一批对象。
         [SerializeField, HideInInspector] private Transform surfaceRoot;
         [SerializeField, HideInInspector] private Transform collisionRoot;
@@ -60,7 +40,7 @@ namespace Core.Scripts.VoxelPlatform
         public int CollisionColliderCount => runtime?.Meshes.CollisionColliderCount ?? 0;
         // 三样缺任一项都不能算完整烘焙数据，此时只能退回从源几何重建。
         public bool HasBakedSurface => surfaceRoot && bakedBlocks.Count > 0 && bakedChunks.Count > 0;
-        public bool HasBakeSources => VoxelPlatformSourceCollector.HasSourceGeometry(this);
+        public bool HasBakeSources => VoxelPlatformManager.HasSourceGeometry(this);
 
         /// <summary>启用平台，并在适用时加载烘焙表面。</summary>
         private void OnEnable()
@@ -78,8 +58,8 @@ namespace Core.Scripts.VoxelPlatform
         {
             // 编辑模式的源 Cube 由 OnEnable 直接显示，改布局时用菜单重建这个组件。
             if (!Application.isPlaying || Time.unscaledTime < nextRefresh) return;
-            // 用固定间隔轮询代替每帧全量扫描；手工改动的速度远低于 20Hz。
-            nextRefresh = Time.unscaledTime + 0.05f;
+            // 用固定间隔轮询代替每帧全量扫描；手工改动的速度远低于默认的 20Hz。
+            nextRefresh = Time.unscaledTime + VoxelPlatformManager.ResolveSettings().SourceRefreshInterval;
             RefreshChangedBlocks();
         }
 
@@ -95,7 +75,7 @@ namespace Core.Scripts.VoxelPlatform
         {
             Runtime.UseBakedSurface();
             // 重置轮询计时，避免加载完成后立刻又跑一次全量检查。
-            nextRefresh = Time.unscaledTime + 0.05f;
+            nextRefresh = Time.unscaledTime + VoxelPlatformManager.ResolveSettings().SourceRefreshInterval;
         }
 
 #if UNITY_EDITOR

@@ -50,9 +50,6 @@ namespace Core.Scripts.VoxelPlatform.Destruction
     /// <summary>维护跨场景平台注册表，并执行单平台攻击与区域破坏结算。</summary>
     public sealed class VoxelPlatformDestruction : YSingleton<VoxelPlatformDestruction>
     {
-        private const int InitialRayHitCapacity = 16;
-        private const int MaxRayHitCapacity = 256;
-
         /// <summary>保存平台运行时注册信息及其所属场景，用于按场景卸载清理。</summary>
         private sealed class RegisteredPlatform
         {
@@ -66,11 +63,15 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         // 注册事件是否已订阅：OnDestroy 据此退订，不再对资产做第二次判空。
         private bool subscribed;
 
-        // 查询缓冲和批处理状态属于场景服务实例，不由静态类跨场景共享。
-        private RaycastHit[] rayHits = new RaycastHit[InitialRayHitCapacity];
+        // 查询缓冲和批处理状态属于场景服务实例，不由静态类跨场景共享；容量取自管理器配置。
+        private RaycastHit[] rayHits;
         private readonly List<RegisteredPlatform> platforms = new();
         private readonly List<VoxelPlatformDestructionVolume> volumes = new();
         private readonly HashSet<VoxelPlatformRenderer> uniquePlatforms = new();
+
+        /// <summary>可复用的射线命中缓冲，首次查询时按管理器配置的初始容量分配。</summary>
+        private RaycastHit[] RayHits =>
+            rayHits ??= new RaycastHit[VoxelPlatformManager.ResolveSettings().InitialRayHitCapacity];
 
         /// <summary>订阅平台注册事件和 Unity 场景卸载事件，建立运行时平台注册表。</summary>
         protected override void OnSingletonInitialized()
@@ -100,7 +101,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>校验平台注册请求并将平台、稳定 ID 和所属场景加入运行时表。</summary>
         private void RegisterPlatform(VoxelPlatformRenderer platform, int platformId, UnityScene scene)
         {
-            if (platform == null || platformId <= 0 || !scene.IsValid() || !scene.isLoaded)
+            if (!scene.IsValid() || !scene.isLoaded)
             {
 #if UNITY_EDITOR
                 Debug.LogError("拒绝无效的平台注册请求。", this);
@@ -187,23 +188,26 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             float effectiveRadius = Mathf.Max(0f, radius);
             ray = new Ray(ray.origin, ray.direction.normalized);
             // 碎块只用于表现，不应遮挡射线寻找可破坏的平台。
-            int queryMask = layerMask & ~VoxelPlatformRenderer.FragmentMask;
+            int queryMask = layerMask & ~VoxelPlatformManager.ResolveFragmentMask();
+            int maxHitCapacity = VoxelPlatformManager.ResolveSettings().MaxRayHitCapacity;
+            RaycastHit[] hits = RayHits;
 
             // 先用可复用缓冲收集命中，只有缓冲被填满时才扩容重查。
             int count = Physics.RaycastNonAlloc(
-                ray, rayHits, maxDistance, queryMask, QueryTriggerInteraction.Ignore);
+                ray, hits, maxDistance, queryMask, QueryTriggerInteraction.Ignore);
             // 缓冲被填满说明命中可能被截断；扩容后重查，直到命中完整或达到容量上限。
-            while (count == rayHits.Length && rayHits.Length < MaxRayHitCapacity)
+            while (count == hits.Length && hits.Length < maxHitCapacity)
             {
-                Array.Resize(ref rayHits, Mathf.Min(rayHits.Length * 2, MaxRayHitCapacity));
+                Array.Resize(ref rayHits, Mathf.Min(hits.Length * 2, maxHitCapacity));
+                hits = rayHits;
                 count = Physics.RaycastNonAlloc(
-                    ray, rayHits, maxDistance, queryMask, QueryTriggerInteraction.Ignore);
+                    ray, hits, maxDistance, queryMask, QueryTriggerInteraction.Ignore);
             }
 
             // 达到缓冲上限仍填满时，读取完整结果以免遗漏最近的平台命中。
-            RaycastHit[] candidates = rayHits;
+            RaycastHit[] candidates = hits;
             int candidateCount = count;
-            if (count == rayHits.Length && rayHits.Length == MaxRayHitCapacity)
+            if (count == hits.Length && hits.Length == maxHitCapacity)
             {
                 candidates = Physics.RaycastAll(ray, maxDistance, queryMask, QueryTriggerInteraction.Ignore);
                 candidateCount = candidates.Length;
@@ -226,13 +230,14 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>把区域标记转换为体积，再只结算与这些体积物理重叠的平台。</summary>
         public int DestroyInRegions(IReadOnlyList<Collider> markers, float? collisionDuration = null)
         {
-            if (markers == null || markers.Count == 0) return 0;
+            if (markers.Count == 0) return 0;
 
             volumes.Clear();
             uniquePlatforms.Clear();
             for (int index = 0; index < markers.Count; index++)
             {
                 Collider marker = markers[index];
+                // 标记碰撞体是场景对象，场景卸载或编辑器里删除后会变空，按运行时状态跳过。
                 if (!marker) continue;
 
                 volumes.Add(VoxelPlatformDestructionVolume.FromCollider(marker));
@@ -262,8 +267,8 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             {
                 RaycastHit candidate = candidates[index];
                 Collider collider = candidate.collider;
-                if (!collider || (ignoredRoot &&
-                                  (collider.transform == ignoredRoot || collider.transform.IsChildOf(ignoredRoot))) ||
+                if ((ignoredRoot &&
+                     (collider.transform == ignoredRoot || collider.transform.IsChildOf(ignoredRoot))) ||
                     candidate.distance >= nearestDistance)
                     continue;
 

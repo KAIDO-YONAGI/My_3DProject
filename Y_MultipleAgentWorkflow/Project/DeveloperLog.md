@@ -4,6 +4,16 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：VoxelPlatform 单例化、运行期配置面与场景挂载
+
+- 常驻服务：新增 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformManager.cs`（命名空间 `Core.Scripts.VoxelPlatform`，`YSingleton` 子类），挂在 `PersistentScene` 的 `Managers` 节点下。序列化字段覆盖源对象刷新间隔、碎块层名、碎块与分块对象池容量、合并缓冲容量与射线缓冲容量，这些参数只影响运行时分配与刷新节奏，不写入烘焙记录。没有常驻管理器实例时（直接播放单个玩法场景、编辑器烘焙、EditMode 测试）按默认参数执行。
+- 静态与实例入口：源布局收集与启停判定保留静态入口 `HasSourceGeometry`、`CollectSourceBlocks`、`IsSourceBlockActive`，供不加载常驻层的编辑器烘焙与 EditMode 测试调用；命中反查 `TryResolveBlockPosition` 是实例方法，只在常驻层破坏结算链路经 `RequiredInstance` 调用。参数与碎块层解析入口为静态方法 `ResolveSettings`、`ResolveFragmentLayer`、`ResolveFragmentMask`，碎块层索引由实例属性 `FragmentLayer` 首次访问时解析。
+- 类文件收编：删除 `Baking/VoxelPlatformSourceCollector.cs` 与 `Collision/VoxelPlatformHitResolver.cs`（含 `.meta`），逻辑并入管理器；`VoxelPlatformRenderer` 的碎块层名、层索引与层掩码静态成员移入管理器。
+- 配置接入：`Rendering/VoxelPlatformMeshBuilder`、`Collision/VoxelPlatformCollisionBuilder`、`Fragments/VoxelPlatformFragments` 与 `Runtime/VoxelPlatformCombineBuffer` 的对象池与缓冲容量改读管理器设置；`Destruction/VoxelPlatformDestruction` 的射线缓冲按配置的初始容量懒分配，扩容不超过配置上限，查询掩码排除碎块层。
+- 判空清理：`Runtime/VoxelPlatformBlockTable.Index` 对网格与材质各断言一次，删除 7 处调用点的网格/材质兜底；平台内死守卫按 `docs/过度防御性判空调研.txt` 的 P2/P3 与新增章节清理，`VoxelPlatformBlockDestroyer` 删除 `block == null`，`VoxelPlatformDestruction` 的标记碰撞体判空补运行时状态注释。
+- 验证：Unity 2022.3.62f3 编译无 CS 错误，控制台仅既有 KCP 掉线提示；`PersistentScene` 已保存 `VoxelPlatformManager` 节点。EditMode 全量 88 项、65 通过、23 失败，失败集合为既有失败（`VoxelPlatformRendererTests` 10 项、`CharacterUpdateLoopTests` 11 项、`MultiplayerSceneConfigurationTests` 1 项、`NetworkConnectionConfigurationTests` 1 项），这些测试类不引用本轮改动的类型；`VoxelPlatformRendererTests` 单跑 45 项、35 通过、10 失败，与既有失败集合一致。
+- 文档与计数：`Project_Guide.md` 的平台目录职责、烘焙流程、公开接口、运行期参数与 Inspector 配置提示同步；`Scene_Guide.md` 常驻层补 `VoxelPlatformManager` 节点与职责；`docs/VoxelPlatformRenderer.md` 的代码锚点与结构说明按最终实现校正。Project 维护计数 `0/5 -> 1/5`。
+
 ## 2026-11-26：物品栏实装（SO 事件链路、油桶物品与常驻场景接入）
 
 - 道具与配置：新增 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（`ItemSO`，名称油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格，首格 1 个油桶）。

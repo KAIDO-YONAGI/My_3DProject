@@ -10,7 +10,8 @@ namespace Core.Scripts.VoxelPlatform.Collision
     class VoxelPlatformCollisionBuilder
     {
         // 回收池上限：稳态下破坏与重建的对象数量持平，超过上限说明碰上短时集中重建，继续留住只占内存。
-        private const int PoolCapacity = 64;
+        // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
+        private readonly int poolCapacity;
 
         private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformBlockTable blocks;
@@ -44,6 +45,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         {
             this.owner = owner;
             this.blocks = blocks;
+            poolCapacity = VoxelPlatformManager.ResolveSettings().CollisionPoolCapacity;
         }
 
         /// <summary>创建并启用承载合并碰撞体的根节点。</summary>
@@ -85,8 +87,8 @@ namespace Core.Scripts.VoxelPlatform.Collision
             VoxelPlatformBlock source = null;
             foreach (VoxelPlatformBlock block in chunkBlocks)
             {
-                // 已破坏或缺网格的方块不参与碰撞。
-                if (!block.Active || !block.Mesh) continue;
+                // 已破坏的方块不参与碰撞；网格由方块表登记时保证非空。
+                if (!block.Active) continue;
                 source = source ?? block;
                 instances.Add(new CombineInstance { mesh = block.Mesh, transform = block.Matrix });
             }
@@ -112,7 +114,8 @@ namespace Core.Scripts.VoxelPlatform.Collision
             child.hideFlags = HideFlags.DontSave;
             child.transform.SetParent(owner.CollisionRoot, false);
             // 图层跟着源方块走，平台层与世界层对物理查询的可见性因此一致。
-            child.layer = source != null ? source.Layer : owner.gameObject.layer;
+            // 走到这里至少有一个方块进入合并，source 已由首个方块赋值。
+            child.layer = source.Layer;
             child.SetActive(true);
             MeshCollider collider = child.GetComponent<MeshCollider>();
             if (!collider) collider = child.AddComponent<MeshCollider>();
@@ -155,7 +158,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         private void RecycleObject(GameObject target)
         {
             if (!target) return;
-            if (objectPool.Count >= PoolCapacity)
+            if (objectPool.Count >= poolCapacity)
             {
                 VoxelPlatformRenderer.Release(target);
                 return;
@@ -167,7 +170,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         private void RecycleMesh(Mesh mesh)
         {
             if (!mesh) return;
-            if (meshPool.Count >= PoolCapacity)
+            if (meshPool.Count >= poolCapacity)
             {
                 VoxelPlatformRenderer.Release(mesh);
                 return;

@@ -7,10 +7,17 @@ namespace Core.Scripts.VoxelPlatform.Runtime
     class VoxelPlatformCombineBuffer
     {
         // 缓存上限按数组个数计，超过后归还的数组直接交给 GC，避免多种长度各留一份把内存撑大。
-        private const int MaxCachedArrays = 8;
+        // 上限来自平台配置，构造时读一次，归还判断沿用同一取值。
+        private readonly int maxCachedArrays;
         // CombineMeshes 只接受长度等于实例数的数组，因此按长度分桶复用。
         private readonly Dictionary<int, Stack<CombineInstance[]>> buckets = new();
         private int cachedCount;
+
+        /// <summary>按平台配置确定缓存数组个数上限，实例整个生命周期沿用它。</summary>
+        internal VoxelPlatformCombineBuffer()
+        {
+            maxCachedArrays = VoxelPlatformManager.ResolveSettings().CombineBufferCapacity;
+        }
 
         /// <summary>取得长度等于实例数的数组，对应长度的桶为空时新建。</summary>
         internal CombineInstance[] Rent(int count)
@@ -27,7 +34,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             if (array == null || array.Length == 0) return;
             // 数组里的网格引用会延长几何变体的生命周期，缓存前先清空。
             System.Array.Clear(array, 0, array.Length);
-            if (cachedCount >= MaxCachedArrays) return;
+            if (cachedCount >= maxCachedArrays) return;
             if (!buckets.TryGetValue(array.Length, out Stack<CombineInstance[]> bucket))
                 buckets.Add(array.Length, bucket = new Stack<CombineInstance[]>());
             bucket.Push(array);

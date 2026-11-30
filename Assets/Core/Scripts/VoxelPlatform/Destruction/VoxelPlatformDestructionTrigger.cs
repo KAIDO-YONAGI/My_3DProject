@@ -84,7 +84,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         private void CollectRegions(List<Collider> results)
         {
             results.Clear();
-            if (regions != null && regions.Length > 0)
+            if (regions.Length > 0)
             {
                 foreach (Collider region in regions)
                     results.Add(region);

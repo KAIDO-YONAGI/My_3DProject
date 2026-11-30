@@ -102,15 +102,15 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         /// <summary>由命中 Collider 找到对应 chunk，并解析命中的平台局部方块位置。</summary>
         internal bool TryGetBlockPosition(RaycastHit hit, out Vector3 localPosition)
         {
-            if (!hit.collider || !meshes.Collisions.TryGetChunk(hit.collider, out Vector3Int chunk) ||
+            if (!meshes.Collisions.TryGetChunk(hit.collider, out Vector3Int chunk) ||
                 !blocks.TryGetChunkBlocks(chunk, out List<VoxelPlatformBlock> candidates))
             {
                 localPosition = default;
                 return false;
             }
 
-            return VoxelPlatformHitResolver.TryGetBlockPosition(owner.transform, owner.CollisionRoot,
-                candidates, hit, out localPosition);
+            return VoxelPlatformManager.RequiredInstance.TryResolveBlockPosition(
+                owner.transform, owner.CollisionRoot, candidates, hit, out localPosition);
         }
 
         /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>

@@ -30,7 +30,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         internal void IndexSourceBlocks()
         {
             collected.Clear();
-            VoxelPlatformSourceCollector.Collect(owner, collected);
+            VoxelPlatformManager.CollectSourceBlocks(owner, collected);
             HasSourceBlocks = collected.Count > 0;
             for (int index = 0; index < collected.Count; index++) blocks.Index(collected[index]);
             collected.Clear();
@@ -60,7 +60,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
                 }
 
                 // Inspector 中的启停和父级开关只能通过源组件读取，轮询后同步到运行记录。
-                bool active = VoxelPlatformSourceCollector.IsActive(block);
+                bool active = VoxelPlatformManager.IsSourceBlockActive(block);
                 if (active == block.Active) return;
                 block.Active = active;
                 changedBlocks.Add(block);

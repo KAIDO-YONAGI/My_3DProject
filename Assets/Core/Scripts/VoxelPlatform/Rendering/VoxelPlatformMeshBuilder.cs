@@ -11,7 +11,8 @@ namespace Core.Scripts.VoxelPlatform.Rendering
     class VoxelPlatformMeshBuilder
     {
         // 回收池上限：稳态下破坏与重建的对象数量持平，超过上限说明碰上短时集中重建，继续留住只占内存。
-        private const int PoolCapacity = 64;
+        // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
+        private readonly int poolCapacity;
 
         private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformBlockTable blocks;
@@ -44,6 +45,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         {
             this.owner = owner;
             this.blocks = blocks;
+            poolCapacity = VoxelPlatformManager.ResolveSettings().SurfacePoolCapacity;
             Collisions = new VoxelPlatformCollisionBuilder(owner, blocks);
         }
 
@@ -100,8 +102,8 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             // 按材质分组：分块的绘制批次数量取决于材质种类，与方块数量无关。
             foreach (VoxelPlatformBlock block in chunkBlocks)
             {
-                // 已破坏、缺网格或缺材质的方块不产生表面。
-                if (!block.Active || !block.Mesh || !block.Material) continue;
+                // 已破坏的方块不产生表面；网格与材质由方块表登记时保证非空。
+                if (!block.Active) continue;
                 int mask = VoxelPlatformGeometry.VisibleMask(block, blocks.Occupied);
                 // 掩码为 0 表示六个面都被邻居挡住，整块方块不需要绘制。
                 if (mask == 0) continue;
@@ -218,7 +220,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         private void RecycleSurface(GameObject surface)
         {
             if (!surface) return;
-            if (surfacePool.Count >= PoolCapacity)
+            if (surfacePool.Count >= poolCapacity)
             {
                 VoxelPlatformRenderer.Release(surface);
                 return;
@@ -233,7 +235,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         private void RecycleMesh(Mesh mesh)
         {
             if (!mesh) return;
-            if (meshPool.Count >= PoolCapacity)
+            if (meshPool.Count >= poolCapacity)
             {
                 VoxelPlatformRenderer.Release(mesh);
                 return;
