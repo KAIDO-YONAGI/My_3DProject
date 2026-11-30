@@ -62,7 +62,9 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 ### PersistentScene
 
-常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统，以及单机开发角色与网络出生点；`InventoryManager` 与场景根的 `HotbarCanvas` 实例也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`Managers` 下的 `VoxelPlatformManager` 是平台子系统的常驻服务，保存平台运行期参数并承载源布局收集与命中反查。`SceneChanger` 以 Additive 模式加载玩法场景。
+常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统，以及单机开发角色与网络出生点；`Managers` 下的 `InventoryManager` 与 `HUD` 下内嵌的快捷栏画布 `HotbarCanvas` 也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`Managers` 下的 `VoxelPlatformManager` 是平台子系统的常驻服务，保存平台运行期参数并承载源布局收集与命中反查。`SceneChanger` 以 Additive 模式加载玩法场景。
+
+场景根为 `Managers`、`HUD`、`Canvases` 三组与单机开发角色 `LocalCharacter` 的 Prefab 实例：`Managers` 收纳单例服务、网络管理与网络出生点，`HUD` 收纳准星、血量文本与快捷栏画布，`Canvases` 收纳 `TestCanvas` 与 `GameOverCanvas`。
 
 `NetworkCharacterManager` 以 `NetworkClient.isConnected` 判断表现模式：连接尝试期间保留场景中的单机角色和相机，连接完成后收起单机角色，把表现交给 Mirror 创建的网络玩家。单机、联机本地和远程角色使用 `characters` 数组中同一编号的完整角色 Prefab，身份差异由运行时组件启停处理。
 

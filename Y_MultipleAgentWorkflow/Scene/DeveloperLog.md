@@ -8,6 +8,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：常驻场景 UI 层级整理
+
+- `PersistentScene` 的 `HUD` 下新增场景内嵌的 `HotbarCanvas`：`Canvas`（sortingOrder 10）、`CanvasScaler`（1920×1080）、`GraphicRaycaster`、`CanvasGroup` 与 `InventoryCanvasView`，子节点 `HotBarSlots` 用 `GridLayoutGroup` 摆放 3 个 `InventorySlot` 预制件实例，槽位引用直接指向这些实例。
+- `InventoryManager` 由场景根移入 `Managers`；新增 `Canvases` 根，收纳原先作为场景根的 `TestCanvas` 与 `GameOverCanvas`。
+- 删除 `Assets/Core/Prefabs/UI/` 下的快捷栏与槽位预制件，快捷栏画布只存在于常驻场景。
+- 文档与计数：`Scene_Guide.md` 的常驻场景职责与根分组同步。Scene 维护计数 `3/5 -> 4/5`。
+
 ## 2026-11-26：常驻场景接入物品栏与竞技场油桶拾取物
 
 - PersistentScene：Managers 下新增 InventoryManager 节点，引用 Assets/Core/SO/Inventory/InventoryConfig.asset 与 Assets/Core/Prefabs/Inventory/Loot.prefab；场景根新增 HotbarCanvas 预制体实例，SceneRoots 登记两项新根。

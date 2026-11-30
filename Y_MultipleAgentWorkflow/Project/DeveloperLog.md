@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：物品栏预制件归位与字体图集补齐
+
+- `Assets/Core/Prefabs/UI/` 目录删除（`Inventory/HotbarCanvas.prefab`、`Support/InventorySlot.prefab` 及各级 `.meta`），快捷栏画布改由常驻场景持有。
+- `InventorySlot.prefab` 移到 `Assets/Core/Prefabs/Inventory/`，预制件内部的槽位结构与组件引用保持原状，常驻场景中的三个槽位实例引用新路径的资源。
+- `Assets/Core/UI/Fonts/AmountFont.asset` 图集补充 `2`、`4`、`5` 三个字形。
+- 文档与计数：`Project_Guide.md` 的物品栏资产路径与常驻场景接线同步。Project 维护计数 `1/5 -> 2/5`。
+
 ## 2026-11-30：VoxelPlatform 单例化、运行期配置面与场景挂载
 
 - 常驻服务：新增 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformManager.cs`（命名空间 `Core.Scripts.VoxelPlatform`，`YSingleton` 子类），挂在 `PersistentScene` 的 `Managers` 节点下。序列化字段覆盖源对象刷新间隔、碎块层名、碎块与分块对象池容量、合并缓冲容量与射线缓冲容量，这些参数只影响运行时分配与刷新节奏，不写入烘焙记录。没有常驻管理器实例时（直接播放单个玩法场景、编辑器烘焙、EditMode 测试）按默认参数执行。
