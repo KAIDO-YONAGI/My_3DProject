@@ -1,4 +1,3 @@
-using Core.Scripts.Gameplay;
 using UnityEngine;
 
 namespace Core.Scripts.Camera
@@ -80,8 +79,8 @@ namespace Core.Scripts.Camera
         [Tooltip("参与镜头避让的层，未勾选的层不会阻挡镜头。")] [SerializeField]
         private LayerMask collisionLayers = ~0;
 
-        // 上下文随组件实例保存，停用保留状态，销毁时由创建该上下文的服务释放资源。
-        private CameraContext context;
+        // 服务随组件实例保存，停用保留状态，销毁时释放输入资源。
+        private CameraService service;
 
         /// <summary>相机当前跟随的目标根节点。</summary>
         public Transform Target => target;
@@ -122,20 +121,17 @@ namespace Core.Scripts.Camera
         /// <summary>参与镜头障碍避让的物理层。</summary>
         public LayerMask CollisionLayers => collisionLayers;
 
-        // 仅首次访问定位服务，后续回调使用上下文保存的同一服务引用。
-        private CameraContext Context => context ??=
-            GameplayServiceManager.ResolveScope().Camera.CreateContext(this);
+        // 首次回调创建本相机服务，后续回调复用同一服务实例。
+        private CameraService Service => service ??= new(this);
 
         private void Start()
         {
-            CameraContext current = Context;
-            current.Service.Start(current);
+            Service.Start();
         }
 
         private void OnEnable()
         {
-            CameraContext current = Context;
-            current.Service.OnEnable(current);
+            Service.OnEnable();
         }
 
         /// <summary>
@@ -153,24 +149,23 @@ namespace Core.Scripts.Camera
 
         private void LateUpdate()
         {
-            CameraContext current = Context;
-            current.Service.LateUpdate(current);
+            Service.LateUpdate();
         }
 
         private void OnDisable()
         {
-            if (context != null)
+            if (service != null)
             {
-                context.Service.OnDisable(context);
+                service.OnDisable();
             }
         }
 
         private void OnDestroy()
         {
-            if (context != null)
+            if (service != null)
             {
-                context.Service.OnDestroy(context);
-                context = null;
+                service.OnDestroy();
+                service = null;
             }
         }
     }

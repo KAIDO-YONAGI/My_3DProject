@@ -92,7 +92,7 @@ public class AttackServiceBehaviourTests
     [Test]
     public void InputAttackPublishesOnePacketAfterSynchronousLocalDestruction()
     {
-        object input = Field(Field(attack, "context"), "input");
+        object input = Field(Field(attack, "service"), "input");
         Invoke(input, "HasMoveInput");
         InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
         InputSystem.Update();
@@ -141,8 +141,8 @@ public class AttackServiceBehaviourTests
         Assert.That(StaticProperty(client, "localPlayer"), Is.SameAs(identity));
         Assert.That((bool)identity.GetType().GetProperty("isLocalPlayer").GetValue(identity), Is.True);
 
-        object context = Field(attack, "context");
-        Invoke(Field(context, "input"), "HasMoveInput");
+        object service = Field(attack, "service");
+        Invoke(Field(service, "input"), "HasMoveInput");
         InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
         InputSystem.Update();
         Invoke(gameStart, "OnEventRaised");
@@ -172,9 +172,9 @@ public class AttackServiceBehaviourTests
         Assert.That((int)pendingMessages.GetType().GetProperty("Count").GetValue(pendingMessages),
             Is.EqualTo(queuedBeforeAttack), "未 Ready 的输入攻击不向服务器追加命令。");
         Assert.That(attackWarnings, Is.Empty, "网络桥接器在未 Ready 时跳过 Command 调用。");
-        Assert.That(Field(Field(context, "network"), "cachedLocalPlayer"), Is.SameAs(identity),
+        Assert.That(Field(Field(service, "network"), "cachedLocalPlayer"), Is.SameAs(identity),
             "未 Ready 时仍按原检查点刷新本地玩家缓存。");
-        Assert.That(Field(Field(context, "network"), "networkDestructionManager"), Is.Not.Null);
+        Assert.That(Field(Field(service, "network"), "networkDestructionManager"), Is.Not.Null);
     }
 
     [Test]
@@ -184,7 +184,7 @@ public class AttackServiceBehaviourTests
         Type client = MirrorType("NetworkClient");
         Type server = MirrorType("NetworkServer");
         object connection = StaticProperty(server, "localConnection");
-        object bridge = Field(Field(attack, "context"), "network");
+        object bridge = Field(Field(attack, "service"), "network");
         object request = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.AttackRequestPack"));
         object observer = Activator.CreateInstance(MirrorType("NetworkConnectionToClient"),
             new object[] { 1, "localhost" });

@@ -1,4 +1,3 @@
-using Core.Scripts.Gameplay;
 using Core.Scripts.SO;
 using Core.Scripts.VoxelPlatform.Destruction;
 using UnityEngine;
@@ -30,7 +29,7 @@ namespace Core.Scripts.Character.Interactions
 
         [SerializeField] private DestructionEventSO destructionEventSO;
 
-        private AttackContext context;
+        private AttackService service;
 
         /// <summary>攻击射线的位置与朝向参考，由服务在结算时读取。</summary>
         public Transform AimSource { get => aimSource; set => aimSource = value; }
@@ -43,14 +42,14 @@ namespace Core.Scripts.Character.Interactions
         /// <summary>恢复本实例攻击拒绝状态的重试事件。</summary>
         public VoidEventSO RetryEvent => retryEventSO;
 
-        private AttackContext Context => context ??=
-            GameplayServiceManager.ResolveScope().Attack.CreateContext(this);
+        // 服务随组件实例保存，输入与拒绝状态由服务管理。
+        private AttackService Service => service ??= new(this);
 
         /// <summary>检查事件引用并解析射线参考，用于计算射线距离和排除自身。</summary>
         private void Awake()
         {
             ValidateReferences();
-            Context.Service.Initialize(Context);
+            Service.Initialize();
         }
 
         /// <summary>由 GameplayModule 在组装完成后绑定玩家根与射线参考。</summary>
@@ -58,7 +57,7 @@ namespace Core.Scripts.Character.Interactions
         /// <param name="targetAimSource">攻击射线参考，非空时覆盖序列化值。</param>
         public void Bind(Transform targetPlayerRoot, Transform targetAimSource)
         {
-            Context.Service.Bind(Context, targetPlayerRoot, targetAimSource);
+            Service.Bind(targetPlayerRoot, targetAimSource);
         }
 
         // 必填引用只校验一次：缺失时按字段名断言，订阅点直接解引用。
@@ -74,24 +73,24 @@ namespace Core.Scripts.Character.Interactions
         }
 
         /// <summary>启用时订阅攻击状态所需的开始与重试事件。</summary>
-        private void OnEnable() => Context.Service.OnEnable(Context);
+        private void OnEnable() => Service.OnEnable();
         /// <summary>停用时解除事件订阅并释放输入资源。</summary>
-        private void OnDisable() => Context.Service.OnDisable(Context);
+        private void OnDisable() => Service.OnDisable();
         /// <summary>检查攻击状态、输入和光标归属，满足条件时执行一次准心破坏。</summary>
-        private void Update() => Context.Service.Tick(Context);
+        private void Update() => Service.Tick();
 
         private void OnDestroy()
         {
-            // 从未执行过回调的隔离对象没有上下文，销毁时不创建服务或输入。
-            if (context == null) return;
-            context.Service.OnDestroy(context);
-            context = null;
+            // 从未执行过回调的隔离对象没有服务，销毁时不创建服务或输入。
+            if (service == null) return;
+            service.OnDestroy();
+            service = null;
         }
 
         /// <summary>
         /// 从准心提交射线破坏，并把真实命中点、命中方块中心和破坏数量返回给调用方。
         /// 返回前同步完成本地破坏；网络发送与表现事件由输入流程发布。
         /// </summary>
-        public AttackResult AttackFromCrosshair() => Context.Service.AttackFromCrosshair(Context);
+        public AttackResult AttackFromCrosshair() => Service.AttackFromCrosshair();
     }
 }

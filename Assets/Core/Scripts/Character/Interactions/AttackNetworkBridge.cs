@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Core.Scripts.Character.Interactions
 {
-    /// <summary>一个攻击上下文访问现有网络组件的桥接器，不具备网络身份。</summary>
+    /// <summary>一个攻击服务访问现有网络组件的桥接器，不具备网络身份。</summary>
     public class AttackNetworkBridge
     {
         // 网络角色根上的身份组件：读取本机输入前据此排除远程角色。

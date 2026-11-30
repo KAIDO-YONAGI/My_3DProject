@@ -39,9 +39,9 @@ public class GameplayServiceLifecycleBehaviourTests
     {
         Component first = CreateAttack("FirstAttack");
         Component second = CreateAttack("SecondAttack");
-        object firstContext = Field(first, "context");
-        object firstInput = Field(firstContext, "input");
-        object secondInput = Field(Field(second, "context"), "input");
+        object firstService = Field(first, "service");
+        object firstInput = Field(firstService, "input");
+        object secondInput = Field(Field(second, "service"), "input");
         Assert.That(firstInput, Is.Not.SameAs(secondInput));
         Assert.That(Field(firstInput, "controls"), Is.Null);
         Assert.That(Field(secondInput, "controls"), Is.Null);
@@ -55,33 +55,45 @@ public class GameplayServiceLifecycleBehaviourTests
         Assert.That(Field(firstInput, "controls"), Is.Null);
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
         Invoke(first, "OnEnable");
-        Assert.That(Field(first, "context"), Is.SameAs(firstContext));
+        Assert.That(Field(first, "service"), Is.SameAs(firstService));
         Invoke(firstInput, "HasMoveInput");
         Assert.That(Field(firstInput, "controls"), Is.Not.Null);
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
     }
 
     [Test]
-    public void BoundContextsRemainUsableAfterServiceHostExits()
+    public void DestroyingOneAttackReleasesOnlyItsOwnInputAndSubscriptions()
     {
-        GameObject host = CreateObject("GameplayServiceHost");
-        Component manager = host.AddComponent(RuntimeType("Core.Scripts.Gameplay.GameplayServiceManager"));
-        Invoke(manager, "Awake");
-        Component first = CreateAttack("FirstBoundAttack");
-        Component second = CreateAttack("SecondBoundAttack");
-        object context = Field(first, "context");
-        Assert.That(Field(context, "Service"), Is.SameAs(Field(Field(second, "context"), "Service")));
-        object input = Field(context, "input");
-        Invoke(input, "HasMoveInput");
-
-        Invoke(manager, "OnDestroy");
-        UnityEngine.Object.DestroyImmediate(host);
+        Component first = CreateAttack("FirstAttack");
+        Component second = CreateAttack("SecondAttack");
+        object firstService = Field(first, "service");
+        object secondService = Field(second, "service");
+        Assert.That(firstService, Is.Not.SameAs(secondService));
+        object firstInput = Field(firstService, "input");
+        object secondInput = Field(secondService, "input");
+        Invoke(firstInput, "HasMoveInput");
+        Invoke(secondInput, "HasMoveInput");
+        object secondControls = Field(secondInput, "controls");
+        Assert.That(Field(firstInput, "controls"), Is.Not.Null);
+        Assert.That(secondControls, Is.Not.Null);
         Raise(gameStart);
-
         Assert.That(Rejected(first), Is.False);
+        Assert.That(Rejected(second), Is.False);
+
+        // 隔离对象保持停用，按正常顺序显式触发退出回调。
         Assert.DoesNotThrow(() => Invoke(first, "OnDisable"));
-        Assert.That(Field(input, "controls"), Is.Null);
-        Assert.That(Field(first, "context"), Is.SameAs(context));
+        Assert.DoesNotThrow(() => Invoke(first, "OnDestroy"));
+        Assert.That(Field(first, "service"), Is.Null);
+        UnityEngine.Object.DestroyImmediate(first.gameObject);
+
+        Assert.That(Field(firstInput, "controls"), Is.Null);
+        Assert.That(Field(second, "service"), Is.SameAs(secondService));
+        Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
+        Raise(retry);
+        Assert.That(Field(firstService, "attackRejected"), Is.False, "销毁的实例解除重试事件订阅。");
+        Assert.That(Rejected(second), Is.True);
+        Raise(gameStart);
+        Assert.That(Rejected(second), Is.False, "另一个实例的开局事件订阅保持有效。");
     }
 
     private Component CreateAttack(string name)
@@ -114,7 +126,7 @@ public class GameplayServiceLifecycleBehaviourTests
         return asset;
     }
 
-    private static bool Rejected(Component attack) => (bool)Field(Field(attack, "context"), "attackRejected");
+    private static bool Rejected(Component attack) => (bool)Field(Field(attack, "service"), "attackRejected");
     private static void Raise(ScriptableObject asset) => Invoke(asset, "OnEventRaised");
     private static object Field(object target, string name)
     {

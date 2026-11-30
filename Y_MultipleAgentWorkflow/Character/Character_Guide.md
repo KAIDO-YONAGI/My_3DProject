@@ -2,7 +2,7 @@
 
 文档 ID：`CHARACTER-GUIDE`
 状态：`Active`
-最后核验：`2026-11-19`
+最后核验：`2026-11-30`
 
 ## 维护规则
 
@@ -78,7 +78,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 - `CharacterInputReader` 是唯一输入入口，按需创建并启用 `PlayerControls`。
 - `AudioTriggerManager` 复用 `CharacterInputReader` 读取测试音效输入，在组件停用时释放输入资源。
-- `Attack` 保留序列化引用、公开接口与 Unity 回调，在组件回调时点同步转发给 `AttackService`。每个组件的 `AttackContext` 独立持有 `CharacterInputReader`、攻击拒绝状态与网络桥，组件停用时释放输入资源。
+- `Attack` 保留序列化引用、公开接口与 Unity 回调，每个组件独立持有一个 `AttackService`，回调直接调用该服务。服务的私有字段保存 `CharacterInputReader`、攻击拒绝状态与网络桥，服务负责事件订阅、退订与输入资源释放。
 - `PlayerCharacterController` 读取输入并组织移动和表现更新。
 - `CharacterInput` 保存当前帧的移动、疾跑和跳跃输入。
 - `CharacterMotor` 根据相机水平朝向计算世界移动方向，处理加减速、重力、跳跃和 `CharacterController.Move`。
@@ -86,9 +86,9 @@ CharacterInputReader（PlayerControls.inputactions）
 - `CharacterMotion` 保存动画层使用的移动状态。
 - `CharacterAnimator` 读取 `CharacterMotion`，驱动已配置 Animator 的参数并处理落地首帧。
 - `CharacterBoneFollower` 使用视觉 Prefab 中保存的初始姿势偏移，在动画更新后执行骨骼跟随。
-- `ThirdPersonCamera` 保留序列化配置、`SetTarget` 和 Unity 回调，在组件回调时点同步转发给 `CameraService`。每个组件的 `CameraContext` 独立持有输入、轨道、光标、避让与生命周期状态；普通 C# 对象 `CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `CameraRotationMath` 分别负责轨道状态、光标状态、最终候选避让和旋转数学。
+- `ThirdPersonCamera` 保留序列化配置、`SetTarget` 和 Unity 回调，每个组件独立持有一个 `CameraService`，回调直接调用该服务。服务的私有字段保存输入、轨道、光标、避让与生命周期状态；普通 C# 对象 `CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `CameraRotationMath` 分别负责轨道状态、光标状态、最终候选避让和旋转数学。
 
-`PersistentScene` 的 `Managers` 下挂 `GameplayServiceManager`，通过 `GameplayServiceScope` 提供攻击与相机服务。端口首次创建上下文时取得作用域，后续回调使用上下文保存的服务引用；管理器提供装配入口，帧驱动仍来自各组件。直接播放单场景和隔离组件测试通过同一工厂创建普通 C# 私有作用域。各端口的上下文随组件实例存在，停用释放活动资源，销毁结束上下文生命周期。
+`AttackService` 与 `CameraService` 的实例归对应组件持有，随组件首次使用创建。构造函数只保存所属组件并创建输入读取器与辅助对象；输入读取、光标处理与物理查询在相应组件回调时点执行。服务实例随组件保留，同一实例停用时释放活动资源，攻击拒绝状态与相机启动标记按实例延续，销毁时调用服务的资源释放入口。
 
 ## 运动状态与动画
 
@@ -143,7 +143,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 `ThirdPersonCamera` 只在本地拥有者一侧工作。玩法场景中的 `Camera` 对象保持停用，联机表现模式收拢全部非本地网络相机和多余的 `AudioListener`。
 
-相机保留在角色 Prefab 内。`CameraService` 在组件的 `LateUpdate` 时点读取当前配置，同步处理输入、角色朝向、物理查询与相机 Transform 写入；缩放距离在输入处理时写回组件字段，Inspector 的运行期修改直接参与本帧计算。`CameraContext` 中的 `CameraOrbitState` 独立缓存镜头世界旋转，角色父节点转向后不读取被父级带动的 `transform.rotation` 作为插值起点。角色朝向跟随输入轨道的水平 yaw。镜头旋转使用 `1 - exp(-smoothSpeed * deltaTime)` 的指数插值系数，位置使用显式帧长的 `Vector3.SmoothDamp` 平滑焦点到镜头的相对偏移。
+相机保留在角色 Prefab 内。`CameraService` 在组件的 `LateUpdate` 时点读取当前配置，同步处理输入、角色朝向、物理查询与相机 Transform 写入；缩放距离在输入处理时写回组件字段，Inspector 的运行期修改直接参与本帧计算。服务持有的 `CameraOrbitState` 独立缓存镜头世界旋转，角色父节点转向后不读取被父级带动的 `transform.rotation` 作为插值起点。角色朝向跟随输入轨道的水平 yaw。镜头旋转使用 `1 - exp(-smoothSpeed * deltaTime)` 的指数插值系数，位置使用显式帧长的 `Vector3.SmoothDamp` 平滑焦点到镜头的相对偏移。
 
 观察焦点由 `targetOffset` 抬到胸口高度。最低高度按 `minHeightY` 减去 `targetOffset.y` 施加在相对偏移上，焦点抬高后该下限降到与焦点同高，俯视时镜头整体抬高，准心落点由角色脚边移到前方数米。
 
@@ -172,7 +172,7 @@ CharacterInputReader（PlayerControls.inputactions）
 - 输入资产是 `Assets/Core/Input/PlayerControls.inputactions`，包含单张动作表 `Player`，动作覆盖移动、视角、缩放、疾跑、跳跃与光标释放/锁定，移动为键鼠复合与手柄左摇杆。
 - 包装类 `Assets/Core/Input/PlayerControls.cs` 由 `.inputactions` 的导入器按 `.meta` 的 `generateWrapperCode` 生成，JSON 内嵌在代码里，不需要在场景或 Prefab 里拖引用。
 - `CharacterInputReader` 负责输入量纲换算，把鼠标位移与滚轮读数换算成 `ThirdPersonCamera` 的 `sensitivity`、`scrollSpeed` 量纲，使既有手感数值保持有效。滚轮换算常数按 Windows 每格标定，跨平台需要重新标定。
-- 输入实例按需创建：专用服务器分支和远程玩家分支在读取输入前返回，不创建 `PlayerControls`。角色控制器在 `OnDestroy` 释放实例；`AttackContext` 在组件 `Update` 时点按需读取输入，停用时释放；`CameraContext` 在组件 `LateUpdate` 时点按需读取输入，停用或目标失效时释放，恢复后按需重建。
+- 输入实例按需创建：专用服务器分支和远程玩家分支在读取输入前返回，不创建 `PlayerControls`。角色控制器在 `OnDestroy` 释放实例；`AttackService` 在组件 `Update` 时点按需读取输入，停用时释放；`CameraService` 在组件 `LateUpdate` 时点按需读取输入，停用或目标失效时释放，恢复后按需重建。
 - 键鼠默认映射：WASD 与方向键移动、左右 Shift 疾跑、空格跳跃、Escape 释放光标、鼠标左键重新捕获、Alt 自由光标。
 - `ThirdPersonCamera` 的光标规则：`lockCursor` 为真时进入播放即锁定并隐藏光标；Escape 释放；需要锁定时左键点击重新捕获；按住 `Alt` 期间强制释放并显示光标，同时忽略鼠标转动与滚轮缩放，此时左键用于操作 UI。
 - 松开 `Alt` 时按进入前的意图恢复：进入前已锁定且窗口有焦点才重新锁定，进入前已用 Escape 释放过则保持释放。窗口无焦点时不抢回鼠标。
@@ -185,9 +185,9 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 准心交互
 
-`Attack` 位于独立的 `GamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`AttackService` 从该组件的 `AttackContext` 读取 `AttackPressed`，攻击生效要求光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
+`Attack` 位于独立的 `GamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`AttackService` 通过自身持有的输入读取器读取 `AttackPressed`，攻击生效要求光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
 
-每个新建的 `AttackContext` 的攻击拒绝状态初值为 `true`。服务在端口的 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `VoxelPlatformDestructionTrigger` 在玩家进入触发器时广播。端口停用期间不接收事件，同一实例重新启用时保留其拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
+每个新建的 `AttackService` 的攻击拒绝状态初值为 `true`。服务在组件的 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `VoxelPlatformDestructionTrigger` 在玩家进入触发器时广播。组件停用期间不接收事件，同一实例重新启用时保留其拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
 
 `AttackService` 调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与破坏半径，以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上攻击距离，相机在角色身后的那段不占用攻击范围。内部普通类 `PlatformDestructionService` 执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
 
@@ -210,7 +210,7 @@ CharacterInputReader（PlayerControls.inputactions）
 - 角色脚本按功能归入 `Assets/Core/Scripts/Character/Control/`、`Input/`、`Movement/`、`Movement/States/`、`Animation/`、`Presentation/`、`Interactions/`。移动参数随运动代码，动画驱动位于 `Animation/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
 - 通用分层状态机框架归入 `Assets/Core/Scripts/Character/StateMachine/`，带独立程序集 `Core.FrameWork.StateMachine`，`autoReferenced` 使其可被运行时与测试引用；角色专用的状态节点留在 `Movement/States/`，不放进框架目录。新增状态的写法和联网需同步改动的清单见该目录 `README.md`。
 - 相机位于 `Assets/Core/Scripts/Camera/`。
-- 玩法服务装配位于 `Assets/Core/Scripts/Gameplay/`，攻击服务与上下文位于 `Character/Interactions/`，相机服务与上下文位于 `Camera/`。
+- 攻击服务位于 `Assets/Core/Scripts/Character/Interactions/`，相机服务位于 `Assets/Core/Scripts/Camera/`。
 - 网络脚本位于 `Assets/Core/Scripts/Networking/`：`Connection/` 放自动连接，`Sync/` 放角色编号与运动同步，`CharacterPresentation/` 放角色表现装配。
 - 第三方插件统一放 `Assets/Plugins/`：`Mirror/` 带 asmdef，`DynamicBone/` 无 asmdef，编译进 `Assembly-CSharp-firstpass`，被角色 Prefab 以 GUID 引用。
 - 测试目录与运行时代码同构：`Assets/Tests/PlayMode/Camera/` 对应程序集 `Core.Camera.PlayModeTests`，`Assets/Tests/PlayMode/Networking/` 对应 `Core.Networking.PlayModeTests`，`Assets/Tests/Editor/` 对应 `Core.EditorTests`。移动脚本必须连同 `.meta` 一起移动，保持 Prefab 与场景引用有效。

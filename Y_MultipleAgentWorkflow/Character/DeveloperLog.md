@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：组件独立持有攻击与相机服务
+
+- `Attack` 与 `ThirdPersonCamera` 各自持有独立的 `AttackService` 与 `CameraService`，组件回调直接进入对应服务。输入、攻击拒绝状态、网络桥及相机运行状态保存在服务私有字段中。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:46`、`AttackService.cs:12`、`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:125`、`CameraService.cs:10`。
+- 服务构造仅关联所属组件并创建输入读取器与辅助对象。攻击服务管理事件订阅、退订与输入释放，同一实例停用时保留拒绝状态；相机服务停用或目标失效时释放输入与光标，`started` 标记随实例保留。依据：`Assets/Core/Scripts/Character/Interactions/AttackService.cs:22`、`:44`、`:51`，`Assets/Core/Scripts/Camera/CameraService.cs:22`、`:27`、`:107`、`:113`。
+- 本轮 EditMode 52/52 通过，作业 `f02a4c0d46424838b0f68c724d8b3b46`；PlayMode 46/46 通过，作业 `415b0a03527a40988370559df4c5badd`，两组均为零失败、零跳过。Unity 域重载完成，`read_console` 的 error 数为零。
+- Roslyn 规范化比较中，7 个攻击方法体与 9 个相机方法体分别与本轮快照一致。`Character_Guide.md` 与 Router 同步实例归属和生命周期；维护计数 `0/5 → 1/5`。
+
 ## 2026-11-30：攻击与相机服务作用域
 
 - `Attack` 与 `ThirdPersonCamera` 保留序列化绑定、公开入口和 Unity 回调，由 `AttackService`、`CameraService` 同步执行流程；每个实例的输入、拒绝状态、轨道与光标状态分别保存在上下文中。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:27`、`AttackService.cs:43`、`Assets/Core/Scripts/Camera/CameraService.cs:54`。

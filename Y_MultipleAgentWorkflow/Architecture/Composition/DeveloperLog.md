@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：组件服务的实例归属与资源生命周期
+
+- `Attack` 与 `ThirdPersonCamera` 直接持有各自的普通 C# 服务，服务以私有字段保存所属组件、输入读取器、运行状态与辅助对象。构造阶段只保存引用并创建读取器和辅助对象，输入、光标与物理查询按组件回调时点执行。依据：`Assets/Core/Scripts/Character/Interactions/AttackService.cs:12`、`:22`，`Assets/Core/Scripts/Camera/CameraService.cs:10`、`:27`。
+- 事件订阅、退订与输入释放由攻击服务承担；相机服务负责暂停时交还光标并释放输入。拒绝值与相机启动标记按服务实例保留，组件销毁调用其服务的资源释放入口。依据：`Assets/Core/Scripts/Character/Interactions/AttackService.cs:44`、`:51`、`:60`，`Assets/Core/Scripts/Camera/CameraService.cs:22`、`:107`、`:113`、`:121`。
+- 本轮 EditMode 52/52、PlayMode 46/46 通过，零失败、零跳过，作业分别为 `f02a4c0d46424838b0f68c724d8b3b46`、`415b0a03527a40988370559df4c5badd`。Unity 域重载完成，`read_console` 的 error 数为零。
+- `Composition_Guide.md` §2.6 与 Router 描述组件服务的实例归属，单例清单与允许暂缺路径对照当前实现；维护计数 `3/5 → 4/5`。
+
 ## 2026-11-30：玩法服务装配与实例上下文
 
 - `GameplayServiceManager` 装配 `GameplayServiceScope`，普通 C# 攻击与相机服务沿组件原回调时点执行。上下文保存具体服务引用，常驻宿主退出时组件仍能完成退订和输入释放。依据：`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:6`、`GameplayServiceScope.cs:7`，`Assets/Tests/PlayMode/Camera/GameplayServiceLifecycleBehaviourTests.cs:65`。

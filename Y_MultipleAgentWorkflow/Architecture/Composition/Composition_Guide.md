@@ -17,6 +17,7 @@
   - [2.3 空值分类与判定](#23-空值分类与判定)
   - [2.4 允许暂缺的初始化期与生命周期路径](#24-允许暂缺的初始化期与生命周期路径)
   - [2.5 订阅、退订与就绪标记](#25-订阅退订与就绪标记)
+  - [2.6 组件服务的实例归属](#26-组件服务的实例归属)
 - [3. 约定与硬边界](#3-约定与硬边界)
   - [3.1 禁止 `Instance?.Method()`](#31-禁止-instancemethod)
   - [3.2 必填引用不在调用点判空](#32-必填引用不在调用点判空)
@@ -39,6 +40,7 @@
 | `空值`、可选引用、留空、运行时注入 | §2.3、§3.4 |
 | `初始化顺序`、`OnSingletonInitialized`、管理器尚未注册 | §2.4 |
 | `订阅`、`退订`、就绪标记、重复判空 | §2.5 |
+| 组件服务、私有状态、资源生命周期 | §2.6 |
 | `?.`、`Instance?.`、防御性兜底 | §3.1、§3.2 |
 
 ## 2. 当前实现
@@ -52,9 +54,7 @@
 - `Instance`：允许为空。供初始化期、销毁期、未连接、批处理、组件测试隔离等允许暂缺的路径使用，调用点保留判空并写明原因。
 - `RequiredInstance`：必需依赖。未注册或已销毁时抛出带类型名的 `InvalidOperationException`，调用点不再判空。
 
-当前单例：`SceneChanger`、`UIManager`、`TimeManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`GameplayServiceManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。
-
-`GameplayServiceManager` 是攻击与相机普通 C# 服务的装配宿主，通过 `GameplayServiceScope` 提供 `AttackService` 与 `CameraService`。`Attack` 与 `ThirdPersonCamera` 在创建各自上下文时定位作用域，后续同步使用上下文保存的服务引用；管理器没有帧循环。输入与运行状态按组件实例放在 `AttackContext`、`CameraContext` 中，组件停用释放活动资源，销毁结束上下文生命周期。服务引用随上下文保存，退出回调不重新定位单例。
+当前单例：`SceneChanger`、`UIManager`、`TimeManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。
 
 ### 2.2 序列化引用校验
 
@@ -95,13 +95,18 @@ Debug.Assert(loadEventSO != null,
 - `CharacterIdSync.OnStopClient`：停止流程可能先于常驻场景管理器销毁。
 - `AudioPlayerManager.ForwardAudioRequestToNetworkPlayer`：未连接或本地玩家尚未生成。
 - `PlayerCharacterController`：网络模型运行时挂载，运动驱动与动画驱动延迟初始化。
-- `GameplayServiceManager.ResolveScope`：直接播放单场景与隔离组件测试不加载常驻层，使用 `GameplayServiceFactory` 创建普通 C# 私有作用域；已有上下文继续使用创建时取得的服务。
 
 ### 2.5 订阅、退订与就绪标记
 
 事件订阅在 `OnEnable` 中无条件执行，前提是引用已在 `Awake` 或初始化钩子中断言，因此订阅点不写"非空才订阅"。
 
 退订与订阅成对出现在 `OnDisable` 或 `OnDestroy`。订阅是否发生由布尔就绪标记记录，不再对资产做第二次判空，示例为 `VoxelPlatformDestruction.subscribed`。
+
+### 2.6 组件服务的实例归属
+
+`Attack` 与 `ThirdPersonCamera` 各自创建并持有独立的 `AttackService` 与 `CameraService`，Unity 回调直接调用对应服务。组件保存序列化配置与公开入口，服务的私有字段保存输入、运行状态与辅助对象。构造函数只保存所属组件并创建输入读取器与辅助对象，输入读取、光标处理和物理查询由相应组件回调驱动。
+
+服务负责活动资源的获取与释放。`AttackService` 管理开局、重试事件的订阅与退订，停用时释放输入，攻击拒绝状态随服务实例保留。`CameraService` 管理输入与光标资源，停用或目标失效时释放活动资源，相机启动标记按同一实例延续。组件销毁时调用自身服务的释放入口，直接播放单场景与隔离组件测试使用相同的组件服务关系。
 
 ## 3. 约定与硬边界
 
