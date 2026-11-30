@@ -4,6 +4,32 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：体素平台收编调优参数与破坏服务
+
+- `VoxelPlatformSettings` 收编为 `VoxelPlatformManager.Settings` 嵌套结构，默认取值保留在管理器的字段初始值与结构的 `Default` 上，独立脚本与 `.meta` 删除。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformManager.cs:9`、`:42`、`:83`。
+- `PlatformDestructionService` 并入 `VoxelPlatformDestruction`：注册表、射线缓冲与区域查询缓冲由常驻组件持有，三个纯转发入口成为实体方法，重复的 XML 文档删除；`RegisterPlatform` 与 `UnregisterScene` 成为组件的私有事件处理器。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:54`、`:126`、`:171`、`:191`、`:213`、`:264`。
+- `VoxelPlatformRenderer.RefreshChangedBlocks` 纯转发删除，`LateUpdate` 直接调用运行时状态的同名方法。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs:62`。
+- `VoxelPlatformChunkUpdates` 并入 `VoxelPlatformMeshBuilder.cs`，类型与命名空间不变。依据：`Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs:319`。
+- 同批修正：`VoxelPlatformDestructionVolume.WorldBounds` 合并重复的 `<summary>`；`VoxelPlatformDestructionTrigger.Fire()` 去掉未被使用的返回值；`VoxelPlatformBakeExclusion` 命名空间由 `Baking` 改为 `Authoring`，两个调用文件的冗余 `using` 删除。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionVolume.cs:53`、`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs:74`、`Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformBakeExclusion.cs:3`。
+- 脚本数量与体积：体素平台脚本 22 → 19 个 `.cs`，行数合计 2771；公开破坏入口 `DestroyFromAim`、`DestroyAt`、`DestroyFromRay`、`DestroyInRegions` 与 `SetBlockActive`、`Rebuild`、`UseBakedSurface` 保持不变，序列化字段与资产布局未改，不需要重烤平台。
+- 测试同步：`VoxelPlatformRendererTests` 的 5 处 `RefreshChangedBlocks` 调用改走运行时状态，1 处 `service` 字段反射改为组件上的 `UnregisterScene`，2 处排除标记类型名改为新命名空间。独立工程副本 EditMode `VoxelPlatformRendererTests` 62/62 通过；ParrelSync 副本 59/62，3 项失败均为克隆实例阻断 Prefab 资产写入（`NestedPrefabBakeReferencesPureFragmentPrefabWithoutIntact`、`PrefabStageBakePreservesAuthoringSources`、`SameNamedPrefabsKeepIndependentBakedMeshes`），同一测试在独立副本全部通过。主编辑器 `Assembly-CSharp` 重编译成功，仅既有 `AutoStartClient` 未使用字段警告。证据：`C:/Users/12248/AppData/Local/Temp/My3D-VoxelSimplify-20261130-173821/TestResults-voxel.xml`、`TestResults-voxel-parrelsync-clone.xml`。
+- 文档与计数：`docs/VoxelPlatformRenderer.md` 的职责描述、代码锚点与脏分块链接同步；`Project_Guide.md`、`Scene_Guide.md`、`Character_Guide.md` 不再引用已删除的服务类。维护计数 `1/5 → 2/5`。
+
+## 2026-11-30：体素平台职责与目录整理
+
+- 平台目录按 `Data`、`Rendering`、`Collision`、`Fragments`、`Authoring`、`Destruction` 划分，`VoxelPlatformRuntime` 位于平台根目录。八个移动脚本保留原 `.meta`；烘焙排除组件保留原命名空间与类身份。依据：`Project_Guide.md:135`、`Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformBakeExclusion.cs:3` 及移动文件哈希核验。
+- 每个平台的 `VoxelPlatformRuntime` 直接解析命中方块并完成批量破坏；`PlatformDestructionService` 持有跨场景注册表并在命中查询中取得平台及其 ID；`VoxelPlatformManager` 提供运行期调优参数与碎块层解析。破坏顺序保持方块停用、碎块生成、旧占据关系标记、占据更新与分块刷新。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs:103`、`:195`、`Assets/Core/Scripts/VoxelPlatform/Destruction/PlatformDestructionService.cs:20`。
+- `VoxelPlatformSourceSync` 统一源采集资格、源启停同步与纯碎块 Prefab 解析，采集时直接登记方块表。编辑器烘焙在导出方块记录的同次遍历中取得成功源名单，剥离仅作用于该名单；共用容器中的其他几何、其他 Renderer 和排除节点保留。依据：`Assets/Core/Scripts/VoxelPlatform/Authoring/VoxelPlatformSourceSync.cs:35`、`Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs`、`Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs:172`。
+- EditMode 64/64 通过，作业 `4f9aa243998849a6b99dd11288bf7b73`；PlayMode 46/46 通过，作业 `65a2051e806c4d709333cd3ab5fa4e4c`。控制台唯一 error 是重复平台注册测试通过 `LogAssert.Expect` 校验的拒绝日志。34 个冻结文件与本轮快照 SHA-256 一致，网络脚本、网络玩家 Prefab、场景与 Packages 文件保持基线。证据快照：`C:/Users/12248/AppData/Local/Temp/My3D-VoxelOrganize-9735941a14d3489bb0f74b68372578e9`。
+- 当前职责与机制同步到 `Project_Guide.md`、Router、`docs/VoxelPlatformRenderer.md`；维护计数 `0/5 → 1/5`。
+
+## 2026-11-30：攻击与相机服务及配置核验
+
+- `Attack` 与 `ThirdPersonCamera` 保存序列化配置，每个组件独立持有对应服务，服务按 Unity 回调读取当前配置。平台破坏由 `PlatformDestructionService` 同步编排；本地攻击距离、命中层、破坏半径、射线初始容量及扩容上限集中配置在 `VoxelPlatformDestruction`。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:46`、`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:125`、`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:62`。
+- 本轮 25 个冻结文件与快照 SHA-256 一致；Roslyn 规范化比较中，7 个攻击方法体与 9 个相机方法体分别一致。依据：冻结文件哈希与方法体规范化比较输出；快照为 `C:/Users/12248/AppData/Local/Temp/My3D-ServiceSimplify-46479dfb213c420a97a445d0b0dfc990`。
+- 本轮 EditMode 52/52 通过，作业 `f02a4c0d46424838b0f68c724d8b3b46`；PlayMode 46/46 通过，作业 `415b0a03527a40988370559df4c5badd`，两组均为零失败、零跳过。Unity 域重载完成，`read_console` 的 error 数为零。
+- `Project_Guide.md` 的服务配置、Inspector 来源及 Prefab 相关章节对照当前实现复核，Router 同步证据路径；维护计数 `4/5 → 5/5 → 0/5`。
+
 ## 2026-11-30：禁止 internal 与 sealed 修饰符
 
 - 访问修饰符清理：项目自有脚本（`Assets` 下排除 `XLua`、`Plugins`）中的 193 处 `internal` 全部改为 `public`，33 个无访问修饰符的顶层类型补 `public`，16 处 `sealed` 删除。清理后自有代码中 `internal` 与 `sealed` 均为零，43 个原 internal 类型成为公开类型。

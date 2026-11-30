@@ -1,16 +1,18 @@
 using Core.Scripts.Character.Stats;
 using Core.Scripts.SO;
-using Unity.VisualScripting.Antlr3.Runtime.Misc;
 using UnityEngine;
 
-public class DeathTrigger : MonoBehaviour
+namespace Core.Scripts.Scene
 {
-    [SerializeField] private PlayerDamagedEventSO playerDamagedEvent;
-
-
-    private void OnTriggerExit(Collider obj)
+    public class DeathTrigger : MonoBehaviour
     {
-        if(obj.CompareTag("Player"))
-            playerDamagedEvent.OnPlayerDamaged(StatsManager.Instance.Stats.MaxHealth);
+        [SerializeField] private PlayerDamagedEventSO playerDamagedEvent;
+
+
+        private void OnTriggerExit(Collider obj)
+        {
+            if(obj.CompareTag("Player"))
+                playerDamagedEvent.OnPlayerDamaged(StatsManager.Instance.Stats.MaxHealth);
+        }
     }
 }

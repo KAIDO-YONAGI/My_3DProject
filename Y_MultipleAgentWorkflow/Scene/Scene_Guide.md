@@ -62,7 +62,7 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 ### PersistentScene
 
-常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统，以及单机开发角色与网络出生点；`Managers` 下的 `InventoryManager` 与 `HUD` 下内嵌的快捷栏画布 `HotbarCanvas` 也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`Managers` 下的 `GameplayServiceManager` 提供攻击与相机的普通 C# 服务作用域，各角色端口保留自己的上下文并在各自的 Unity 回调时点调用服务。`VoxelPlatformManager` 提供平台运行期调优、源布局收集与命中反查，`VoxelPlatformDestruction` 持有平台注册表和本地攻击配置，并把查询与结算转交给 `PlatformDestructionService`。`SceneChanger` 以 Additive 模式加载玩法场景。
+常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统，以及单机开发角色与网络出生点；`Managers` 下的 `InventoryManager` 与 `HUD` 下内嵌的快捷栏画布 `HotbarCanvas` 也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`VoxelPlatformManager` 提供平台运行期调优与碎块层解析，`VoxelPlatformDestruction` 持有本地攻击配置与平台注册表并订阅注册与卸载事件，同步执行查询与结算。源布局采集与平台命中反查使用每个平台的数据。`SceneChanger` 以 Additive 模式加载玩法场景。
 
 场景根为 `Managers`、`HUD`、`Canvases` 三组与单机开发角色 `LocalCharacter` 的 Prefab 实例：`Managers` 收纳单例服务、网络管理与网络出生点，`HUD` 收纳准星、血量文本与快捷栏画布，`Canvases` 收纳 `TestCanvas` 与 `GameOverCanvas`。
 
@@ -92,7 +92,7 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 `Assets/Core/Scenes/VoxelArena.unity` 展示随机混铺经典石材的六层圆形平台，包含独立相机与方向光。出生点附近放置 `Assets/Core/Prefabs/Inventory/BarrelLoot.prefab` 油桶拾取物，本地玩家进入触发体后物品进入快捷栏。六层平台作为独立根对象保存，各层保存自身的方块布局、烘焙外表面和分块碰撞，外沿呈现方块轮廓。
 
-`Platforms` 父节点上的 `VoxelPlatformRegister` 集中保存六个平台的 `VoxelPlatformRenderer` 引用和跨客户端一致的整数 ID，并在所属场景加载完成后通过 `PlatformRegisterEventSO` 发布平台、ID 和 Unity `Scene`。常驻场景中的 `VoxelPlatformDestruction` 订阅注册事件维护运行时表，并在场景卸载事件中按场景句柄注销该场景的平台。平台根节点的 `VoxelPlatformRenderer` 保存轻量方块数据，每个平台的 `VoxelPlatformRuntime` 独立持有方块表、索引、重建器与碎块池；`CombinedSurface` 显示编辑器预先合并并剔除紧邻面的网格，`CombinedCollision` 使用分块 MeshCollider。攻击通过 `VoxelPlatformDestruction` 同步结算：`DestroyFromAim` 使用本地攻击配置，`DestroyAt` 接收平台根节点局部的破坏中心与显式世界半径，`DestroyFromRay` 接收显式射线参数与世界半径。内部 `PlatformDestructionService` 筛选最近有效合并碰撞命中并解析命中方块；破坏结算以命中方块的世界中心为圆心，真实命中点单独保留给表现，两个位置分别以平台局部坐标随结果返回。破坏按世界 XZ 水平半径筛选跨高度的方块，并按邻接世界 chunk 列扩展候选。破坏时在当前平台的 `FragmentsRuntime` 下从纯碎块 Prefab 实例池取得或扩容碎块实例，并局部更新外表面和碰撞。碎块按方块记录里的碎块矩阵摆位，该矩阵退化时退回方块自身的网格矩阵。碎块由 `Fragments` 节点上的 `FragmentBurst` 驱动：节点启用时为每个预切片添加或复用刚体，暂时关闭预切片碰撞使其从原方块体积里飞出，脱离窗口结束后恢复碰撞，寿命结束时把实例交还平台停用入池；恢复方块时同样归还实例并恢复完整方块数据。各层独立管理运行状态，停用再启用时加载各自的烘焙布局。
+`Platforms` 父节点上的 `VoxelPlatformRegister` 集中保存六个平台的 `VoxelPlatformRenderer` 引用和跨客户端一致的整数 ID，并在所属场景加载完成后通过 `PlatformRegisterEventSO` 发布平台、ID 和 Unity `Scene`。常驻场景中的 `VoxelPlatformDestruction` 订阅注册与场景卸载事件，维护按场景句柄记录的运行时表，并在场景卸载时注销该场景的平台。平台根节点的 `VoxelPlatformRenderer` 保存轻量方块数据，每个平台的 `VoxelPlatformRuntime` 独立持有方块表、索引、重建器与碎块池；`CombinedSurface` 显示编辑器预先合并并剔除紧邻面的网格，`CombinedCollision` 使用分块 MeshCollider。攻击通过 `VoxelPlatformDestruction` 同步结算：`DestroyFromAim` 使用本地攻击配置，`DestroyAt` 接收平台根节点局部的破坏中心与显式世界半径，`DestroyFromRay` 接收显式射线参数与世界半径。入口内部筛选最近有效合并碰撞命中并解析命中方块；破坏结算以命中方块的世界中心为圆心，真实命中点单独保留给表现，两个位置分别以平台局部坐标随结果返回。破坏按世界 XZ 水平半径筛选跨高度的方块，并按邻接世界 chunk 列扩展候选。破坏时在当前平台的 `FragmentsRuntime` 下从纯碎块 Prefab 实例池取得或扩容碎块实例，并局部更新外表面和碰撞。碎块按方块记录里的碎块矩阵摆位，该矩阵退化时退回方块自身的网格矩阵。碎块由 `Fragments` 节点上的 `FragmentBurst` 驱动：节点启用时为每个预切片添加或复用刚体，暂时关闭预切片碰撞使其从原方块体积里飞出，脱离窗口结束后恢复碰撞，寿命结束时把实例交还平台停用入池；恢复方块时同样归还实例并恢复完整方块数据。各层独立管理运行状态，停用再启用时加载各自的烘焙布局。
 
 第一层的中央平台由 `CenterDisk` 收纳独立 Cube，保留各块的源 Prefab 引用、完整网格、BoxCollider 与预切碎块层级，可在场景中直接选择、移动和重排。`CenterDisk` 上的 `VoxelPlatformBakeExclusion` 标记使其子节点保持独立编辑与交互，第一层的合并外表面与碰撞负责外围区域，其他层使用各自的完整烘焙布局。
 

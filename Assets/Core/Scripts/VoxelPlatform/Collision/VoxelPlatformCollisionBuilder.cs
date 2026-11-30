@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
-using Core.Scripts.VoxelPlatform.Runtime;
+using Core.Scripts.VoxelPlatform.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 

@@ -1,11 +1,6 @@
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
 using UnityEngine;
-#if UNITY_EDITOR
-using System;
-using System.IO;
-using UnityEditor;
-#endif
 
 namespace Core.Scripts.VoxelPlatform.Fragments
 {
@@ -213,40 +208,5 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 || matrix.MultiplyVector(Vector3.forward).sqrMagnitude <= 0f;
         }
 
-        public static GameObject FindPrefab(Transform intact)
-        {
-            Transform container = FindContainer(intact);
-            if (!container) return null;
-            GameObject source = container.gameObject;
-#if UNITY_EDITOR
-            // 指向原始 Cube 资源，避免平台剥离源层级后留下失效的场景对象引用。
-            GameObject prefab = PrefabUtility.GetCorrespondingObjectFromOriginalSource(source);
-            if (prefab) return PureFragmentPrefab(prefab);
-#endif
-            return source;
-        }
-
-        public static Transform FindContainer(Transform intact)
-        {
-            // 父级不挂 Fragments 子节点说明这块 Cube 不可碎，返回空让上层退回整块矩阵。
-            Transform container = intact ? intact.parent : null;
-            return container && container.Find("Fragments") ? container : null;
-        }
-
-#if UNITY_EDITOR
-        // 烘焙记录指向同目录的纯碎块 Prefab：Cube_stone → Fragments_stone。
-        private static GameObject PureFragmentPrefab(GameObject cubePrefab)
-        {
-            string path = AssetDatabase.GetAssetPath(cubePrefab);
-            string name = Path.GetFileNameWithoutExtension(path);
-            // 不遵循 Cube_ 命名的资源保持原引用，避免把无关 Prefab 当成碎块来源。
-            if (!name.StartsWith("Cube_", StringComparison.Ordinal)) return cubePrefab;
-            string fragmentPath = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty,
-                "Fragments_" + name.Substring("Cube_".Length) + ".prefab");
-            GameObject fragmentPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fragmentPath);
-            // 纯碎块 Prefab 缺失时退回原 Cube，旧资源仍可完成烘焙。
-            return fragmentPrefab ? fragmentPrefab : cubePrefab;
-        }
-#endif
     }
 }

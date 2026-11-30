@@ -1,4 +1,3 @@
-using System;
 using Core.Scripts.Scene;
 using Core.Scripts.SO;
 using UnityEngine;

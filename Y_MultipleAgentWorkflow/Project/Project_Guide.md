@@ -132,41 +132,40 @@ Cube_<材质名>
 
 `Platform_Circle_R25.prefab` 是运行用平台。根节点的 `VoxelPlatformRenderer` 组件保存方块位置、变换、材质、共享网格和纯碎块 Prefab 引用，`CombinedSurface` 承载烘焙外表面，`CombinedCollision` 承载分块非凸 MeshCollider。完整方块由轻量数据表示，运行版层级由合并视觉与合并碰撞组成，碎块在破坏时从实例池取得或扩容后置于 `FragmentsRuntime` 下。
 
-平台入口位于 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`，承担生命周期、序列化入口和公开接口，每个平台的 `VoxelPlatformRuntime` 独立持有运行状态与构建资源。同目录的常驻 `VoxelPlatformManager` 提供运行期调优参数，并承载源布局收集、启停判定与命中反查；`Destruction/VoxelPlatformDestruction.cs` 持有跨场景平台注册表、本地攻击与射线缓冲配置，同步调用普通 C# 类 `PlatformDestructionService` 执行查询与结算。常驻组件挂在 `PersistentScene` 的 `Managers` 节点下，运行期配置不写入烘焙记录。协作类采用普通类组合，按功能归入 `Assets/Core/Scripts/VoxelPlatform/` 的子目录：
+平台入口位于 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`，承担生命周期、序列化入口和公开接口。同目录的 `VoxelPlatformRuntime` 独立持有每个平台的运行状态与构建资源，直接完成命中方块解析和批量破坏。常驻 `VoxelPlatformManager` 提供运行期调优参数与碎块层解析；`Destruction/VoxelPlatformDestruction.cs` 持有本地攻击与射线缓冲配置，订阅注册与场景卸载事件，并持有跨场景平台注册表、同步执行查询与结算。常驻组件挂在 `PersistentScene` 的 `Managers` 节点下，运行期配置不写入烘焙记录。协作类采用普通类组合，按功能归入 `Assets/Core/Scripts/VoxelPlatform/` 的子目录：
 
 | 子目录 | 职责 |
 |---|---|
-| `Data/` | 方块、烘焙表面、碰撞与分块记录 |
-| `Runtime/` | 运行状态门面、方块表与占据索引、分块重建、重建容器与合并数组复用、破坏候选筛选、破坏结算、源对象同步 |
-| `Rendering/` | 单位方块判定、邻面掩码、网格变体与视觉合并 |
+| `Data/` | 方块与烘焙记录、分块方块表、位置查找与遮挡占据索引 |
+| `Rendering/` | 单位方块判定、邻面掩码、网格变体、视觉合并、受影响分块归并与合并数组复用 |
 | `Collision/` | 分块碰撞生成、碰撞网格生命周期与 Collider 分块索引 |
-| `Fragments/` | 纯碎块 Prefab 解析、碎块实例池与容器变换 |
-| `Baking/` | 烘焙记录生成与网格结果整理 |
-| `Destruction/` | 常驻注册入口、本地攻击配置、射线与区域查询、同步破坏结算及区域触发器 |
+| `Fragments/` | 碎块实例池、容器变换与碎块物理表现 |
+| `Authoring/` | 源布局采集与启停同步、纯碎块 Prefab 解析、烘焙排除标记、烘焙记录生成与网格结果整理 |
+| `Destruction/` | 本地攻击配置、平台注册、射线与区域查询、破坏候选筛选及区域触发器 |
 
 `Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs` 保存编辑器生成的分块网格与平台资源。邻接判断使用平台局部空间中的实际中心与朝向，对齐且紧邻的完整单位方块互相剔除接触面，高度差与方块间隙保留外露面。分块尺度与位置精度以 `VoxelPlatformGeometry` 源码为准，属于烘焙数据的组成部分，改动需要重烤。视觉按分块、按材质合并，碰撞按分块合并完整方块网格。烘焙网格保存在 `Assets/Materials/MinecraftClassic/Generated/`，启用平台时直接复用。
 
 在平台组件的菜单中执行 `Bake Platform Surface`，由编辑用 Prefab 生成运行用 Prefab。场景内编辑完成的平台使用 `My_3DProject/Platform/Bake Active Scene Surfaces` 生成独立烘焙数据，平台外层 Prefab 实例在转换时解包，各层场景布局独立保存。参与烘焙的方块转换为方块数据、合并外表面与分块碰撞对象。
 
-`VoxelPlatform/Baking/VoxelPlatformBakeExclusion.cs` 提供区域标记，标记节点的全部子节点保留独立 Renderer、Collider 和源方块层级。源几何收集、邻面遮挡与烘焙清理共同跳过该区域。`HasBakeSources` 只检查参与烘焙的源方块；剩余源对象全部属于排除区域时，场景批量烘焙跳过平台，运行状态继续加载已有烘焙数据。独立区域的破坏和碰撞由各 Cube 的交互脚本负责，烘焙破坏接口管理参与合并的方块。
+`VoxelPlatform/Authoring/VoxelPlatformBakeExclusion.cs` 提供区域标记，标记节点的全部子节点保留独立 Renderer、Collider 和源方块层级。源几何收集、邻面遮挡与烘焙清理共同跳过该区域。`HasBakeSources` 使用与采集相同的网格、材质、光照和排除条件；保留源对象全部不参与合并时，场景批量烘焙跳过平台，运行状态继续加载已有烘焙数据。烘焙清理以成功采集的源对象为范围，不符合网格、材质或光照约定的对象保留自身层级。共用容器包含其他几何、其他 Renderer 或排除节点时，容器保留，仅删除成功采集的源对象。独立区域的破坏和碰撞由各 Cube 的交互脚本负责，烘焙破坏接口管理参与合并的方块。
 
 平台采用独立区域直接编辑与合并区域源布局编辑两种流程。独立区域通过 Cube 容器调整完整块和碎块的共同变换，编辑结果保存到场景或所属编辑用资源。烘焙区域的逐块修改作用于该区域对应的完整源布局，再生成运行数据。每次烘焙整体替换该平台的方块与分块记录，输入包含全部需要合并的源方块；排除区域按层级标记保留自身对象。
 
 Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并保留编辑用源布局。场景烘焙直接转换场景实例，各层源布局通过各自的编辑用资源保存，转换结果拥有独立的场景烘焙数据。重新编辑场景烘焙区域时，在原平台根节点下补齐对应的完整合并源布局后生成结果；独立区域沿用其场景编辑内容。公共运行用 Prefab 与独立场景平台分别通过各自的烘焙入口更新。
 
-`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)` 读取组件配置，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离。内部 `PlatformDestructionService` 过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析方块。攻击查询不遍历平台全量方块，破坏以命中方块中心为圆心，真实命中点独立用于表现；两者的平台局部位置与平台登记 ID 随结果返回。
+`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)` 读取组件配置，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离。内部过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析方块。攻击查询不遍历平台全量方块，破坏以命中方块中心为圆心，真实命中点独立用于表现；两者的平台局部位置与平台登记 ID 随结果返回。
 
 显式参数入口 `DestroyAt(Vector3 platformLocalPosition, float radius, int platformId)` 按平台局部位置、世界半径与平台登记 ID 结算单个平台，内部先把局部位置转成世界破坏中心；`DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)` 按传入的射线参数检测最近有效命中后结算。两个入口都使用调用方传入的半径，网络请求按载荷半径复算。各攻击入口均同步返回 `AttackResult`，包含可空世界命中点、命中方块中心、平台局部位置、平台局部方块中心、平台 ID、实际半径与破坏数量；位置入口使用给定局部位置，Ray 未命中时命中点为空、平台 ID 为零。攻击半径是世界单位的水平 XZ 圆，不限制高度；每个平台按世界水平 chunk 列索引从中心邻接列向外扩展，只检查与圆相交的列，并按方块中心水平距离精确筛选。一次结算每个候选方块最多处理一次，受影响的视觉与碰撞分块统一重建。
 
-`VoxelPlatformDestruction` 是常驻场景上的单例入口，订阅 `PlatformRegisterEventSO` 维护跨场景平台注册表。平台所属场景中的 `VoxelPlatformRegister` 在场景加载完成后逐项发布平台组件、网络 ID 与所属场景，注册表按场景句柄记录并在场景卸载时移除该场景的平台；重复 ID 与无效引用在注册时拒绝。该 ID 是对外通信的平台标识，客户端与服务器必须一致。`PlatformDestructionService` 读取同一份注册表并持有射线与区域查询缓冲，逐平台结算由对应 `VoxelPlatformRuntime` 承担。`DestroyInRegions(...)` 是独立区域触发器使用的 Collider 体积入口，只结算与标记体积重叠的登记平台。
+`VoxelPlatformDestruction` 是常驻场景上的单例入口，订阅 `PlatformRegisterEventSO` 与场景卸载事件，并管理跨场景平台注册表。平台所属场景中的 `VoxelPlatformRegister` 在场景加载完成后逐项发布平台组件、网络 ID 与所属场景，注册表按场景句柄记录并在场景卸载时移除该场景的平台；重复 ID 与无效引用在注册时拒绝，同一平台再次注册时更新原记录。该 ID 是对外通信的平台标识，客户端与服务器必须一致。组件同时持有射线与区域查询缓冲，单次命中查找取得平台及其 ID，逐平台结算由对应 `VoxelPlatformRuntime` 承担。`DestroyInRegions(...)` 是独立区域触发器使用的 Collider 体积入口，只结算与标记体积重叠的登记平台。
 
 `VoxelPlatformDestructionTrigger` 是触发器驱动的区域入口：挂在带触发器碰撞体的物体上，`OnTriggerEnter` 时把标记碰撞体交给 `DestroyInRegions`，同步完成破坏；`regions` 留空时用子物体上的碰撞体，`collisionDuration` 传给区域结算，`oneShot` 打开时只响应第一次触发。触发器要与静态平台产生物理事件，触发器自身或进入它的物体上需要有 Rigidbody。
 
 触发器在 `OnTriggerEnter` 内先广播 `gameStartEventSO`，再调用 `Fire()`，订阅方在平台状态改变前收到通知；字段留空时只做区域结算。`Assets/Core/Scenes/VoxelArena.unity` 的 `GameStartTrigger` 引用 `Assets/Core/SO/Events/GameStartEventSO.asset`。
 
-破坏从纯碎块 Prefab 取得碎块实例：实例按来源 Prefab 分池，池空时实例化扩容，按 Cube 容器变换放置后启用 `Fragments`；恢复方块、寿命结束与平台清理都归还实例，平台停用销毁整池。碎块保留封闭网格、独立渲染器与凸 MeshCollider。碎块实例整体位于碎块层，层名由常驻层的 `VoxelPlatformManager` 提供，破坏检测按解析出的层掩码排除这些碰撞体；工程里没有该层时碎块保持原有层。碎块表现脚本挂在碎块 Prefab 的 `Fragments` 节点，通过 `OnEnable` 接管已就位的碎块，负责刚体分组、受力和寿命；指定 `collisionDuration` 时碎块生成即有碰撞并在到期后关闭，未指定时按 `escapeTime` 先关闭再恢复；寿命结束通过平台绑定的回收入口交还实例，复用时按首次记录复位预切片姿态与刚体状态。组件停用时清理临时网格并销毁碎块池，再次启用时恢复烘焙状态。源对象编辑流程通过 `Rebuild()` 收集完整方块，`RefreshChangedBlocks()` 刷新显示状态与变换；运行用平台的 `Rebuild()` 复用烘焙数据。
+破坏从纯碎块 Prefab 取得碎块实例：实例按来源 Prefab 分池，池空时实例化扩容，按 Cube 容器变换放置后启用 `Fragments`；恢复方块、寿命结束与平台清理都归还实例，平台停用销毁整池。碎块保留封闭网格、独立渲染器与凸 MeshCollider。碎块实例整体位于碎块层，层名由常驻层的 `VoxelPlatformManager` 提供，破坏检测按解析出的层掩码排除这些碰撞体；工程里没有该层时碎块保持原有层。碎块表现脚本挂在碎块 Prefab 的 `Fragments` 节点，通过 `OnEnable` 接管已就位的碎块，负责刚体分组、受力和寿命；指定 `collisionDuration` 时碎块生成即有碰撞并在到期后关闭，未指定时按 `escapeTime` 先关闭再恢复；寿命结束通过平台绑定的回收入口交还实例，复用时按首次记录复位预切片姿态与刚体状态。组件停用时清理临时网格并销毁碎块池，再次启用时恢复烘焙状态。源对象编辑流程通过 `Rebuild()` 收集完整方块，运行时状态通过 `RefreshChangedBlocks()` 刷新显示状态与变换；运行用平台的 `Rebuild()` 复用烘焙数据。
 
-本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限集中序列化在常驻 `VoxelPlatformDestruction` 上。攻击配置由 `DestroyFromAim` 逐次读取；射线缓冲容量在内部服务初始化时读取，首次查询时按初始容量分配、扩容不超过上限。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置，对象池与合并缓冲的容量在构建器创建时读取。这些配置不写入烘焙数据，调整不需要重烤。源布局收集与启停判定使用管理器的静态入口，编辑器烘焙与 EditMode 测试不加载常驻层时按默认参数执行；命中反查经 `RequiredInstance` 访问管理器实例方法。
+本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限集中序列化在常驻 `VoxelPlatformDestruction` 上。攻击配置由 `DestroyFromAim` 逐次读取；射线缓冲容量在破坏组件初始化时读取，首次查询时按初始容量分配、扩容不超过上限。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置，对象池与合并缓冲的容量在构建器创建时读取。这些配置不写入烘焙数据，调整不需要重烤。`Authoring/VoxelPlatformSourceSync` 直接采集源对象并登记方块表，同时维护源启停同步与渲染状态恢复。源布局采集和平台命中反查直接使用所属平台的数据，编辑器烘焙与 EditMode 测试不加载常驻层时，资源配置使用默认参数。
 
 两种平台的编辑步骤、源布局保存、Prefab 与场景烘焙细节、算法说明和碎块表现脚本接法见 [平台合批、碰撞与碎块表现接入](../../docs/VoxelPlatformRenderer.md)。
 
@@ -296,7 +295,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 `standalonePlayer` 引用常驻场景内的单机角色实例，通过该引用直接启停单机角色。单机相机、控制器和监听器的引用当前均绑定该角色内的 `Main Camera`。新加入的单机角色与相机需要手动配置引用。
 
-`PersistentScene` 的 `Managers` 下挂 `GameplayServiceManager`，提供攻击与相机的服务作用域。`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，普通 C# 服务在组件的 Unity 回调时点读取；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
+`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，每个组件独立创建并持有对应的普通 C# 服务。组件的 Unity 回调直接调用服务，服务读取当前组件配置，输入与运行状态保存在服务私有字段中；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
 
 `VoxelPlatformManager` 的运行期调优字段按源对象刷新、碎块与分块资源池分组；`VoxelPlatformDestruction` 的字段按本地攻击检测与射线缓冲分组，带中文 Tooltip 与最小值限制。配置不写入烘焙数据，调整后不需要重烤平台；碎块层名允许工程里没有对应层，此时碎块保持原有层。射线缓冲的扩容上限不得小于初始容量，`VoxelPlatformDestruction` 初始化时以断言校验。
 

@@ -70,13 +70,14 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             fence.SetActive(true);
         }
 
-        /// <summary>立即按区域结算一次破坏，返回实际破坏的方块数量。</summary>
-        private int Fire()
+        /// <summary>立即按区域结算一次破坏。</summary>
+        private void Fire()
         {
-            if (oneShot && fired) return 0;
+            if (oneShot && fired) return;
             fired = true;
             CollectRegions(resolved);
-            return resolved.Count == 0 ? 0 : VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(resolved, collisionDuration);
+            if (resolved.Count == 0) return;
+            VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(resolved, collisionDuration);
         }
 
         // 留空时退到子物体上的碰撞体；仍然找不到就把触发器自己当成区域。

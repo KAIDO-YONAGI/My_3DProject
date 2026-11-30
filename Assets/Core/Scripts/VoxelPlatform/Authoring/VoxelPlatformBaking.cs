@@ -3,15 +3,15 @@ using System;
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
 using Core.Scripts.VoxelPlatform.Rendering;
-using Core.Scripts.VoxelPlatform.Runtime;
 using UnityEngine;
 
-namespace Core.Scripts.VoxelPlatform.Baking
+namespace Core.Scripts.VoxelPlatform.Authoring
 {
     /// <summary>将平台源布局转换为可序列化的方块、表面和碰撞分块数据。</summary>
     public static class VoxelPlatformBaking
     {
-        public static Mesh[] Bake(VoxelPlatformRenderer owner, VoxelPlatformRuntime runtime)
+        public static Mesh[] Bake(VoxelPlatformRenderer owner, VoxelPlatformRuntime runtime,
+            List<GameObject> sourceObjects = null)
         {
             // 烘焙会写序列化字段和资产，播放中执行会让运行状态和磁盘数据分叉。
             if (Application.isPlaying)
@@ -36,7 +36,8 @@ namespace Core.Scripts.VoxelPlatform.Baking
                 owner.SurfaceRoot.gameObject.hideFlags = HideFlags.None;
                 owner.CollisionRoot.gameObject.hideFlags = HideFlags.None;
                 // 存档只保留运行时需要的字段，源组件引用不写入烘焙数据。
-                runtime.CollectBakedBlocks(owner.BakedBlocks);
+                // 可选名单与烘焙记录来自同一轮成功采集，剥离阶段据此保留跳过的源对象。
+                runtime.CollectBakedBlocks(owner.BakedBlocks, sourceObjects);
 
                 foreach (KeyValuePair<Vector3Int, List<VoxelPlatformSurface>> chunk in builder.Surfaces)
                 {

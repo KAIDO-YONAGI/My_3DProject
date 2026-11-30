@@ -189,7 +189,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 每个新建的 `AttackService` 的攻击拒绝状态初值为 `true`。服务在组件的 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `VoxelPlatformDestructionTrigger` 在玩家进入触发器时广播。组件停用期间不接收事件，同一实例重新启用时保留其拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
 
-`AttackService` 调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与破坏半径，以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上攻击距离，相机在角色身后的那段不占用攻击范围。内部普通类 `PlatformDestructionService` 执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
+`AttackService` 调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与破坏半径，以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上攻击距离，相机在角色身后的那段不占用攻击范围。入口内部执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
 
 射线命中最近的有效合并平台后，`AttackResult` 返回世界空间 `HitPoint`、世界空间 `BlockCenter`、两者的平台局部位置 `PlatformLocalPosition` 与 `PlatformLocalBlockCenter`、平台登记 ID、实际半径与破坏数量；射线未命中平台时两个世界位置为空。破坏以命中方块中心为圆心，按世界 XZ 平面圆形筛选方块中心，Y 高度不设上限。从圆心所在的世界 chunk 列向邻接列扩展，只检查与圆相交的候选列，再按中心水平距离精确判断。显式接口 `DestroyAt` 与 `DestroyFromRay` 使用调用方传入的世界半径，网络请求的半径按载荷结算。
 

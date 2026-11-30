@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Core.Scripts.VoxelPlatform.Data;
 using Core.Scripts.VoxelPlatform.Rendering;
 using UnityEngine;
 
-namespace Core.Scripts.VoxelPlatform.Runtime
+namespace Core.Scripts.VoxelPlatform.Data
 {
     /// <summary>按空间分块保存运行方块，并维护遮挡占据索引与方块尺寸统计。</summary>
     public class VoxelPlatformBlockTable
@@ -84,11 +83,15 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         }
 
         /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>
-        public void AppendBakedBlocks(List<VoxelPlatformBakedBlock> results)
+        public void AppendBakedBlocks(List<VoxelPlatformBakedBlock> results, List<GameObject> sourceObjects = null)
         {
             foreach (List<VoxelPlatformBlock> list in chunks.Values)
                 for (int index = 0; index < list.Count; index++)
+                {
                     results.Add(list[index].ToBaked());
+                    // 烘焙剥离仅使用本轮成功登记的源对象；留空表示调用方只读取烘焙数据。
+                    if (sourceObjects != null && list[index].Object) sourceObjects.Add(list[index].Object);
+                }
         }
 
         /// <summary>按单个方块的当前状态更新遮挡占据索引。</summary>

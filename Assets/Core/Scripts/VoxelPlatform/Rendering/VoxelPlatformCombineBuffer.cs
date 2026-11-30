@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Core.Scripts.VoxelPlatform.Runtime
+namespace Core.Scripts.VoxelPlatform.Rendering
 {
     /// <summary>按实例数复用合并用数组，避免每次重建都为 CombineMeshes 分配临时数组。</summary>
     public class VoxelPlatformCombineBuffer

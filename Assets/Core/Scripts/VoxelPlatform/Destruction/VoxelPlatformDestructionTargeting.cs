@@ -1,10 +1,9 @@
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
-using Core.Scripts.VoxelPlatform.Destruction;
 using Core.Scripts.VoxelPlatform.Rendering;
 using UnityEngine;
 
-namespace Core.Scripts.VoxelPlatform.Runtime
+namespace Core.Scripts.VoxelPlatform.Destruction
 {
     /// <summary>把世界空间的破坏范围映射为平台内候选方块。</summary>
     public class VoxelPlatformDestructionTargeting

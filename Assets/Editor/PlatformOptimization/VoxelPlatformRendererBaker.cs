@@ -1,6 +1,7 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Core.Scripts.VoxelPlatform.Baking;
+using Core.Scripts.VoxelPlatform.Authoring;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -34,8 +35,7 @@ public static class VoxelPlatformRendererBaker
         }
         // 场景实例先解包，烘焙结果才能直接写回场景层级。
         UnpackPlatform(renderer);
-        BakeToAsset(renderer, SceneAssetPath(renderer));
-        StripSourceHierarchy(renderer);
+        BakeAndStripSourceHierarchy(renderer, SceneAssetPath(renderer));
         EditorSceneManager.MarkSceneDirty(renderer.gameObject.scene);
     }
 
@@ -51,8 +51,7 @@ public static class VoxelPlatformRendererBaker
             // 已经没有源 Cube 的平台不需要重烤，跳过才能反复执行整场景烘焙。
             if (!renderer.HasBakeSources) continue;
             UnpackPlatform(renderer);
-            BakeToAsset(renderer, SceneAssetPath(renderer));
-            StripSourceHierarchy(renderer);
+            BakeAndStripSourceHierarchy(renderer, SceneAssetPath(renderer));
         }
         EditorSceneManager.SaveScene(scene);
     }
@@ -82,8 +81,7 @@ public static class VoxelPlatformRendererBaker
             var renderer = contents.GetComponent<VoxelPlatformRenderer>();
             if (!renderer) return;
             string assetPath = GetPrefabAssetPath(prefabPath);
-            BakeToAsset(renderer, assetPath);
-            StripSourceHierarchy(renderer);
+            BakeAndStripSourceHierarchy(renderer, assetPath);
             PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
             AssetDatabase.SaveAssets();
             // 新网格是刚加入的子资产，强制重新导入才能立刻被资源库识别。
@@ -96,6 +94,19 @@ public static class VoxelPlatformRendererBaker
     }
 
     public static void BakeToAsset(VoxelPlatformRenderer renderer, string assetPath)
+    {
+        WriteBakedAsset(renderer, assetPath, null);
+    }
+
+    private static void BakeAndStripSourceHierarchy(VoxelPlatformRenderer renderer, string assetPath)
+    {
+        var successfulSources = new List<GameObject>();
+        WriteBakedAsset(renderer, assetPath, successfulSources);
+        StripCollectedSourceHierarchy(renderer, successfulSources);
+    }
+
+    private static void WriteBakedAsset(VoxelPlatformRenderer renderer, string assetPath,
+        List<GameObject> successfulSources)
     {
         // 运行时改资产会与场景里的运行状态冲突，这里直接拒绝。
         if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -111,7 +122,7 @@ public static class VoxelPlatformRendererBaker
         // 先记下旧子资产，等新网格写入后再删除，中间不会出现引用悬空。
         Object[] previous = AssetDatabase.LoadAllAssetsAtPath(assetPath)
             .Where(asset => asset != container).ToArray();
-        Mesh[] meshes = renderer.Bake();
+        Mesh[] meshes = VoxelPlatformBaking.Bake(renderer, renderer.Runtime, successfulSources);
         // 网格必须挂在容器资产下才能持久化，单独建资产会产生大量碎文件。
         foreach (Mesh mesh in meshes)
         {
@@ -149,25 +160,36 @@ public static class VoxelPlatformRendererBaker
 
     public static void StripSourceHierarchy(VoxelPlatformRenderer renderer)
     {
-        // 剥离源层级，场景里只保留合并表面；带排除标记的方块继续留作直接编辑。
-        var sourceRoots = new System.Collections.Generic.HashSet<GameObject>();
+        // 独立调用沿用采集阶段的完整条件，跳过的网格与材质继续保留原有组件。
+        var successfulSources = new List<GameObject>();
         foreach (MeshFilter filter in renderer.GetComponentsInChildren<MeshFilter>(true))
+            if (VoxelPlatformSourceSync.TryGetSourceRenderer(filter, out _))
+                successfulSources.Add(filter.gameObject);
+        StripCollectedSourceHierarchy(renderer, successfulSources);
+    }
+
+    private static void StripCollectedSourceHierarchy(VoxelPlatformRenderer renderer,
+        List<GameObject> successfulSources)
+    {
+        // 剥离源层级，场景里只保留合并表面；带排除标记的方块继续留作直接编辑。
+        var collectedSources = new HashSet<GameObject>(successfulSources);
+        var sourceRoots = new HashSet<GameObject>();
+        foreach (GameObject source in successfulSources)
         {
-            if (filter.name != "Intact") continue;
-            // 与收集阶段保持同一排除范围，保留场景中需要直接编辑的方块。
-            if (filter.GetComponentInParent<VoxelPlatformBakeExclusion>(true)) continue;
-            Transform parent = filter.transform.parent;
+            Transform parent = source.transform.parent;
             if (!parent || parent == renderer.transform)
             {
-                sourceRoots.Add(filter.gameObject);
+                sourceRoots.Add(source);
                 continue;
             }
 
             // 源 Cube 的根是 Cube_ 容器，删掉容器才能把 Intact 和碎块一起清走。
-            if (parent.Find("Fragments") || parent.name.StartsWith("Cube_"))
+            // 共用容器包含未采集几何或排除标记时只删成功源，保留其余对象与 Fragments。
+            if ((parent.Find("Fragments") || parent.name.StartsWith("Cube_")) &&
+                CanStripSourceContainer(parent, collectedSources))
                 sourceRoots.Add(parent.gameObject);
             else
-                sourceRoots.Add(filter.gameObject);
+                sourceRoots.Add(source);
         }
 
         foreach (GameObject sourceRoot in sourceRoots)
@@ -181,6 +203,28 @@ public static class VoxelPlatformRendererBaker
         }
         renderer.UseBakedSurface();
         EditorUtility.SetDirty(renderer);
+    }
+
+    private static bool CanStripSourceContainer(Transform container, HashSet<GameObject> collectedSources)
+    {
+        if (container.GetComponentInChildren<VoxelPlatformBakeExclusion>(true)) return false;
+        Transform fragments = container.Find("Fragments");
+        foreach (Renderer renderer in container.GetComponentsInChildren<Renderer>(true))
+        {
+            if (collectedSources.Contains(renderer.gameObject)) continue;
+            // 碎块 Prefab 的显示组件随成功源一起移除，其他 Renderer 必须保留所属容器。
+            if (fragments && renderer.transform.IsChildOf(fragments) && renderer.gameObject.name != "Intact") continue;
+            return false;
+        }
+
+        foreach (MeshFilter filter in container.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (collectedSources.Contains(filter.gameObject)) continue;
+            // 预切碎块随成功源一并移除，其他几何必须由成功名单覆盖。
+            if (fragments && filter.transform.IsChildOf(fragments) && filter.name != "Intact") continue;
+            return false;
+        }
+        return true;
     }
 
     // 场景里的平台没有 Prefab 资产路径，用场景名和全局对象 ID 拼出稳定的资产路径。

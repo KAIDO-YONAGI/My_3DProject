@@ -1,8 +1,6 @@
 using System.Collections.Generic;
-using Core.Scripts.VoxelPlatform.Baking;
+using Core.Scripts.VoxelPlatform.Authoring;
 using Core.Scripts.VoxelPlatform.Data;
-using Core.Scripts.VoxelPlatform.Destruction;
-using Core.Scripts.VoxelPlatform.Runtime;
 using UnityEngine;
 
 namespace Core.Scripts.VoxelPlatform
@@ -40,7 +38,7 @@ namespace Core.Scripts.VoxelPlatform
         public int CollisionColliderCount => runtime?.Meshes.CollisionColliderCount ?? 0;
         // 三样缺任一项都不能算完整烘焙数据，此时只能退回从源几何重建。
         public bool HasBakedSurface => surfaceRoot && bakedBlocks.Count > 0 && bakedChunks.Count > 0;
-        public bool HasBakeSources => VoxelPlatformManager.HasSourceGeometry(this);
+        public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(this);
 
         /// <summary>启用平台，并在适用时加载烘焙表面。</summary>
         private void OnEnable()
@@ -60,14 +58,14 @@ namespace Core.Scripts.VoxelPlatform
             if (!Application.isPlaying || Time.unscaledTime < nextRefresh) return;
             // 用固定间隔轮询代替每帧全量扫描；手工改动的速度远低于默认的 20Hz。
             nextRefresh = Time.unscaledTime + VoxelPlatformManager.ResolveSettings().SourceRefreshInterval;
-            RefreshChangedBlocks();
+            Runtime.RefreshChangedBlocks();
         }
 
         /// <summary>清理平台生成的运行资源。</summary>
         private void OnDisable()
         {
             // 禁用后运行表面留在场景里会继续参与渲染和碰撞，必须一并清掉。
-            Runtime.Clear();
+            runtime?.Clear();
         }
 
         /// <summary>清理当前变化并加载烘焙布局，完整表面和碰撞直接复用资产。</summary>
@@ -100,12 +98,6 @@ namespace Core.Scripts.VoxelPlatform
         {
             // 破坏与恢复共用这一处，保证两种操作的返回值和副作用保持一致。
             return Runtime.SetBlockActive(localPosition, active);
-        }
-
-        /// <summary>同步源方块的启停与移动，并局部刷新平台外观和碰撞。</summary>
-        public void RefreshChangedBlocks()
-        {
-            Runtime.RefreshChangedBlocks();
         }
 
         /// <summary>创建归属此平台且初始关闭的运行对象根节点。</summary>

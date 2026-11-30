@@ -8,6 +8,20 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：平台注册与场景烘焙职责整理
+
+- 常驻 `VoxelPlatformDestruction` 订阅注册与场景卸载事件，`PlatformDestructionService` 保存跨场景注册表并按场景句柄注销平台；同一平台注册更新原记录，重复 ID 保留原平台并拒绝新记录。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs`、`Assets/Core/Scripts/VoxelPlatform/Destruction/PlatformDestructionService.cs:40`、`:85`。
+- 场景与 Prefab 烘焙入口使用本次成功采集名单剥离源对象，共用容器中的其他几何、其他 Renderer 与排除节点保留；各平台运行状态、索引与资源池由自身 `VoxelPlatformRuntime` 持有。依据：`Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs:102`、`:172`、`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs:12`。
+- EditMode 64/64、PlayMode 46/46 通过，作业分别为 `4f9aa243998849a6b99dd11288bf7b73`、`65a2051e806c4d709333cd3ab5fa4e4c`；覆盖注册更新、重复 ID 拒绝、场景注销和 Prefab 编辑源保留。34 个冻结文件与本轮快照 SHA-256 一致，场景文件保持本轮基线。
+- `Scene_Guide.md` 与 Router 同步当前职责和目录，维护计数 `1/5 → 2/5`。
+
+## 2026-11-30：常驻场景与组件服务归属
+
+- 攻击与相机服务由对应组件独立持有，`PersistentScene` 的常驻管理职责由网络、场景、时间、UI、平台与物品栏等场景系统承担。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:46`、`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:125`、`Scene_Guide.md:65`。
+- 场景与本轮快照相比仅有 45 行删除，范围为玩法服务宿主对象及其父节点引用；YAML 对象锚点无重复。依据：`Assets/Core/Scenes/PersistentScene.unity` 的差异与锚点校验输出；快照为 `C:/Users/12248/AppData/Local/Temp/My3D-ServiceSimplify-46479dfb213c420a97a445d0b0dfc990`。
+- 本轮 EditMode 52/52、PlayMode 46/46 通过，零失败、零跳过，作业分别为 `f02a4c0d46424838b0f68c724d8b3b46`、`415b0a03527a40988370559df4c5badd`。Unity 域重载完成，`read_console` 的 error 数为零。
+- `Scene_Guide.md` 与 Router 同步常驻层职责及服务归属；维护计数 `0/5 → 1/5`。
+
 ## 2026-11-30：常驻玩法服务与破坏配置装配
 
 - `PersistentScene` 的 `Managers` 下装配 `GameplayServiceManager`，攻击与相机端口通过作用域取得普通 C# 服务。`VoxelPlatformDestruction` 保存本地准心参数和射线容量，`VoxelPlatformManager` 保存平台刷新与资源池配置。依据：`Assets/Core/Scenes/PersistentScene.unity:1363`、`:3790`，`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:6`。

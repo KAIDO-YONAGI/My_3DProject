@@ -50,7 +50,6 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         }
 
         /// <summary>体积的世界包围盒，用于把多份体积合并成保守的查询范围。</summary>
-        /// <summary>返回用于批量候选范围计算的世界包围盒。</summary>
         public Bounds WorldBounds => bounds;
 
         // 方块传入旋转后的世界包围盒：球体积用点到盒的距离，盒体积用相交判定。

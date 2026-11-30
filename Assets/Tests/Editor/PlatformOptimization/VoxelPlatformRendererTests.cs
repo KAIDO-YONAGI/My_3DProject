@@ -6,6 +6,8 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 public class VoxelPlatformRendererTests
 {
@@ -96,10 +98,10 @@ public class VoxelPlatformRendererTests
         Invoke("Rebuild");
         Assert.That(Triangles(), Is.EqualTo(20));
         removed.SetActive(false);
-        Invoke("RefreshChangedBlocks");
+        InvokeRuntime("RefreshChangedBlocks");
         Assert.That(Triangles(), Is.EqualTo(12));
         removed.SetActive(true);
-        Invoke("RefreshChangedBlocks");
+        InvokeRuntime("RefreshChangedBlocks");
         Assert.That(Triangles(), Is.EqualTo(20));
     }
 
@@ -110,7 +112,7 @@ public class VoxelPlatformRendererTests
         var moved = AddCube(new Vector3(8, 0, 0));
         Invoke("Rebuild");
         moved.transform.localPosition += Vector3.right;
-        Invoke("RefreshChangedBlocks");
+        InvokeRuntime("RefreshChangedBlocks");
         Assert.That(Triangles(), Is.EqualTo(24));
     }
 
@@ -121,7 +123,7 @@ public class VoxelPlatformRendererTests
         var removed = AddCube(new Vector3(8, 0, 0));
         Invoke("Rebuild");
         UnityEngine.Object.DestroyImmediate(removed);
-        Invoke("RefreshChangedBlocks");
+        InvokeRuntime("RefreshChangedBlocks");
         Assert.That(Triangles(), Is.EqualTo(12));
     }
 
@@ -133,7 +135,7 @@ public class VoxelPlatformRendererTests
         Invoke("Rebuild");
         Assert.That(first.forceRenderingOff, Is.True);
         second.enabled = false;
-        Invoke("RefreshChangedBlocks");
+        InvokeRuntime("RefreshChangedBlocks");
         Assert.That(Triangles(), Is.EqualTo(12));
         ((Behaviour)surface).enabled = false;
         Assert.That(first.forceRenderingOff, Is.False);
@@ -295,6 +297,120 @@ public class VoxelPlatformRendererTests
         baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
         Assert.That(editable.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(1));
         Assert.That(editable.activeSelf, Is.False);
+    }
+
+    [TestCase("MissingMesh")]
+    [TestCase("UnreadableMesh")]
+    [TestCase("MultipleSubMeshes")]
+    [TestCase("MultipleMaterials")]
+    [TestCase("MissingMaterial")]
+    [TestCase("Lightmapped")]
+    public void BakeStrippingPreservesSourcesThatDoNotEnterBakedData(string reason)
+    {
+        var included = AddCube(Vector3.zero);
+        var rejected = AddCubeWithFragments(Vector3.right);
+        Transform rejectedContainer = rejected.transform.parent;
+        Transform rejectedFragments = rejectedContainer.Find("Fragments");
+        MeshFilter filter = rejected.GetComponent<MeshFilter>();
+        MeshRenderer renderer = rejected.GetComponent<MeshRenderer>();
+        BoxCollider collider = rejected.GetComponent<BoxCollider>();
+        if (reason == "MissingMesh") filter.sharedMesh = null;
+        if (reason == "UnreadableMesh" || reason == "MultipleSubMeshes")
+        {
+            Mesh mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
+            bakedMeshes.Add(mesh);
+            filter.sharedMesh = mesh;
+            if (reason == "UnreadableMesh") mesh.UploadMeshData(true);
+            else mesh.subMeshCount = 2;
+        }
+        if (reason == "MultipleMaterials") renderer.sharedMaterials = new[] { material, material };
+        if (reason == "MissingMaterial") renderer.sharedMaterial = null;
+        if (reason == "Lightmapped") renderer.lightmapIndex = 0;
+        Mesh sourceMesh = filter.sharedMesh;
+        Material[] sourceMaterials = renderer.sharedMaterials;
+
+        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+
+        Assert.That(BakedBlockCount(), Is.EqualTo(1), "不合格源不进入烘焙数据。");
+        Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
+        baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
+
+        Assert.That(included == null, Is.True, "成功烘焙的源由合并几何替代。");
+        Assert.That(rejected != null, Is.True, "未进入烘焙数据的源保留在场景层级。");
+        Assert.That(rejectedContainer != null, Is.True);
+        Assert.That(rejectedFragments != null, Is.True);
+        Assert.That(filter.sharedMesh, Is.SameAs(sourceMesh));
+        CollectionAssert.AreEqual(sourceMaterials, renderer.sharedMaterials);
+        Assert.That(renderer.forceRenderingOff, Is.False);
+        Assert.That(renderer.enabled, Is.True);
+        Assert.That(collider.enabled, Is.True);
+        Assert.That((bool)surfaceType.GetProperty("HasBakeSources").GetValue(surface), Is.False);
+
+        Invoke("Rebuild");
+
+        Assert.That(Triangles(), Is.EqualTo(12), "重建保留成功烘焙的几何。");
+        Assert.That(renderer.forceRenderingOff, Is.False);
+        Assert.That(collider.enabled, Is.True);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void StrippingSharedSourceContainerPreservesUnbakedChildren(bool excludeChild)
+    {
+        var included = AddCubeWithFragments(Vector3.zero);
+        Transform container = included.transform.parent;
+        container.name = "Cube_SharedSources";
+        Transform fragments = container.Find("Fragments");
+        var retained = AddCube(Vector3.right);
+        retained.transform.SetParent(container, false);
+        MeshRenderer retainedRenderer = retained.GetComponent<MeshRenderer>();
+        if (excludeChild)
+        {
+            Type exclusionType = Type.GetType(
+                "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformBakeExclusion, Assembly-CSharp");
+            retained.AddComponent(exclusionType);
+        }
+        else retainedRenderer.sharedMaterial = null;
+        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        Assert.That(BakedBlockCount(), Is.EqualTo(1));
+
+        Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
+        baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
+
+        Assert.That(included == null, Is.True, "共用容器中的成功源由烘焙几何替代。");
+        Assert.That(container != null, Is.True, "容器继续承载未烘焙的子对象。");
+        Assert.That(fragments != null, Is.True);
+        Assert.That(retained != null, Is.True);
+        Assert.That(retained.transform.parent, Is.SameAs(container));
+        Assert.That(retainedRenderer.forceRenderingOff, Is.False);
+        Assert.That(retained.GetComponent<BoxCollider>().enabled, Is.True);
+        Assert.That(Triangles(), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void StrippingSharedSourceContainerPreservesOtherRendererTypes()
+    {
+        var included = AddCubeWithFragments(Vector3.zero);
+        Transform container = included.transform.parent;
+        container.name = "Cube_SharedSources";
+        var overlay = new GameObject("OverlayRenderer");
+        overlay.transform.SetParent(container, false);
+        LineRenderer lineRenderer = overlay.AddComponent<LineRenderer>();
+        lineRenderer.positionCount = 2;
+        lineRenderer.SetPosition(0, Vector3.zero);
+        lineRenderer.SetPosition(1, Vector3.right);
+
+        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        Assert.That(BakedBlockCount(), Is.EqualTo(1));
+
+        Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
+        baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
+
+        Assert.That(included == null, Is.True);
+        Assert.That(container != null, Is.True, "未登记的非 MeshRenderer 需要保留其容器。");
+        Assert.That(overlay != null, Is.True);
+        Assert.That(overlay.GetComponent<LineRenderer>(), Is.SameAs(lineRenderer));
+        Assert.That(Triangles(), Is.EqualTo(12));
     }
 
     [Test]
@@ -684,12 +800,12 @@ public class VoxelPlatformRendererTests
     {
         string[] typeNames =
         {
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformRuntime",
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformBlockTable",
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformChunkUpdates",
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformDestructionTargeting",
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformBlockDestroyer",
-            "Core.Scripts.VoxelPlatform.Runtime.VoxelPlatformSourceSync"
+            "Core.Scripts.VoxelPlatform.VoxelPlatformRuntime",
+            "Core.Scripts.VoxelPlatform.Data.VoxelPlatformBlockTable",
+            "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformChunkUpdates",
+            "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformCombineBuffer",
+            "Core.Scripts.VoxelPlatform.Destruction.VoxelPlatformDestructionTargeting",
+            "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformSourceSync"
         };
         foreach (string typeName in typeNames)
         {
@@ -983,6 +1099,62 @@ public class VoxelPlatformRendererTests
     }
 
     [Test]
+    public void RegisteringSamePlatformReplacesItsIdWithoutKeepingOldMapping()
+    {
+        var intact = AddCube(Vector3.zero);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        RegisterPlatform(surface, PlatformId, root.scene);
+        RegisterPlatform(surface, PlatformId + 1, root.scene);
+
+        object previous = DestroyRegisteredAt(Vector3.zero, 0.1f, PlatformId);
+
+        Assert.That(Result<Vector3?>(previous, "HitPoint"), Is.Null);
+        Assert.That(intact.activeSelf, Is.True, "重复注册覆盖映射后旧 ID 无法结算。");
+        object current = DestroyRegisteredAt(Vector3.zero, 0.1f, PlatformId + 1);
+        Assert.That(Result<int>(current, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<int>(current, "PlatformId"), Is.EqualTo(PlatformId + 1));
+        Assert.That(intact.activeSelf, Is.False);
+    }
+
+    [Test]
+    public void DuplicatePlatformIdPreservesOriginalRegistration()
+    {
+        var intact = AddCube(Vector3.zero);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        var otherRoot = new GameObject("DuplicateIdPlatform");
+        serviceObjects.Add(otherRoot);
+        Component otherSurface = otherRoot.AddComponent(surfaceType);
+        var otherIntact = AddCube(Vector3.right * 5f);
+        otherIntact.transform.SetParent(otherRoot.transform, false);
+        surfaceType.GetMethod("Rebuild").Invoke(otherSurface, null);
+        LogAssert.Expect(LogType.Error, "平台列表存在重复 Platform Id，拒绝注册：" + PlatformId);
+
+        RegisterPlatform(otherSurface, PlatformId, otherRoot.scene);
+        object result = DestroyRegisteredAt(Vector3.zero, 0.1f, PlatformId);
+
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(intact.activeSelf, Is.False, "重复 ID 不替换已注册的平台。");
+        Assert.That(otherIntact.activeSelf, Is.True, "拒绝注册的平台保持原状态。");
+    }
+
+    [Test]
+    public void UnregisteringSceneRemovesItsPlatforms()
+    {
+        var intact = AddCube(Vector3.zero);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        RegisterPlatform(surface, PlatformId, root.scene);
+        destructionType.GetMethod("UnregisterScene", BindingFlags.NonPublic | BindingFlags.Instance)
+            .Invoke(destruction, new object[] { root.scene });
+
+        object removed = DestroyRegisteredAt(Vector3.zero, 0.1f, PlatformId);
+        Assert.That(Result<Vector3?>(removed, "HitPoint"), Is.Null);
+        Assert.That(intact.activeSelf, Is.True, "移除场景注册后不再结算其中的平台。");
+    }
+
+    [Test]
     public void PrefabStageBakePreservesAuthoringSources()
     {
         const string authoringPath =
@@ -993,6 +1165,8 @@ public class VoxelPlatformRendererTests
         try
         {
             AddCube(Vector3.zero);
+            var rejected = AddCube(Vector3.right * 2f);
+            rejected.GetComponent<MeshRenderer>().sharedMaterial = null;
             const string materialPath =
                 "Assets/Tests/Editor/PlatformOptimization/StageBakeMaterial.mat";
             AssetDatabase.DeleteAsset(materialPath);
@@ -1006,11 +1180,16 @@ public class VoxelPlatformRendererTests
             baker.GetMethod("BakeContext", BindingFlags.NonPublic | BindingFlags.Static)
                 .Invoke(null, new object[] { new MenuCommand(stageSurface) });
             Assert.That(stage.prefabContentsRoot.GetComponentsInChildren<MeshFilter>(true)
-                .Count(filter => filter.name == "Intact"), Is.EqualTo(1));
+                .Count(filter => filter.name == "Intact"), Is.EqualTo(2));
             var runtime = AssetDatabase.LoadAssetAtPath<GameObject>(runtimePath);
             Assert.That(runtime, Is.Not.Null);
-            Assert.That(runtime.GetComponentsInChildren<MeshFilter>(true)
-                .Count(filter => filter.name == "Intact"), Is.EqualTo(0));
+            var retainedSources = runtime.GetComponentsInChildren<MeshFilter>(true)
+                .Where(filter => filter.name == "Intact").ToArray();
+            Assert.That(retainedSources.Length, Is.EqualTo(1), "运行资源仅剥离实际进入烘焙数据的源。");
+            Assert.That(retainedSources[0].transform.localPosition, Is.EqualTo(Vector3.right * 2f));
+            Assert.That(retainedSources[0].GetComponent<MeshRenderer>().sharedMaterial, Is.Null);
+            Assert.That(retainedSources[0].GetComponent<MeshRenderer>().forceRenderingOff, Is.False);
+            Assert.That(retainedSources[0].GetComponent<BoxCollider>().enabled, Is.True);
         }
         finally
         {
@@ -1110,7 +1289,7 @@ public class VoxelPlatformRendererTests
     private GameObject AddEditableRegion(Vector3 position)
     {
         Type exclusionType = Type.GetType(
-            "Core.Scripts.VoxelPlatform.Baking.VoxelPlatformBakeExclusion, Assembly-CSharp");
+            "Core.Scripts.VoxelPlatform.Authoring.VoxelPlatformBakeExclusion, Assembly-CSharp");
         Assert.That(exclusionType, Is.Not.Null, "可编辑区域需要显式排除烘焙的标记。");
         var group = new GameObject("CenterDisk");
         group.transform.SetParent(root.transform, false);
@@ -1136,14 +1315,24 @@ public class VoxelPlatformRendererTests
         surfaceType.GetMethod(method, BindingFlags.Public | BindingFlags.Instance).Invoke(surface, null);
     }
 
+    private void InvokeRuntime(string method)
+    {
+        object runtime = GetRuntime();
+        runtime.GetType().GetMethod(method, BindingFlags.Public | BindingFlags.Instance).Invoke(runtime, null);
+    }
+
     private object DestroyAt(Vector3 triggerPoint, float radius)
     {
         EnsureDestructionService();
+        return DestroyRegisteredAt(root.transform.InverseTransformPoint(triggerPoint), radius, PlatformId);
+    }
+
+    private object DestroyRegisteredAt(Vector3 platformLocalPosition, float radius, int platformId)
+    {
         MethodInfo method = destructionType.GetMethod("DestroyAt", BindingFlags.Public | BindingFlags.Instance,
             null, new[] { typeof(Vector3), typeof(float), typeof(int) }, null);
         Assert.That(method, Is.Not.Null, "触发点攻击入口应按位置和半径结算。");
-        return method.Invoke(destruction,
-            new object[] { root.transform.InverseTransformPoint(triggerPoint), radius, PlatformId });
+        return method.Invoke(destruction, new object[] { platformLocalPosition, radius, platformId });
     }
 
     private object DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)
@@ -1179,8 +1368,13 @@ public class VoxelPlatformRendererTests
             InitializeSingleton(destruction);
         }
 
+        RegisterPlatform(surface, PlatformId, root.scene);
+    }
+
+    private void RegisterPlatform(Component platform, int platformId, Scene scene)
+    {
         registerEvent.GetType().GetMethod("RaisePlatformRegistration").Invoke(registerEvent,
-            new object[] { surface, PlatformId, root.scene });
+            new object[] { platform, platformId, scene });
     }
 
     private static void InitializeSingleton(Component component)

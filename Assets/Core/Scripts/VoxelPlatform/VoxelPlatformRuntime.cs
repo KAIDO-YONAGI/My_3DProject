@@ -1,12 +1,12 @@
 using System.Collections.Generic;
-using Core.Scripts.VoxelPlatform.Collision;
+using Core.Scripts.VoxelPlatform.Authoring;
 using Core.Scripts.VoxelPlatform.Data;
 using Core.Scripts.VoxelPlatform.Destruction;
 using Core.Scripts.VoxelPlatform.Fragments;
 using Core.Scripts.VoxelPlatform.Rendering;
 using UnityEngine;
 
-namespace Core.Scripts.VoxelPlatform.Runtime
+namespace Core.Scripts.VoxelPlatform
 {
     /// <summary>编排平台运行状态的生命周期、方块变化与破坏结算。</summary>
     public class VoxelPlatformRuntime
@@ -17,10 +17,11 @@ namespace Core.Scripts.VoxelPlatform.Runtime
         private readonly VoxelPlatformBlockTable blocks;
         private readonly VoxelPlatformChunkUpdates chunkUpdates;
         private readonly VoxelPlatformDestructionTargeting destructionTargeting;
-        private readonly VoxelPlatformBlockDestroyer destroyer;
         private readonly VoxelPlatformSourceSync sourceSync;
         // 三条破坏入口共用的目标缓冲，填写方在入口先清空再填。
         private readonly List<VoxelPlatformBlock> destroyTargets = new();
+        // 批量破坏的收集缓冲，避免每次破坏都分配临时列表。
+        private readonly List<VoxelPlatformBlock> destroyedBlocks = new();
 
         /// <summary>网格构建器，供烘焙与平台统计读取分块结果。</summary>
         public VoxelPlatformMeshBuilder Meshes => meshes;
@@ -34,7 +35,6 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             meshes = new VoxelPlatformMeshBuilder(owner, blocks);
             chunkUpdates = new VoxelPlatformChunkUpdates(blocks, meshes);
             destructionTargeting = new VoxelPlatformDestructionTargeting(owner, blocks);
-            destroyer = new VoxelPlatformBlockDestroyer(blocks, chunkUpdates, fragments);
             sourceSync = new VoxelPlatformSourceSync(owner, blocks, chunkUpdates);
         }
 
@@ -95,7 +95,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             destroyTargets.Clear();
             destroyTargets.Add(block);
             // 单块破坏沿用 Prefab 上的碎块碰撞配置。
-            destroyer.Destroy(destroyTargets);
+            DestroyBlocks(destroyTargets);
             return true;
         }
 
@@ -109,21 +109,55 @@ namespace Core.Scripts.VoxelPlatform.Runtime
                 return false;
             }
 
-            return VoxelPlatformManager.RequiredInstance.TryResolveBlockPosition(
-                owner.transform, owner.CollisionRoot, candidates, hit, out localPosition);
+            localPosition = default;
+            // 未生成合并碰撞根的平台不会有碰撞分块命中，collisionRoot 为空说明该平台没有可反查的表面。
+            // 其余碰撞体交给各自的逻辑。
+            if (!owner.CollisionRoot || !hit.collider.transform.IsChildOf(owner.CollisionRoot))
+                return false;
+
+            // 命中点先换到平台局部空间，后续比较都在同一套坐标里进行。
+            Vector3 platformPoint = owner.transform.InverseTransformPoint(hit.point);
+            VoxelPlatformBlock result = null;
+            // 命中点可能压在相邻方块的公共边界上，取包围盒距离最小的那个。
+            float closestDistance = float.MaxValue;
+            foreach (VoxelPlatformBlock block in candidates)
+            {
+                // 已破坏的方块不参与反查。
+                if (!block.Active) continue;
+
+                // 先撤销平台变换，再撤销方块变换，兼容平台旋转和 Cube 自身偏移。
+                Vector3 meshPoint = block.Matrix.inverse.MultiplyPoint3x4(platformPoint);
+                Bounds bounds = block.Mesh.bounds;
+                // 把点夹到包围盒内再求距离，点落在盒外时得到的就是最近距离。
+                Vector3 closestPoint = new Vector3(
+                    Mathf.Clamp(meshPoint.x, bounds.min.x, bounds.max.x),
+                    Mathf.Clamp(meshPoint.y, bounds.min.y, bounds.max.y),
+                    Mathf.Clamp(meshPoint.z, bounds.min.z, bounds.max.z));
+                float distance = (meshPoint - closestPoint).sqrMagnitude;
+                // 距离为零说明命中点落在该方块网格的包围盒内；容差吸收浮点误差。
+                if (distance > 0.000001f || distance >= closestDistance) continue;
+                closestDistance = distance;
+                result = block;
+            }
+
+            if (result == null) return false;
+            // 按与 SetBlockActive 相同的精度还原局部中心，反查结果可以直接用于破坏与恢复。
+            // 中心从位置键换回浮点，平台平移旋转后仍是同一方块的稳定标识。
+            localPosition = (Vector3)result.Position / VoxelPlatformGeometry.PositionPrecision;
+            return true;
         }
 
         /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>
-        public void CollectBakedBlocks(List<VoxelPlatformBakedBlock> results)
+        public void CollectBakedBlocks(List<VoxelPlatformBakedBlock> results, List<GameObject> sourceObjects = null)
         {
-            blocks.AppendBakedBlocks(results);
+            blocks.AppendBakedBlocks(results, sourceObjects);
         }
 
         /// <summary>按区域体积收集命中方块并执行一次批量破坏。</summary>
         public int DestroyBlocksIn(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, float? collisionDuration)
         {
             destructionTargeting.CollectInVolumes(volumes, owner.transform.localToWorldMatrix, destroyTargets);
-            return destroyer.Destroy(destroyTargets, collisionDuration);
+            return DestroyBlocks(destroyTargets, collisionDuration);
         }
 
         /// <summary>从破坏中心向邻接水平 chunk 列扩展并精确筛选命中方块。</summary>
@@ -131,7 +165,7 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             float? collisionDuration = null)
         {
             destructionTargeting.CollectAroundWorldCenter(worldCenter, worldRadius, destroyTargets);
-            return destroyer.Destroy(destroyTargets, collisionDuration);
+            return DestroyBlocks(destroyTargets, collisionDuration);
         }
 
         /// <summary>同步源对象的启停与移动，并局部刷新或整体重建平台。</summary>
@@ -153,6 +187,33 @@ namespace Core.Scripts.VoxelPlatform.Runtime
             blocks.Clear();
             chunkUpdates.Clear();
             destructionTargeting.Clear();
+            destroyTargets.Clear();
+            destroyedBlocks.Clear();
+        }
+
+        /// <summary>停用目标方块、创建碎块并对受影响 chunk 各重建一次。</summary>
+        private int DestroyBlocks(IReadOnlyList<VoxelPlatformBlock> targets, float? collisionDuration = null)
+        {
+            destroyedBlocks.Clear();
+            for (int index = 0; index < targets.Count; index++)
+            {
+                VoxelPlatformBlock block = targets[index];
+                // 同一帧多份体积可能覆盖同一块，已破坏的直接跳过。
+                if (!block.Active) continue;
+                block.Active = false;
+                if (block.Object) block.Object.SetActive(false);
+                fragments.Spawn(block, collisionDuration);
+                destroyedBlocks.Add(block);
+            }
+
+            if (destroyedBlocks.Count == 0) return 0;
+            // 保留旧占据状态收集受影响邻块，再只改动本次破坏的占据键。
+            chunkUpdates.Clear();
+            foreach (VoxelPlatformBlock block in destroyedBlocks) chunkUpdates.Mark(block);
+            for (int index = 0; index < destroyedBlocks.Count; index++)
+                blocks.UpdateOccupancyForBlock(destroyedBlocks[index]);
+            chunkUpdates.Flush();
+            return destroyedBlocks.Count;
         }
     }
 }
