@@ -8,6 +8,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：常驻玩法服务与破坏配置装配
+
+- `PersistentScene` 的 `Managers` 下装配 `GameplayServiceManager`，攻击与相机端口通过作用域取得普通 C# 服务。`VoxelPlatformDestruction` 保存本地准心参数和射线容量，`VoxelPlatformManager` 保存平台刷新与资源池配置。依据：`Assets/Core/Scenes/PersistentScene.unity:1363`、`:3790`，`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:6`。
+- 场景从磁盘重载后，服务宿主存在，五项破坏配置与迁移源值一致，场景为干净状态。场景 YAML 的 165 个对象锚点无重复，服务宿主的父子引用匹配 `Managers`。依据：Unity `execute_code` 场景重载检查及 YAML 引用校验输出。
+- EditMode 52/52、PlayMode 46/46 通过，作业分别为 `b80252a43f0f4190be5b012623a16298`、`8947b68285264972af440703d1fee1eb`。网络脚本、网络玩家 Prefab、协议载荷及工程配置共 50 个冻结文件与磁盘基线 SHA-256 一致。
+- `Scene_Guide.md` 与 Router 对照当前场景复核；维护计数 `4/5 → 5/5 → 0/5`。
+
 ## 2026-11-30：常驻场景 UI 层级整理
 
 - `PersistentScene` 的 `HUD` 下新增场景内嵌的 `HotbarCanvas`：`Canvas`（sortingOrder 10）、`CanvasScaler`（1920×1080）、`GraphicRaycaster`、`CanvasGroup` 与 `InventoryCanvasView`，子节点 `HotBarSlots` 用 `GridLayoutGroup` 摆放 3 个 `InventorySlot` 预制件实例，槽位引用直接指向这些实例。

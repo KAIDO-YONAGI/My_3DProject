@@ -2,7 +2,7 @@
 
 文档 ID：`BUS-ARCHITECTURE-COMPOSITION`
 状态：`Active`
-维护计数：`2/5`
+维护计数：`3/5`
 最后更新：`2026-11-30`
 
 ## 维护规则
@@ -17,6 +17,7 @@
 | `序列化引用`、Awake 校验、`Debug.Assert`、数组元素 | `Composition_Guide.md` §2.2、§3.6 |
 | `空值`、可选引用、留空、运行时注入 | `Composition_Guide.md` §2.3、§3.4 |
 | `初始化顺序`、`OnSingletonInitialized`、允许暂缺路径 | `Composition_Guide.md` §2.4 |
+| 常驻玩法服务、作用域、实例上下文、隔离运行工厂 | `Composition_Guide.md` §2.1、§2.4，并读取 `Assets/Core/Scripts/Gameplay/` |
 | `订阅`、`退订`、就绪标记、重复判空 | `Composition_Guide.md` §2.5 |
 | `Instance?.`、防御性兜底、调用点判空 | `Composition_Guide.md` §3.1、§3.2 |
 
@@ -29,6 +30,9 @@
 ## 主要证据路径
 
 - `Assets/Core/Scripts/Common/YSingleton.cs`
+- `Assets/Core/Scripts/Gameplay/`
+- `Assets/Core/Scripts/Character/Interactions/AttackContext.cs`
+- `Assets/Core/Scripts/Camera/CameraContext.cs`
 - `Assets/Core/Scripts/` 下的校验点与单例调用点
 - `Y_MultipleAgentWorkflow/RULES.md`
 
@@ -41,4 +45,4 @@
 
 ## 能力边界
 
-`Composition_Guide.md` 是本域唯一权威文档，覆盖单例访问语义与 `RequiredInstance` 边界、序列化引用校验时机与断言形态、空值四分类、初始化期允许暂缺清单、订阅退订写法与硬边界。可据此判定新增组件是否需要 Awake 断言、单例引用应使用哪种入口、空值是否合法。
+`Composition_Guide.md` 是本域唯一权威文档，覆盖单例访问语义与 `RequiredInstance` 边界、常驻服务作用域与实例上下文归属、序列化引用校验时机与断言形态、空值四分类、初始化期允许暂缺清单、订阅退订写法与硬边界。可据此判定新增组件是否需要 Awake 断言、单例引用应使用哪种入口、空值是否合法。

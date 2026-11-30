@@ -117,7 +117,7 @@ public class CameraRotationMathTests
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            Type type = assembly.GetType("Core.Scripts.Camera.Runtime." + name);
+            Type type = assembly.GetType("Core.Scripts.Camera." + name);
             if (type != null)
             {
                 return type;

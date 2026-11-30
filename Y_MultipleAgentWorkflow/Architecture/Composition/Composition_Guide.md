@@ -52,7 +52,9 @@
 - `Instance`：允许为空。供初始化期、销毁期、未连接、批处理、组件测试隔离等允许暂缺的路径使用，调用点保留判空并写明原因。
 - `RequiredInstance`：必需依赖。未注册或已销毁时抛出带类型名的 `InvalidOperationException`，调用点不再判空。
 
-当前单例：`SceneChanger`、`UIManager`、`TimeManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。
+当前单例：`SceneChanger`、`UIManager`、`TimeManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`GameplayServiceManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。
+
+`GameplayServiceManager` 是攻击与相机普通 C# 服务的装配宿主，通过 `GameplayServiceScope` 提供 `AttackService` 与 `CameraService`。`Attack` 与 `ThirdPersonCamera` 在创建各自上下文时定位作用域，后续同步使用上下文保存的服务引用；管理器没有帧循环。输入与运行状态按组件实例放在 `AttackContext`、`CameraContext` 中，组件停用释放活动资源，销毁结束上下文生命周期。服务引用随上下文保存，退出回调不重新定位单例。
 
 ### 2.2 序列化引用校验
 
@@ -67,7 +69,7 @@ Debug.Assert(loadEventSO != null,
 
 校验入口按组件类型划分：
 
-- 单例组件在 `OnSingletonInitialized` 校验：`SceneChanger`、`UIManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。跨字段一致性（例如扩容上限不小于初始容量）同样在这里断言一次。
+- 单例组件在 `OnSingletonInitialized` 校验：`SceneChanger`、`UIManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`InventoryManager`、`StatsManager`。跨字段一致性同样在这里断言一次，例如 `VoxelPlatformDestruction` 的射线缓冲扩容上限不小于初始容量。
 - 普通组件在 `Awake` 校验：`SceneToggler`、`InitialLoad`、`VoxelPlatformRegister`、`VoxelPlatformDestructionTrigger`、`NetworkDestructionManager`、`NetworkAudioPlayer`、`CharacterMotionSync`、`AudioTriggerManager`、`Attack`，以及画布管理器与按钮组件。
 - 角色视觉在装配期由 `CharacterVisual.TryValidate` 校验。
 
@@ -93,6 +95,7 @@ Debug.Assert(loadEventSO != null,
 - `CharacterIdSync.OnStopClient`：停止流程可能先于常驻场景管理器销毁。
 - `AudioPlayerManager.ForwardAudioRequestToNetworkPlayer`：未连接或本地玩家尚未生成。
 - `PlayerCharacterController`：网络模型运行时挂载，运动驱动与动画驱动延迟初始化。
+- `GameplayServiceManager.ResolveScope`：直接播放单场景与隔离组件测试不加载常驻层，使用 `GameplayServiceFactory` 创建普通 C# 私有作用域；已有上下文继续使用创建时取得的服务。
 
 ### 2.5 订阅、退订与就绪标记
 

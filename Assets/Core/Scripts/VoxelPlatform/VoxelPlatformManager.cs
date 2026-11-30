@@ -14,7 +14,7 @@ namespace Core.Scripts.VoxelPlatform
     /// 因此收集与启停判定保持静态实现，只读取调用方传入的平台实例；
     /// 命中反查只在常驻层存在的破坏链路中调用，按实例方法经单例访问。
     /// </summary>
-    public sealed class VoxelPlatformManager : YSingleton<VoxelPlatformManager>
+    public class VoxelPlatformManager : YSingleton<VoxelPlatformManager>
     {
         [Header("源对象刷新")]
         [Tooltip("运行时检查源方块变化的轮询间隔，单位为秒。")]
@@ -37,13 +37,6 @@ namespace Core.Scripts.VoxelPlatform
         [Tooltip("合并数组缓存的桶上限。")]
         [SerializeField, Min(1)] private int combineBufferCapacity = 8;
 
-        [Header("射线缓冲")]
-        [Tooltip("射线查询的初始缓冲容量。")]
-        [SerializeField, Min(1)] private int initialRayHitCapacity = 16;
-
-        [Tooltip("射线查询缓冲的扩容上限，不得小于初始容量。")]
-        [SerializeField, Min(1)] private int maxRayHitCapacity = 256;
-
         private VoxelPlatformSettings settings = VoxelPlatformSettings.Default;
         // 碎块层索引在首次使用时解析，静态初始化期不能调用 Unity API。
         private int fragmentLayer = -1;
@@ -54,13 +47,13 @@ namespace Core.Scripts.VoxelPlatform
         /// 参数都是运行时分配与刷新节奏的调优值，默认值与组件默认配置一致，
         /// 平台运行状态在管理器初始化之前构造不会改变行为。
         /// </summary>
-        internal static VoxelPlatformSettings ResolveSettings()
+        public static VoxelPlatformSettings ResolveSettings()
         {
             return Instance ? Instance.settings : VoxelPlatformSettings.Default;
         }
 
         /// <summary>碎块层索引，首次访问时解析；工程里没有该层时为 -1。</summary>
-        internal int FragmentLayer
+        public int FragmentLayer
         {
             get
             {
@@ -70,14 +63,14 @@ namespace Core.Scripts.VoxelPlatform
         }
 
         /// <summary>解析碎块层索引；没有常驻管理器时按默认层名。</summary>
-        internal static int ResolveFragmentLayer()
+        public static int ResolveFragmentLayer()
         {
             return Instance ? Instance.FragmentLayer
                 : LayerMask.NameToLayer(VoxelPlatformSettings.Default.FragmentLayerName);
         }
 
         /// <summary>解析碎块层位掩码，层不存在时为零。</summary>
-        internal static int ResolveFragmentMask()
+        public static int ResolveFragmentMask()
         {
             int layer = ResolveFragmentLayer();
             return layer >= 0 ? 1 << layer : 0;
@@ -86,15 +79,13 @@ namespace Core.Scripts.VoxelPlatform
         protected override void OnSingletonInitialized()
         {
             base.OnSingletonInitialized();
-            Debug.Assert(maxRayHitCapacity >= initialRayHitCapacity,
-                $"{nameof(maxRayHitCapacity)} 小于 {nameof(initialRayHitCapacity)}：射线缓冲无法从初始容量开始增长。", this);
             settings = new VoxelPlatformSettings(sourceRefreshInterval, fragmentLayerName,
                 surfacePoolCapacity, collisionPoolCapacity, fragmentPoolCapacity,
-                combineBufferCapacity, initialRayHitCapacity, maxRayHitCapacity);
+                combineBufferCapacity);
         }
 
         /// <summary>编辑布局是否保留参与烘焙的源方块。</summary>
-        internal static bool HasSourceGeometry(VoxelPlatformRenderer owner)
+        public static bool HasSourceGeometry(VoxelPlatformRenderer owner)
         {
             // 只有保留源 Cube 的编辑布局才为真；运行资源查不到 Intact 会走烘焙分支。
             foreach (MeshFilter filter in owner.GetComponentsInChildren<MeshFilter>(true))
@@ -103,7 +94,7 @@ namespace Core.Scripts.VoxelPlatform
         }
 
         /// <summary>从编辑布局收集参与烘焙的源方块记录。</summary>
-        internal static void CollectSourceBlocks(VoxelPlatformRenderer owner, List<VoxelPlatformBlock> blocks)
+        public static void CollectSourceBlocks(VoxelPlatformRenderer owner, List<VoxelPlatformBlock> blocks)
         {
             Matrix4x4 worldToLocal = owner.transform.worldToLocalMatrix;
             foreach (MeshFilter filter in owner.GetComponentsInChildren<MeshFilter>(true))
@@ -161,7 +152,7 @@ namespace Core.Scripts.VoxelPlatform
         }
 
         /// <summary>编辑期以源组件的启停作为唯一真相；原本就关闭的渲染不参与显示。</summary>
-        internal static bool IsSourceBlockActive(VoxelPlatformBlock block)
+        public static bool IsSourceBlockActive(VoxelPlatformBlock block)
         {
             return block.Object && block.Renderer && block.Object.activeInHierarchy &&
                 block.Renderer.enabled && !block.OriginalForceOff;
@@ -171,7 +162,7 @@ namespace Core.Scripts.VoxelPlatform
         /// 仅在命中指定碰撞根时，将命中点解析为最近的活动方块局部中心。
         /// 只在破坏结算链路调用，该链路与常驻层同时存在，因此经单例访问。
         /// </summary>
-        internal bool TryResolveBlockPosition(Transform platform, Transform collisionRoot,
+        public bool TryResolveBlockPosition(Transform platform, Transform collisionRoot,
             List<VoxelPlatformBlock> blocks, RaycastHit hit, out Vector3 localPosition)
         {
             localPosition = default;

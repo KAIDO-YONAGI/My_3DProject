@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：攻击与相机服务作用域
+
+- `Attack` 与 `ThirdPersonCamera` 保留序列化绑定、公开入口和 Unity 回调，由 `AttackService`、`CameraService` 同步执行流程；每个实例的输入、拒绝状态、轨道与光标状态分别保存在上下文中。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:27`、`AttackService.cs:43`、`Assets/Core/Scripts/Camera/CameraService.cs:54`。
+- `AttackNetworkBridge` 保持原身份判断、网络缓存刷新、Ready 检查与发送条件。本地准心通过 `VoxelPlatformDestruction.DestroyFromAim` 读取集中配置；直接调用仍同步返回本地结算结果。依据：`Assets/Core/Scripts/Character/Interactions/AttackNetworkBridge.cs:20`、`AttackService.cs:62`。
+- Unity 回归：EditMode 52/52 通过，作业 `b80252a43f0f4190be5b012623a16298`；PlayMode 46/46 通过，作业 `8947b68285264972af440703d1fee1eb`。覆盖输入隔离与释放、宿主退出、同步结算、未 Ready、Host 转发、身份替换、断线、相机避让与光标交接。四个相机 helper 与基线 SHA-256 一致。
+- `Character_Guide.md` 与 Router 对照当前实现复核；维护计数 `4/5 → 5/5 → 0/5`。
+
 ## 2026-11-19：出生位置事件化与 GamePlayModule 预制件拆分
 
 - `SceneChanger` 移除序列化的 `player` 引用与 `SetPlayerPostion`，改为在场景加载完成后广播 `Assets/Core/SO/Events/PlayerSpawnEvent.asset`（`PlayerSpawnEventSO`）。玩家预制件上的 `PlayerSpawnPointReceiver` 订阅该事件，停用 `CharacterController` 后写入位置；网络玩家只处理本地拥有者，视觉实例与模块子物体跳过。

@@ -97,11 +97,12 @@ public class ThirdPersonCameraBehaviourTests
     [UnityTest]
     public IEnumerator RaisedCandidateUsesItsActualCollisionPath()
     {
+        // 先确定焦点与最低高度，使初始轨道已处于抬高路径，断言不依赖单帧平滑进度。
+        SetField("targetOffset", Vector3.zero);
+        SetField("minHeightY", 2f);
         cameraObject.SetActive(true);
         yield return null;
         yield return null;
-        SetField("targetOffset", Vector3.zero);
-        SetField("minHeightY", 2f);
         SetField("collisionRadius", 0.2f);
         SetField("smoothSpeed", 100f);
         CreateWall(new Vector3(0f, 1f, -2f), new Vector3(10f, 0.5f, 0.1f));
@@ -366,7 +367,7 @@ public class ThirdPersonCameraBehaviourTests
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            Type type = assembly.GetType("Core.Scripts.Camera.Runtime." + name);
+            Type type = assembly.GetType("Core.Scripts.Camera." + name);
             if (type != null)
             {
                 return type;

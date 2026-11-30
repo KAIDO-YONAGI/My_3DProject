@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+public class AttackServiceBehaviourTests
+{
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private const int PlatformId = 97;
+    private readonly List<UnityEngine.Object> objects = new List<UnityEngine.Object>();
+    private Mouse mouse;
+    private Component attack;
+    private ScriptableObject gameStart;
+    private ScriptableObject presentation;
+    private EventCounter counter;
+    private GameObject intact;
+    private object previousTransport;
+    private bool previousServerListen;
+    private bool hostStarted;
+    private EventInfo diagnosticsEvent;
+    private Delegate diagnosticsHandler;
+
+    [SetUp]
+    public void SetUp()
+    {
+        mouse = InputSystem.AddDevice<Mouse>();
+        GameObject managerObject = CreateObject("AttackTestPlatformManager");
+        managerObject.AddComponent(RuntimeType("Core.Scripts.VoxelPlatform.VoxelPlatformManager"));
+        managerObject.SetActive(true);
+        ScriptableObject registration = CreateEvent("PlatformRegisterEventSO");
+        GameObject destructionObject = CreateObject("AttackTestDestruction");
+        Component destruction = destructionObject.AddComponent(RuntimeType(
+            "Core.Scripts.VoxelPlatform.Destruction.VoxelPlatformDestruction"));
+        SetField(destruction, "platformRegisterEvent", registration);
+        SetField(destruction, "destructionRadius", 0.2f);
+        destructionObject.SetActive(true);
+
+        GameObject platform = CreateObject("AttackTestPlatform");
+        platform.transform.position = new Vector3(10000f, 10000f, 10000f);
+        intact = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        intact.name = "Intact";
+        intact.transform.SetParent(platform.transform, false);
+        Component surface = platform.AddComponent(RuntimeType("Core.Scripts.VoxelPlatform.VoxelPlatformRenderer"));
+        platform.SetActive(true);
+        Invoke(surface, "Rebuild");
+        Invoke(registration, "RaisePlatformRegistration", surface, PlatformId, platform.scene);
+
+        gameStart = CreateEvent("VoidEventSO");
+        ScriptableObject retry = CreateEvent("VoidEventSO");
+        presentation = CreateEvent("DestructionEventSO");
+        counter = new EventCounter { Source = intact };
+        EventInfo presentationEvent = presentation.GetType().GetEvent("DestructionEvent");
+        presentationEvent.AddEventHandler(presentation, Delegate.CreateDelegate(
+            presentationEvent.EventHandlerType, counter,
+            typeof(EventCounter).GetMethod("Record").MakeGenericMethod(
+                presentationEvent.EventHandlerType.GetGenericArguments()[0])));
+
+        GameObject player = CreateObject("AttackTestPlayer");
+        player.transform.position = platform.transform.position + Vector3.up * 3f;
+        player.transform.forward = Vector3.down;
+        attack = player.AddComponent(RuntimeType("Core.Scripts.Character.Interactions.Attack"));
+        SetField(attack, "aimSource", player.transform);
+        SetField(attack, "playerRoot", player.transform);
+        SetField(attack, "gameStartEventSO", gameStart);
+        SetField(attack, "retryEventSO", retry);
+        SetField(attack, "destructionEventSO", presentation);
+        player.SetActive(true);
+        Physics.SyncTransforms();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (diagnosticsHandler != null)
+        {
+            diagnosticsEvent.RemoveEventHandler(null, diagnosticsHandler);
+            diagnosticsHandler = null;
+        }
+        if (attack) ((Behaviour)attack).enabled = false;
+        StopHost();
+        for (int index = objects.Count - 1; index >= 0; index--)
+            if (objects[index]) UnityEngine.Object.DestroyImmediate(objects[index]);
+        objects.Clear();
+        if (mouse != null) InputSystem.RemoveDevice(mouse);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    [Test]
+    public void InputAttackPublishesOnePacketAfterSynchronousLocalDestruction()
+    {
+        object input = Field(Field(attack, "context"), "input");
+        Invoke(input, "HasMoveInput");
+        InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
+        InputSystem.Update();
+        Invoke(attack, "Update");
+        Assert.That(counter.Count, Is.Zero);
+        Assert.That(intact.activeSelf, Is.True, "拒绝状态保留本地方块。");
+        Invoke(gameStart, "OnEventRaised");
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked), "攻击输入要求真实光标锁定。");
+
+        Invoke(attack, "Update");
+
+        Assert.That(intact.activeSelf, Is.False);
+        Assert.That(counter.Count, Is.EqualTo(1));
+        Assert.That(counter.ObservedDestroyedBlock, Is.True, "表现事件订阅者看到同步完成的破坏状态。");
+        Assert.That(Packet<int>("PlatformId"), Is.EqualTo(PlatformId));
+        Assert.That(Packet<float>("Radius"), Is.EqualTo(0.2f));
+        Assert.That(Packet<int>("Damage"), Is.EqualTo(1));
+        Assert.That(Packet<Vector3>("PlatformLocalBlockCenter"), Is.EqualTo(Vector3.zero));
+        Assert.That(Packet<Vector3>("PlatformLocalPosition").y, Is.EqualTo(0.5f).Within(0.0001f));
+        Assert.That(Field(counter.Last, "AttackType").ToString(), Is.EqualTo("Explosion"));
+    }
+
+    [Test]
+    public void DirectAttackReturnsBeforeAnyPresentationPacketIsPublished()
+    {
+        object result = Invoke(attack, "AttackFromCrosshair");
+
+        Assert.That(intact.activeSelf, Is.False);
+        Assert.That((int)result.GetType().GetProperty("DestroyedBlockCount").GetValue(result), Is.EqualTo(1));
+        Assert.That(counter.Count, Is.Zero);
+    }
+
+    [Test]
+    public void ConnectedClientBeforeReadyKeepsLocalDestructionAndPresentation()
+    {
+        object identity = StartHostWithAttackPlayer();
+        Type client = MirrorType("NetworkClient");
+        object serverConnection = StaticProperty(MirrorType("NetworkServer"), "localConnection");
+        object pendingMessages = Field(serverConnection, "queue");
+        int queuedBeforeAttack = (int)pendingMessages.GetType().GetProperty("Count").GetValue(pendingMessages);
+        client.GetField("ready").SetValue(null, false);
+        Assert.That((bool)StaticProperty(client, "isConnected"), Is.True);
+        Assert.That((bool)client.GetField("ready").GetValue(null), Is.False);
+        Assert.That(StaticProperty(client, "localPlayer"), Is.SameAs(identity));
+        Assert.That((bool)identity.GetType().GetProperty("isLocalPlayer").GetValue(identity), Is.True);
+
+        object context = Field(attack, "context");
+        Invoke(Field(context, "input"), "HasMoveInput");
+        InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
+        InputSystem.Update();
+        Invoke(gameStart, "OnEventRaised");
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
+        var attackWarnings = new List<string>();
+        Application.LogCallback recordWarning = (message, trace, kind) =>
+        {
+            if (kind == LogType.Warning) attackWarnings.Add(message);
+        };
+        Application.logMessageReceived += recordWarning;
+        try
+        {
+            Invoke(attack, "Update");
+        }
+        finally
+        {
+            Application.logMessageReceived -= recordWarning;
+        }
+
+        Assert.That(intact.activeSelf, Is.False);
+        Assert.That(counter.Count, Is.EqualTo(1));
+        Assert.That(counter.ObservedDestroyedBlock, Is.True);
+        Assert.That(Packet<int>("PlatformId"), Is.EqualTo(PlatformId));
+        Assert.That(Packet<float>("Radius"), Is.EqualTo(0.2f));
+        Assert.That((int)pendingMessages.GetType().GetProperty("Count").GetValue(pendingMessages),
+            Is.EqualTo(queuedBeforeAttack), "未 Ready 的输入攻击不向服务器追加命令。");
+        Assert.That(attackWarnings, Is.Empty, "网络桥接器在未 Ready 时跳过 Command 调用。");
+        Assert.That(Field(Field(context, "network"), "cachedLocalPlayer"), Is.SameAs(identity),
+            "未 Ready 时仍按原检查点刷新本地玩家缓存。");
+        Assert.That(Field(Field(context, "network"), "networkDestructionManager"), Is.Not.Null);
+    }
+
+    [Test]
+    public void NetworkBridgePreservesSendAndIdentityCacheCheckpoints()
+    {
+        object firstIdentity = StartHostWithAttackPlayer();
+        Type client = MirrorType("NetworkClient");
+        Type server = MirrorType("NetworkServer");
+        object connection = StaticProperty(server, "localConnection");
+        object bridge = Field(Field(attack, "context"), "network");
+        object request = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.AttackRequestPack"));
+        object observer = Activator.CreateInstance(MirrorType("NetworkConnectionToClient"),
+            new object[] { 1, "localhost" });
+        SetField(observer, "isAuthenticated", true);
+        Assert.That((bool)server.GetMethod("AddConnection").Invoke(null, new[] { observer }), Is.True);
+        server.GetMethod("SetClientReady").Invoke(null, new[] { observer });
+        server.GetMethod("RebuildObservers").Invoke(null, new[] { firstIdentity, (object)true });
+        NetworkMessageCounter messages = ObserveNetworkMessages();
+
+        Invoke(bridge, "SubmitNetworkAttack", request);
+
+        Assert.That(Field(bridge, "cachedLocalPlayer"), Is.SameAs(firstIdentity));
+        Assert.That(Field(bridge, "networkDestructionManager"),
+            Is.SameAs(attack.GetComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"))));
+        Assert.That(messages.RpcCount, Is.EqualTo(1), "Host 的一次提交同步转发一个 RPC。");
+        Assert.That(messages.CommandCount, Is.Zero, "Host 直接执行 Command，不向本地服务器排队。");
+        Assert.That(messages.LastRpcRecipients, Is.EqualTo(1), "RPC 仅发送给非 owner 观察连接。");
+        Assert.That(Field(messages.LastRpc, "netId"),
+            Is.EqualTo(firstIdentity.GetType().GetProperty("netId").GetValue(firstIdentity)));
+
+        GameObject replacement = CreateObject("ReplacementLocalPlayer");
+        Component replacementIdentity = replacement.AddComponent(MirrorType("NetworkIdentity"));
+        Component replacementDestruction = replacement.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"));
+        SetField(replacementDestruction, "destructionEvent", presentation);
+        replacement.SetActive(true);
+        MethodInfo replacePlayer = server.GetMethod("ReplacePlayerForConnection", new[]
+        {
+            MirrorType("NetworkConnectionToClient"), typeof(GameObject), typeof(bool)
+        });
+        Assert.That((bool)replacePlayer.Invoke(null, new object[] { connection, replacement, false }), Is.True);
+        client.GetField("ready").SetValue(null, false);
+
+        Invoke(bridge, "SubmitNetworkAttack", request);
+
+        Assert.That(StaticProperty(client, "localPlayer"), Is.SameAs(replacementIdentity));
+        Assert.That(Field(bridge, "cachedLocalPlayer"), Is.SameAs(replacementIdentity));
+        Assert.That(Field(bridge, "networkDestructionManager"), Is.SameAs(replacementDestruction));
+        Assert.That(messages.RpcCount, Is.EqualTo(1), "身份替换后的未 Ready 提交刷新缓存并跳过发送。");
+        Assert.That(messages.CommandCount, Is.Zero);
+
+        client.GetMethod("Disconnect").Invoke(null, null);
+        Assert.That((bool)StaticProperty(client, "isConnected"), Is.False);
+        Invoke(bridge, "SubmitNetworkAttack", request);
+        Assert.That(Field(bridge, "cachedLocalPlayer"), Is.Null);
+        Assert.That(Field(bridge, "networkDestructionManager"), Is.Null);
+        Assert.That(messages.RpcCount, Is.EqualTo(1));
+        Assert.That(messages.CommandCount, Is.Zero);
+        Assert.That(counter.Count, Is.Zero, "网络桥接器不发布本地表现事件。");
+    }
+
+    private NetworkMessageCounter ObserveNetworkMessages()
+    {
+        var messages = new NetworkMessageCounter();
+        diagnosticsEvent = MirrorType("NetworkDiagnostics").GetEvent("OutMessageEvent");
+        diagnosticsHandler = Delegate.CreateDelegate(diagnosticsEvent.EventHandlerType, messages,
+            typeof(NetworkMessageCounter).GetMethod("Record").MakeGenericMethod(
+                diagnosticsEvent.EventHandlerType.GetGenericArguments()[0]));
+        diagnosticsEvent.AddEventHandler(null, diagnosticsHandler);
+        return messages;
+    }
+
+    private object StartHostWithAttackPlayer()
+    {
+        Type client = MirrorType("NetworkClient");
+        Type server = MirrorType("NetworkServer");
+        Assert.That((bool)StaticProperty(client, "active"), Is.False);
+        Assert.That((bool)StaticProperty(server, "active"), Is.False);
+        Type transportType = MirrorType("Transport");
+        previousTransport = transportType.GetField("active").GetValue(null);
+        previousServerListen = (bool)server.GetField("listen").GetValue(null);
+        GameObject transportObject = CreateObject("AttackTestHostTransport");
+        Component transport = transportObject.AddComponent(Type.GetType("Mirror.TelepathyTransport, Mirror.Transports", true));
+        transportObject.SetActive(true);
+        transportType.GetField("active").SetValue(null, transport);
+        hostStarted = true;
+        server.GetField("listen").SetValue(null, false);
+        server.GetMethod("Listen").Invoke(null, new object[] { 1 });
+        client.GetMethod("ConnectHost").Invoke(null, null);
+        Assert.That((bool)client.GetMethod("Ready").Invoke(null, null), Is.True);
+
+        GameObject player = attack.gameObject;
+        player.SetActive(false);
+        Component identity = player.AddComponent(MirrorType("NetworkIdentity"));
+        Component networkDestruction = player.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"));
+        SetField(networkDestruction, "destructionEvent", presentation);
+        player.SetActive(true);
+        Invoke(attack, "Bind", player.transform, player.transform);
+        object connection = StaticProperty(server, "localConnection");
+        MethodInfo addPlayer = server.GetMethod("AddPlayerForConnection", new[]
+        {
+            MirrorType("NetworkConnectionToClient"), typeof(GameObject)
+        });
+        Assert.That((bool)addPlayer.Invoke(null, new[] { connection, player }), Is.True);
+        return identity;
+    }
+
+    private void StopHost()
+    {
+        if (!hostStarted) return;
+        try
+        {
+            MirrorType("NetworkClient").GetMethod("Shutdown").Invoke(null, null);
+            MirrorType("NetworkServer").GetMethod("Shutdown").Invoke(null, null);
+        }
+        finally
+        {
+            MirrorType("Transport").GetField("active").SetValue(null, previousTransport);
+            MirrorType("NetworkServer").GetField("listen").SetValue(null, previousServerListen);
+            hostStarted = false;
+        }
+    }
+
+    private T Packet<T>(string name) => (T)Field(counter.Last, name);
+    private GameObject CreateObject(string name)
+    {
+        var owner = new GameObject(name);
+        owner.SetActive(false);
+        objects.Add(owner);
+        return owner;
+    }
+    private ScriptableObject CreateEvent(string name)
+    {
+        var asset = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO." + name));
+        objects.Add(asset);
+        return asset;
+    }
+    private static void SetField(object target, string name, object value) =>
+        target.GetType().GetField(name, Members).SetValue(target, value);
+    private static object Field(object target, string name) =>
+        target.GetType().GetField(name, Members).GetValue(target);
+    private static object Invoke(object target, string name, params object[] args) =>
+        target.GetType().GetMethod(name, Members).Invoke(target, args);
+    private static Type RuntimeType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+    private static Type MirrorType(string name) => Type.GetType("Mirror." + name + ", Mirror", true);
+    private static object StaticProperty(Type type, string name) =>
+        type.GetProperty(name, BindingFlags.Static | BindingFlags.Public).GetValue(null);
+
+    private class NetworkMessageCounter
+    {
+        public int CommandCount;
+        public int RpcCount;
+        public int LastRpcRecipients;
+        public object LastRpc;
+        public void Record<T>(T information)
+        {
+            object message = Field(information, "message");
+            if (message.GetType().Name == "CommandMessage") CommandCount++;
+            if (message.GetType().Name != "RpcMessage") return;
+            RpcCount++;
+            LastRpc = message;
+            LastRpcRecipients = (int)Field(information, "count");
+        }
+    }
+
+    private class EventCounter
+    {
+        public int Count;
+        public object Last;
+        public bool ObservedDestroyedBlock;
+        public GameObject Source;
+        public void Record<T>(T packet)
+        {
+            Count++;
+            Last = packet;
+            ObservedDestroyedBlock = !Source.activeSelf;
+        }
+    }
+}

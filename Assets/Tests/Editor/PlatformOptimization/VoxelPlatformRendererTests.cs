@@ -15,6 +15,10 @@ public class VoxelPlatformRendererTests
     private Type destructionType;
     private Material material;
     private readonly List<Mesh> bakedMeshes = new List<Mesh>();
+    private readonly List<UnityEngine.Object> serviceObjects = new List<UnityEngine.Object>();
+    private Component destruction;
+    private ScriptableObject registerEvent;
+    private const int PlatformId = 73;
 
     [SetUp]
     public void SetUp()
@@ -37,6 +41,11 @@ public class VoxelPlatformRendererTests
             if (mesh && !AssetDatabase.Contains(mesh)) UnityEngine.Object.DestroyImmediate(mesh);
         bakedMeshes.Clear();
         if (material) UnityEngine.Object.DestroyImmediate(material);
+        for (int index = serviceObjects.Count - 1; index >= 0; index--)
+            if (serviceObjects[index]) UnityEngine.Object.DestroyImmediate(serviceObjects[index]);
+        serviceObjects.Clear();
+        destruction = null;
+        registerEvent = null;
     }
 
     [TestCase(0)]
@@ -222,7 +231,7 @@ public class VoxelPlatformRendererTests
     [Test]
     public void BakedBlockDataDoesNotRetainSourceComponents()
     {
-        var bakedBlockType = surfaceType.GetField("bakedBlocks", BindingFlags.NonPublic | BindingFlags.Instance)
+        var bakedBlockType = surfaceType.GetField("bakedBlocks", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .FieldType.GetGenericArguments()[0];
         Assert.That(bakedBlockType, Is.Not.Null, "烘焙方块数据应使用独立的轻量类型。");
         Assert.That(bakedBlockType.GetFields(BindingFlags.Public | BindingFlags.Instance)
@@ -337,7 +346,7 @@ public class VoxelPlatformRendererTests
             var instanceSurface = instance.GetComponent(surfaceType);
             bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(instanceSurface, null));
             var saved = (System.Collections.IEnumerable)surfaceType.GetField("bakedBlocks",
-                BindingFlags.NonPublic | BindingFlags.Instance).GetValue(instanceSurface);
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(instanceSurface);
             foreach (var block in saved)
             {
                 var storedPrefab = (GameObject)block.GetType().GetField("FragmentPrefab").GetValue(block);
@@ -435,7 +444,7 @@ public class VoxelPlatformRendererTests
         Assert.That(root.transform.Find("FragmentsRuntime").childCount, Is.EqualTo(1));
 
         object runtime = GetRuntime();
-        MethodInfo clear = runtime.GetType().GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Instance);
+        MethodInfo clear = runtime.GetType().GetMethod("Clear", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(clear, Is.Not.Null, "运行状态需要统一的清理入口。");
         clear.Invoke(runtime, null);
 
@@ -501,19 +510,19 @@ public class VoxelPlatformRendererTests
         AddCube(new Vector3(16, 0, 0));
         Invoke("Rebuild");
 
-        var runtimeField = surfaceType.GetField("runtime", BindingFlags.NonPublic | BindingFlags.Instance);
+        var runtimeField = surfaceType.GetField("runtime", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         object runtime = runtimeField.GetValue(surface);
-        object meshes = runtime.GetType().GetProperty("Meshes", BindingFlags.NonPublic | BindingFlags.Instance)
+        object meshes = runtime.GetType().GetProperty("Meshes", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .GetValue(runtime);
-        object collisions = meshes.GetType().GetProperty("Collisions", BindingFlags.NonPublic | BindingFlags.Instance)
+        object collisions = meshes.GetType().GetProperty("Collisions", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .GetValue(meshes);
-        MethodInfo tryGetChunk = collisions.GetType().GetMethod("TryGetChunk", BindingFlags.NonPublic | BindingFlags.Instance);
+        MethodInfo tryGetChunk = collisions.GetType().GetMethod("TryGetChunk", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(tryGetChunk, Is.Not.Null);
-        object blocks = runtime.GetType().GetField("blocks", BindingFlags.NonPublic | BindingFlags.Instance)
+        object blocks = runtime.GetType().GetField("blocks", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
             .GetValue(runtime);
         Assert.That(blocks, Is.Not.Null);
         MethodInfo tryGetChunkBlocks = blocks.GetType().GetMethod("TryGetChunkBlocks",
-            BindingFlags.NonPublic | BindingFlags.Instance);
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(tryGetChunkBlocks, Is.Not.Null);
 
         Physics.SyncTransforms();
@@ -542,12 +551,12 @@ public class VoxelPlatformRendererTests
         Type runtimeType = runtime.GetType();
         Assert.That(runtimeType.GetField("Blocks", BindingFlags.Public | BindingFlags.NonPublic |
             BindingFlags.Instance), Is.Null);
-        var blocksField = runtimeType.GetField("blocks", BindingFlags.NonPublic | BindingFlags.Instance);
+        var blocksField = runtimeType.GetField("blocks", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(blocksField, Is.Not.Null);
         object blocks = blocksField.GetValue(runtime);
         Assert.That(blocks.GetType().GetField("Blocks", BindingFlags.Public | BindingFlags.NonPublic |
             BindingFlags.Instance), Is.Null);
-        var chunksField = blocks.GetType().GetField("chunks", BindingFlags.NonPublic | BindingFlags.Instance);
+        var chunksField = blocks.GetType().GetField("chunks", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(chunksField, Is.Not.Null);
         var chunks = (System.Collections.IDictionary)chunksField.GetValue(blocks);
         Assert.That(chunks.Count, Is.EqualTo(2));
@@ -613,11 +622,11 @@ public class VoxelPlatformRendererTests
         Assert.That(farZ.activeSelf, Is.True);
         object runtime = GetRuntime();
         object destructionTargeting = runtime.GetType()
-            .GetField("destructionTargeting", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime);
+            .GetField("destructionTargeting", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime);
         Assert.That(destructionTargeting, Is.Not.Null);
         PropertyInfo candidateCount = destructionTargeting.GetType().GetProperty(
             "LastCandidateColumnCount",
-            BindingFlags.NonPublic | BindingFlags.Instance);
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(candidateCount, Is.Not.Null,
             "运行时应记录本次圆形查询实际检查的水平 chunk 列数。");
         Assert.That((int)candidateCount.GetValue(destructionTargeting), Is.EqualTo(1));
@@ -633,7 +642,7 @@ public class VoxelPlatformRendererTests
 
         object runtime = GetRuntime();
         MethodInfo destroyAround = runtime.GetType().GetMethod("DestroyBlocksAroundWorldCenter",
-            BindingFlags.NonPublic | BindingFlags.Instance);
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(destroyAround, Is.Not.Null, "运行状态需要按世界中心结算破坏。");
         int destroyed = (int)destroyAround.Invoke(runtime, new object[] { Vector3.zero, 0.5f, null });
 
@@ -642,10 +651,10 @@ public class VoxelPlatformRendererTests
         Assert.That(farX.activeSelf, Is.True);
         Assert.That(farZ.activeSelf, Is.True);
         object destructionTargeting = runtime.GetType()
-            .GetField("destructionTargeting", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime);
+            .GetField("destructionTargeting", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime);
         PropertyInfo candidateCount = destructionTargeting.GetType().GetProperty(
             "LastCandidateColumnCount",
-            BindingFlags.NonPublic | BindingFlags.Instance);
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(candidateCount, Is.Not.Null,
             "运行时应记录本次圆形查询实际检查的水平 chunk 列数。");
         Assert.That((int)candidateCount.GetValue(destructionTargeting), Is.EqualTo(1));
@@ -671,7 +680,7 @@ public class VoxelPlatformRendererTests
     }
 
     [Test]
-    public void RuntimeCollaboratorsAreInternal()
+    public void RuntimeCollaboratorsArePublic()
     {
         string[] typeNames =
         {
@@ -686,7 +695,7 @@ public class VoxelPlatformRendererTests
         {
             Type type = Type.GetType(typeName + ", Assembly-CSharp");
             Assert.That(type, Is.Not.Null, typeName + " 应存在于运行程序集。");
-            Assert.That(type.IsPublic, Is.False, typeName + " 不应成为公开 API。");
+            Assert.That(type.IsPublic, Is.True, typeName + " 应为公开类型。");
         }
     }
 
@@ -700,7 +709,7 @@ public class VoxelPlatformRendererTests
         Assert.That(Triangles(), Is.EqualTo(12));
 
         object runtime = GetRuntime();
-        MethodInfo clear = runtime.GetType().GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Instance);
+        MethodInfo clear = runtime.GetType().GetMethod("Clear", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(clear, Is.Not.Null, "运行状态需要统一的清理入口。");
         clear.Invoke(runtime, null);
 
@@ -728,9 +737,10 @@ public class VoxelPlatformRendererTests
         region.radius = 0.6f;
 
         MethodInfo destroyInRegions = destructionType.GetMethod("DestroyInRegions",
-            BindingFlags.Public | BindingFlags.Static);
+            BindingFlags.Public | BindingFlags.Instance);
         Assert.That(destroyInRegions, Is.Not.Null);
-        int destroyed = (int)destroyInRegions.Invoke(null,
+        EnsureDestructionService();
+        int destroyed = (int)destroyInRegions.Invoke(destruction,
             new object[] { new Collider[] { region }, 0.25f });
 
         Assert.That(destroyed, Is.EqualTo(1));
@@ -810,11 +820,24 @@ public class VoxelPlatformRendererTests
 
         var attackObject = new GameObject("Attack");
         attackObject.SetActive(false);
+        serviceObjects.Add(attackObject);
         Component attack = attackObject.AddComponent(
             Type.GetType("Core.Scripts.Character.Interactions.Attack, Assembly-CSharp"));
         attackObject.transform.position = new Vector3(0, 3, 0);
         attackObject.transform.forward = Vector3.down;
         SetField(attack, "playerRoot", attackObject.transform);
+        SetField(attack, "aimSource", attackObject.transform);
+        SetField(attack, "gameStartEventSO", CreateEvent("VoidEventSO"));
+        SetField(attack, "retryEventSO", CreateEvent("VoidEventSO"));
+        ScriptableObject presentation = CreateEvent("DestructionEventSO");
+        SetField(attack, "destructionEventSO", presentation);
+        var counter = new DestructionCounter();
+        EventInfo presentationEvent = presentation.GetType().GetEvent("DestructionEvent");
+        Type payload = presentationEvent.EventHandlerType.GetGenericArguments()[0];
+        presentationEvent.AddEventHandler(presentation, Delegate.CreateDelegate(
+            presentationEvent.EventHandlerType, counter,
+            typeof(DestructionCounter).GetMethod("Record").MakeGenericMethod(payload)));
+        EnsureDestructionService();
         MethodInfo attackFromCrosshair = attack.GetType().GetMethod("AttackFromCrosshair",
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(attackFromCrosshair, Is.Not.Null, "Attack 应返回其委托给破坏接口的结果。");
@@ -822,8 +845,141 @@ public class VoxelPlatformRendererTests
 
         Assert.That(Result<Vector3?>(result, "HitPoint").HasValue, Is.True);
         Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(counter.Count, Is.Zero, "直接调用只进行同步本地结算，不发布攻击表现。");
 
         UnityEngine.Object.DestroyImmediate(attackObject);
+    }
+
+    [Test]
+    public void DestructionInspectorParametersSurviveEditorSerialization()
+    {
+        var sourceObject = new GameObject("SerializedDestructionSource");
+        sourceObject.SetActive(false);
+        serviceObjects.Add(sourceObject);
+        Component source = sourceObject.AddComponent(destructionType);
+        var serialized = new SerializedObject(source);
+        serialized.FindProperty("reachDistance").floatValue = 8f;
+        serialized.FindProperty("hitLayers").intValue = 1 << 7;
+        serialized.FindProperty("destructionRadius").floatValue = 1.25f;
+        serialized.FindProperty("initialRayHitCapacity").intValue = 3;
+        serialized.FindProperty("maxRayHitCapacity").intValue = 19;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        var restoredObject = new GameObject("SerializedDestructionRestored");
+        restoredObject.SetActive(false);
+        serviceObjects.Add(restoredObject);
+        Component restored = restoredObject.AddComponent(destructionType);
+
+        EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(source), restored);
+
+        var restoredFields = new SerializedObject(restored);
+        Assert.That(restoredFields.FindProperty("reachDistance").floatValue, Is.EqualTo(8f));
+        Assert.That(restoredFields.FindProperty("hitLayers").intValue, Is.EqualTo(1 << 7));
+        Assert.That(restoredFields.FindProperty("destructionRadius").floatValue, Is.EqualTo(1.25f));
+        Assert.That(restoredFields.FindProperty("initialRayHitCapacity").intValue, Is.EqualTo(3));
+        Assert.That(restoredFields.FindProperty("maxRayHitCapacity").intValue, Is.EqualTo(19));
+    }
+
+    [Test]
+    public void ConfiguredAimReadsDistanceLayersAndRadiusAtEachCall()
+    {
+        var intact = AddCubeWithFragments(Vector3.zero);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        var aim = new GameObject("ConfiguredAim");
+        var player = new GameObject("ConfiguredAimPlayer");
+        serviceObjects.Add(aim);
+        serviceObjects.Add(player);
+        aim.transform.position = new Vector3(0, 5, 0);
+        aim.transform.forward = Vector3.down;
+        player.transform.position = new Vector3(0, 3, 0);
+        SetField(destruction, "reachDistance", 0.1f);
+        SetField(destruction, "hitLayers", (LayerMask)~0);
+        SetField(destruction, "destructionRadius", 0.1f);
+        Physics.SyncTransforms();
+        MethodInfo destroyFromAim = destructionType.GetMethod("DestroyFromAim");
+
+        object outsideReach = destroyFromAim.Invoke(destruction,
+            new object[] { aim.transform, player.transform });
+        Assert.That(Result<Vector3?>(outsideReach, "HitPoint"), Is.Null);
+        Assert.That(intact.activeSelf, Is.True);
+
+        SetField(destruction, "reachDistance", 4f);
+        SetField(destruction, "hitLayers", (LayerMask)0);
+        object excludedLayer = destroyFromAim.Invoke(destruction,
+            new object[] { aim.transform, player.transform });
+        Assert.That(Result<Vector3?>(excludedLayer, "HitPoint"), Is.Null);
+        Assert.That(intact.activeSelf, Is.True);
+
+        SetField(destruction, "hitLayers", (LayerMask)~0);
+        SetField(destruction, "destructionRadius", 0.2f);
+        object result = destroyFromAim.Invoke(destruction,
+            new object[] { aim.transform, player.transform });
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<float>(result, "Radius"), Is.EqualTo(0.2f));
+        Assert.That(intact.activeSelf, Is.False, "距离补偿和当前配置在本次调用中同步生效。");
+    }
+
+    [Test]
+    public void ExplicitNetworkRadiusOverridesConfiguredLocalAimRadius()
+    {
+        var first = AddCubeWithFragments(Vector3.zero);
+        var neighbor = AddCubeWithFragments(Vector3.right);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        SetField(destruction, "destructionRadius", 10f);
+
+        object result = DestroyAt(Vector3.zero, 0.1f);
+
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<float>(result, "Radius"), Is.EqualTo(0.1f));
+        Assert.That(first.activeSelf, Is.False);
+        Assert.That(neighbor.activeSelf, Is.True, "显式半径与网络复算语义保持一致。");
+    }
+
+    [Test]
+    public void ExplicitRayArgumentsOverrideConfiguredAimParameters()
+    {
+        var first = AddCubeWithFragments(Vector3.zero);
+        var neighbor = AddCubeWithFragments(Vector3.right);
+        Invoke("Rebuild");
+        EnsureDestructionService();
+        SetField(destruction, "reachDistance", 0.1f);
+        SetField(destruction, "hitLayers", (LayerMask)0);
+        SetField(destruction, "destructionRadius", 10f);
+        Physics.SyncTransforms();
+
+        object result = DestroyFromRay(new Ray(Vector3.up * 3f, Vector3.down), 10f, ~0, null, 0.1f);
+
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<float>(result, "Radius"), Is.EqualTo(0.1f));
+        Assert.That(first.activeSelf, Is.False);
+        Assert.That(neighbor.activeSelf, Is.True);
+    }
+
+    [Test]
+    public void RayCapacityLimitRetainsCompleteNearestPlatformQuery()
+    {
+        var intact = AddCubeWithFragments(Vector3.zero);
+        Invoke("Rebuild");
+        EnsureDestructionService(1, 2);
+        for (int index = 0; index < 5; index++)
+        {
+            var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            blocker.name = "DenseRayNonPlatform";
+            blocker.transform.position = Vector3.up * (1f + index);
+            blocker.transform.localScale = Vector3.one * 0.1f;
+            serviceObjects.Add(blocker);
+        }
+        Physics.SyncTransforms();
+        Ray ray = new Ray(Vector3.up * 8f, Vector3.down);
+        Assert.That(Physics.RaycastAll(ray, 10f, ~0, QueryTriggerInteraction.Ignore).Length,
+            Is.GreaterThan(2), "场景需要实际超过查询容量。");
+
+        object result = DestroyFromRay(ray, 10f, ~0, null, 0.1f);
+
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<int>(result, "PlatformId"), Is.EqualTo(PlatformId));
+        Assert.That(intact.activeSelf, Is.False);
     }
 
     [Test]
@@ -966,12 +1122,12 @@ public class VoxelPlatformRendererTests
     private int BakedBlockCount()
     {
         return ((System.Collections.ICollection)surfaceType.GetField("bakedBlocks",
-            BindingFlags.NonPublic | BindingFlags.Instance).GetValue(surface)).Count;
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(surface)).Count;
     }
 
     private object GetRuntime()
     {
-        var runtimeField = surfaceType.GetField("runtime", BindingFlags.NonPublic | BindingFlags.Instance);
+        var runtimeField = surfaceType.GetField("runtime", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         return runtimeField.GetValue(surface);
     }
 
@@ -982,18 +1138,71 @@ public class VoxelPlatformRendererTests
 
     private object DestroyAt(Vector3 triggerPoint, float radius)
     {
-        MethodInfo method = destructionType.GetMethod("DestroyAt", BindingFlags.Public | BindingFlags.Static,
-            null, new[] { typeof(Vector3), typeof(float) }, null);
+        EnsureDestructionService();
+        MethodInfo method = destructionType.GetMethod("DestroyAt", BindingFlags.Public | BindingFlags.Instance,
+            null, new[] { typeof(Vector3), typeof(float), typeof(int) }, null);
         Assert.That(method, Is.Not.Null, "触发点攻击入口应按位置和半径结算。");
-        return method.Invoke(null, new object[] { triggerPoint, radius });
+        return method.Invoke(destruction,
+            new object[] { root.transform.InverseTransformPoint(triggerPoint), radius, PlatformId });
     }
 
     private object DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)
     {
-        MethodInfo method = destructionType.GetMethod("DestroyFromRay", BindingFlags.Public | BindingFlags.Static,
+        EnsureDestructionService();
+        MethodInfo method = destructionType.GetMethod("DestroyFromRay", BindingFlags.Public | BindingFlags.Instance,
             null, new[] { typeof(Ray), typeof(float), typeof(int), typeof(Transform), typeof(float) }, null);
         Assert.That(method, Is.Not.Null, "Ray 攻击入口应在接口内完成命中筛选。");
-        return method.Invoke(null, new object[] { ray, maxDistance, layerMask, ignoredRoot, radius });
+        return method.Invoke(destruction, new object[] { ray, maxDistance, layerMask, ignoredRoot, radius });
+    }
+
+    private void EnsureDestructionService(int initialCapacity = 16, int maxCapacity = 256)
+    {
+        if (!destruction)
+        {
+            var managerObject = new GameObject("PlatformManagerUnderTest");
+            managerObject.SetActive(false);
+            serviceObjects.Add(managerObject);
+            Component manager = managerObject.AddComponent(Type.GetType(
+                "Core.Scripts.VoxelPlatform.VoxelPlatformManager, Assembly-CSharp"));
+            managerObject.SetActive(true);
+            InitializeSingleton(manager);
+
+            registerEvent = CreateEvent("PlatformRegisterEventSO");
+            var destructionObject = new GameObject("DestructionUnderTest");
+            destructionObject.SetActive(false);
+            serviceObjects.Add(destructionObject);
+            destruction = destructionObject.AddComponent(destructionType);
+            SetField(destruction, "platformRegisterEvent", registerEvent);
+            SetField(destruction, "initialRayHitCapacity", initialCapacity);
+            SetField(destruction, "maxRayHitCapacity", maxCapacity);
+            destructionObject.SetActive(true);
+            InitializeSingleton(destruction);
+        }
+
+        registerEvent.GetType().GetMethod("RaisePlatformRegistration").Invoke(registerEvent,
+            new object[] { surface, PlatformId, root.scene });
+    }
+
+    private static void InitializeSingleton(Component component)
+    {
+        PropertyInfo instance = component.GetType().GetProperty("Instance",
+            BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+        if (!ReferenceEquals(instance.GetValue(null), component))
+            component.GetType().GetMethod("Awake", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(component, null);
+    }
+
+    private ScriptableObject CreateEvent(string name)
+    {
+        var asset = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts.SO." + name + ", Assembly-CSharp"));
+        serviceObjects.Add(asset);
+        return asset;
+    }
+
+    private class DestructionCounter
+    {
+        public int Count { get; private set; }
+        public void Record<T>(T request) => Count++;
     }
 
     private static T Result<T>(object result, string propertyName)
@@ -1008,7 +1217,7 @@ public class VoxelPlatformRendererTests
     private static void SetField(Component component, string fieldName, object value)
     {
         FieldInfo field = component.GetType().GetField(fieldName,
-            BindingFlags.NonPublic | BindingFlags.Instance);
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(field, Is.Not.Null, $"测试需要设置 {fieldName}。");
         field.SetValue(component, value);
     }

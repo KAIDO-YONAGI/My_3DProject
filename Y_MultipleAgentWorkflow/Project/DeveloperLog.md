@@ -4,6 +4,22 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：禁止 internal 与 sealed 修饰符
+
+- 访问修饰符清理：项目自有脚本（`Assets` 下排除 `XLua`、`Plugins`）中的 193 处 `internal` 全部改为 `public`，33 个无访问修饰符的顶层类型补 `public`，16 处 `sealed` 删除。清理后自有代码中 `internal` 与 `sealed` 均为零，43 个原 internal 类型成为公开类型。
+- 测试同步：`VoxelPlatformRendererTests` 的 22 处反射查找改为 `BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance`，覆盖原 internal 成员；`RuntimeCollaboratorsAreInternal` 改为 `RuntimeCollaboratorsArePublic`，断言 6 个运行协作类为公开类型。
+- 规则持久化：`RULES.md` 的「代码修改」新增两条禁令，禁止 `internal` 访问修饰符与 `sealed` 修饰符。
+- 验证：Unity 2022.3.62f3 编译无 CS 错误；EditMode 95 项、82 通过、13 失败，PlayMode 64 项、46 通过、18 失败，失败集合与改动前基线逐项一致（基线作业 `a9ca5571a492410f8ac296301503d6d9`、`fd01af13e4b34421b934aa58d26abf15`）。既有失败为角色动画 11 项、多人场景配置 1 项、网络连接配置 1 项，PlayMode 集中在 `NetworkCharacterPresentationTests` 与 `SceneChangerInstanceTests`，均与本轮可见性改动无关。
+- 维护计数：`Project/Router.md` 与本文计数 `3/5 -> 4/5`。
+
+## 2026-11-30：平台破坏配置与同步服务
+
+- 五项攻击与射线容量配置集中序列化在 `VoxelPlatformDestruction`，`GamePlayModule.prefab` 与 `VoxelPlatformManager` 的重复配置源移除。`DestroyFromAim` 使用本地配置，`DestroyFromRay` 与 `DestroyAt` 使用显式参数，网络接收半径沿用请求载荷。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:62`、`:170`，`Assets/Core/Scripts/Networking/Sync/NetworkDestructionManager.cs:24`。
+- `PlatformDestructionService` 读取组件持有的同一份平台注册表，同步执行查询与破坏编排；射线容量在初始化时固定，首次查询分配缓冲。七个 Runtime 脚本及构建、碰撞和碎块核心脚本与基线 SHA-256 一致。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/PlatformDestructionService.cs:11`、`:20`、`:30` 及基线文件哈希对比输出。
+- Unity 编译错误为零；EditMode 52/52、PlayMode 46/46 通过，作业分别为 `b80252a43f0f4190be5b012623a16298`、`8947b68285264972af440703d1fee1eb`。验证包含配置序列化往返、显式半径、缓冲上限完整查询和同步入口。基线角色动画相关的 11 项失败不属于本轮回归集合，基线作业为 `85d0213320214cd0ba8b6a26082273c5`。
+- 冻结的 50 个网络与工程配置文件 SHA-256 一致；网络脚本、网络玩家 Prefab、Packages 与 ProjectSettings 内容保持基线。验证范围包括编辑器内离线与 Host，跨进程客户端和专用服务器不在本次自动回归集合中。
+- `Project_Guide.md`、Router 与 `docs/VoxelPlatformRenderer.md` 同步当前职责与接口；维护计数 `2/5 → 3/5`。
+
 ## 2026-11-30：物品栏预制件归位与字体图集补齐
 
 - `Assets/Core/Prefabs/UI/` 目录删除（`Inventory/HotbarCanvas.prefab`、`Support/InventorySlot.prefab` 及各级 `.meta`），快捷栏画布改由常驻场景持有。

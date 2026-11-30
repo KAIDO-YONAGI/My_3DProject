@@ -2,7 +2,7 @@
 
 文档 ID：`BUS-SCENE`
 状态：`Active`
-维护计数：`4/5`
+维护计数：`0/5`
 最后更新：`2026-11-30`
 
 ## 维护规则
@@ -15,10 +15,12 @@
 |---|---|
 | 场景列表与场景职责 | `Scene_Guide.md` |
 | 场景引导、常驻层与玩法层加载链路 | `Scene_Guide.md`，并读取 `Assets/Core/Scripts/Scene/` |
+| 常驻玩法服务装配、攻击与相机实例上下文 | `Scene_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
 | 单机与联机表现切换、角色与相机收拢 | `Scene_Guide.md` |
 | 场景配置资产与初始位置 | `Scene_Guide.md`，并读取 `Assets/Core/SO/` |
 | MinecraftClassicPreview、经典石材预览、不规则碎块展开与粒子样本 | `Scene_Guide.md`、`../Project/Project_Guide.md` |
 | MinecraftClassicPlatform、独立平台根对象、烘焙外表面、合并碰撞、纯碎块 Prefab 与碎块实例池 | `Scene_Guide.md`、`../Project/Project_Guide.md` |
+| 平台注册、同步破坏服务、平台运行状态与本地攻击配置 | `Scene_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
 | 平台场景转换、独立布局与碎块表现接入 | `Scene_Guide.md`、`../Project/Project_Guide.md`；操作示例见 `../../docs/VoxelPlatformRenderer.md` |
 | 第一层中央平台编辑、独立 Cube 与排除烘焙 | `Scene_Guide.md`、`../Project/Project_Guide.md`；操作示例见 `../../docs/VoxelPlatformRenderer.md` |
 | 角色模型与动画配置 | `../Character/Character_Guide.md` |
@@ -41,6 +43,9 @@
 - `Assets/Core/Scenes/TestScenes/MinecraftClassicPreview.unity`
 - `Assets/Core/Scenes/VoxelArena.unity`
 - `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`
+- `Assets/Core/Scripts/VoxelPlatform/Destruction/`
+- `Assets/Core/Scripts/VoxelPlatform/Runtime/`
+- `Assets/Core/Scripts/Gameplay/`
 - `Assets/Core/Scripts/Scene/`
 - `Assets/Core/SO/`
 - `Assets/Core/Prefabs/Characters/`

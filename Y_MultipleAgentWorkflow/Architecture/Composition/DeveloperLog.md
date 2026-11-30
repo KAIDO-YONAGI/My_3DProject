@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-11-30：玩法服务装配与实例上下文
+
+- `GameplayServiceManager` 装配 `GameplayServiceScope`，普通 C# 攻击与相机服务沿组件原回调时点执行。上下文保存具体服务引用，常驻宿主退出时组件仍能完成退订和输入释放。依据：`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:6`、`GameplayServiceScope.cs:7`，`Assets/Tests/PlayMode/Camera/GameplayServiceLifecycleBehaviourTests.cs:65`。
+- 单场景与隔离测试通过同一工厂取得独立作用域。上下文创建不读取输入、不执行物理查询，输入动作仍按首次读取创建。依据：`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:10`，`Assets/Tests/Editor/GameplayServiceLifecycleTests.cs:63`。
+- `VoxelPlatformDestruction.OnSingletonInitialized` 校验射线容量关系并创建内部服务，组件继续持有配置、平台注册与事件订阅。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:87`。
+- EditMode 52/52、PlayMode 46/46 通过，作业分别为 `b80252a43f0f4190be5b012623a16298`、`8947b68285264972af440703d1fee1eb`。`Composition_Guide.md` 与 Router 同步当前作用域与允许暂缺路径；维护计数 `2/5 → 3/5`。
+
 ## 2026-11-30：调用点过度防御判空清理（平台外 11 个文件）
 
 - `NetworkCharacterManager`：`ValidateReferences` 补 `standalonePlayer` 与 `standaloneCameras`、`standaloneCameraControllers`、`standaloneListeners` 的容器及元素断言；删除 `standalonePlayer` 的 5 处调用点判空、三个循环内的元素判空，以及 `IsValidCharacterId` 中已由 `ValidateReferences` 保证的容器与元素判空，保留下标范围检查。

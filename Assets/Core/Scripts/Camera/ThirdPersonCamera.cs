@@ -1,4 +1,4 @@
-using Core.Scripts.Character.Input;
+using Core.Scripts.Gameplay;
 using UnityEngine;
 
 namespace Core.Scripts.Camera
@@ -80,45 +80,62 @@ namespace Core.Scripts.Camera
         [Tooltip("参与镜头避让的层，未勾选的层不会阻挡镜头。")] [SerializeField]
         private LayerMask collisionLayers = ~0;
 
-        // 输入统一走 Input System；Alt 按住期间由 freeCursorHeld 表示相机把鼠标交还给系统。
-        private readonly CharacterInputReader input = new();
-        private readonly CameraOrbitState orbit = new();
-        private readonly CameraCursorController cursor = new();
-        private readonly CameraCollisionResolver collision = new();
-        private bool started;
-        private bool initialized;
+        // 上下文随组件实例保存，停用保留状态，销毁时由创建该上下文的服务释放资源。
+        private CameraContext context;
+
+        /// <summary>相机当前跟随的目标根节点。</summary>
+        public Transform Target => target;
+        /// <summary>观察焦点相对目标原点的偏移。</summary>
+        public Vector3 TargetOffset => targetOffset;
+        /// <summary>用户期望的镜头距离，由缩放输入同步写回。</summary>
+        public float Distance
+        {
+            get => distance;
+            set => distance = value;
+        }
+        /// <summary>用户缩放距离的下限，碰撞避让允许进一步缩短实际距离。</summary>
+        public float MinDistance => minDistance;
+        /// <summary>用户缩放距离的上限。</summary>
+        public float MaxDistance => maxDistance;
+        /// <summary>鼠标视角输入的灵敏度。</summary>
+        public float Sensitivity => sensitivity;
+        /// <summary>滚轮缩放速度。</summary>
+        public float ScrollSpeed => scrollSpeed;
+        /// <summary>轨道俯角的下限。</summary>
+        public float MinPitch => minPitch;
+        /// <summary>轨道俯角的上限。</summary>
+        public float MaxPitch => maxPitch;
+        /// <summary>镜头位置偏移与世界旋转的追随速率。</summary>
+        public float SmoothSpeed => smoothSpeed;
+        /// <summary>初始化及重新捕获时采用的光标锁定配置。</summary>
+        public bool LockCursor => lockCursor;
+        /// <summary>存在移动输入时是否把目标转向轨道水平朝向。</summary>
+        public bool RotateTarget => rotateTarget;
+        /// <summary>目标朝向纠正的指数收敛速率。</summary>
+        public float TargetRotateSmooth => targetRotateSmooth;
+        /// <summary>目标朝向纠正的最大角速度。</summary>
+        public float TargetRotateSpeed => targetRotateSpeed;
+        /// <summary>镜头相对目标原点的期望最低高度。</summary>
+        public float MinHeightY => minHeightY;
+        /// <summary>镜头障碍避让的球形检测半径。</summary>
+        public float CollisionRadius => collisionRadius;
+        /// <summary>参与镜头障碍避让的物理层。</summary>
+        public LayerMask CollisionLayers => collisionLayers;
+
+        // 仅首次访问定位服务，后续回调使用上下文保存的同一服务引用。
+        private CameraContext Context => context ??=
+            GameplayServiceManager.ResolveScope().Camera.CreateContext(this);
 
         private void Start()
         {
-            started = true;
-            if (target == null)
-            {
-#if UNITY_EDITOR
-                Debug.LogWarning($"{name} 的相机没有指定跟随目标。", this);
-#endif
-            }
-
-            Initialize();
+            CameraContext current = Context;
+            current.Service.Start(current);
         }
 
         private void OnEnable()
         {
-            if (started)
-            {
-                Initialize();
-            }
-        }
-
-        private void Initialize()
-        {
-            if (target == null)
-            {
-                return;
-            }
-
-            orbit.Initialize(transform.position, transform.rotation, target.position + targetOffset);
-            cursor.Begin(lockCursor);
-            initialized = true;
+            CameraContext current = Context;
+            current.Service.OnEnable(current);
         }
 
         /// <summary>
@@ -136,77 +153,25 @@ namespace Core.Scripts.Camera
 
         private void LateUpdate()
         {
-            if (target == null)
-            {
-                if (initialized)
-                {
-                    Suspend();
-                }
-
-                return;
-            }
-
-            if (!initialized)
-            {
-                Initialize();
-            }
-
-            // 角色完成 Update 位移后再计算镜头，保证焦点使用本帧最终位置。
-            cursor.Tick(input, lockCursor, Application.isFocused);
-            ReadOrbitInput();
-
-            float deltaTime = Time.deltaTime;
-            if (rotateTarget && input.HasMoveInput())
-            {
-                target.rotation = CameraRotationMath.AlignTarget(
-                    target.rotation, orbit.Yaw, targetRotateSmooth, targetRotateSpeed, deltaTime);
-            }
-
-            UpdateTransform(deltaTime);
+            CameraContext current = Context;
+            current.Service.LateUpdate(current);
         }
 
         private void OnDisable()
         {
-            Suspend();
-        }
-
-        private void Suspend()
-        {
-            cursor.Release();
-            input.Dispose();
-            initialized = false;
+            if (context != null)
+            {
+                context.Service.OnDisable(context);
+            }
         }
 
         private void OnDestroy()
         {
-            // 生成的包装类在终结时会断言动作表仍然启用，必须显式释放输入资源。
-            input.Dispose();
-        }
-
-        private void ReadOrbitInput()
-        {
-            // Alt 按住期间相机完全不响应鼠标：转动和缩放都让给 UI 或编辑器。
-            Vector2 look = cursor.IsLocked && !cursor.FreeCursorHeld && !cursor.SkipLookThisFrame
-                ? input.ReadLook()
-                : Vector2.zero;
-            orbit.ApplyLook(look, sensitivity, minPitch, maxPitch);
-
-            if (!cursor.FreeCursorHeld)
+            if (context != null)
             {
-                distance = Mathf.Clamp(
-                    distance - input.ReadZoom() * scrollSpeed,
-                    minDistance,
-                    maxDistance);
+                context.Service.OnDestroy(context);
+                context = null;
             }
-        }
-
-        private void UpdateTransform(float deltaTime)
-        {
-            Vector3 focus = target.position + targetOffset;
-            Vector3 candidate = orbit.Advance(distance, minHeightY - targetOffset.y, smoothSpeed, deltaTime);
-            Vector3 resolved = collision.Resolve(focus, candidate, target, collisionRadius, collisionLayers);
-            orbit.CommitOffset(candidate, resolved);
-            transform.SetPositionAndRotation(focus + resolved, orbit.WorldRotation);
         }
     }
 }

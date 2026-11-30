@@ -230,13 +230,13 @@ public class ThirdPersonCameraCursorTests
 
     private bool CursorLocked()
     {
-        object cursor = GetField(cameraComponent, "cursor");
+        object cursor = GetField(GetField(cameraComponent, "context"), "cursor");
         return (bool)cursor.GetType().GetProperty("IsLocked").GetValue(cursor);
     }
 
     private float Yaw()
     {
-        object orbit = GetField(cameraComponent, "orbit");
+        object orbit = GetField(GetField(cameraComponent, "context"), "orbit");
         return (float)orbit.GetType().GetProperty("Yaw").GetValue(orbit);
     }
 
@@ -249,7 +249,7 @@ public class ThirdPersonCameraCursorTests
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            Type type = assembly.GetType("Core.Scripts.Camera.Runtime." + name);
+            Type type = assembly.GetType("Core.Scripts.Camera." + name);
             if (type != null)
             {
                 return type;
