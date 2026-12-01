@@ -8,6 +8,12 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-01：场景切换流程收敛
+
+- `SceneChanger` 移除加载进行中标记与必填引用断言。带过渡的请求在请求段播放淡入，卸载协程等待 `fadeDuration` 后再逐个异步卸载，卸载与加载都在黑屏内完成，加载完成后播放淡出并广播出生位置。依据：`Assets/Core/Scripts/Scene/SceneChanger.cs:154`、`:216`、`:304`。
+- 卸载与加载的失败分支删除：不再检查场景是否仍在加载、场景是否完成加载，也不再检查场景是否加入 Build Settings；`OnBeforeSceneUnload` 钩子删除，重试回血由订阅重试事件的组件自行处理。依据：`Assets/Core/Scripts/Scene/SceneChanger.cs:206`、`:216`、`:251`。
+- 文档与计数：`Scene_Guide.md` 的切换流程与场景实例对应关系同步；`Composition_Guide.md` 的单例校验清单与必填配置示例按当前实现更新。Scene 维护计数 `2/5 -> 3/5`。
+
 ## 2026-11-30：平台注册与场景烘焙职责整理
 
 - 常驻 `VoxelPlatformDestruction` 订阅注册与场景卸载事件，`PlatformDestructionService` 保存跨场景注册表并按场景句柄注销平台；同一平台注册更新原记录，重复 ID 保留原平台并拒绝新记录。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs`、`Assets/Core/Scripts/VoxelPlatform/Destruction/PlatformDestructionService.cs:40`、`:85`。
