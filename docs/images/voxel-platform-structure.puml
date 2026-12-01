@@ -1,0 +1,61 @@
+@startuml
+scale 2
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 14
+skinparam ranksep 26
+hide empty members
+hide circle
+title 体素平台模块总览
+
+package "外部调用方" as External {
+  class "Attack\n本地准心攻击" as Attack
+  class "NetworkDestructionManager\n远端破坏请求" as NetDestruction
+}
+
+package "组件层：场景与 Prefab 上的入口" as Components {
+  class "VoxelPlatformRenderer\n平台组件：生命周期、序列化与公开入口" as Renderer
+  class "VoxelPlatformRegister\n场景加载后发布平台与编号" as Register
+  class "VoxelPlatformDestruction\n常驻单例：攻击与区域破坏的结算入口" as Destruction
+  class "VoxelPlatformDestructionTrigger\n触发器：开局事件与按区域破坏" as Trigger
+  class "VoxelPlatformManager\n常驻单例：刷新节奏、碎块层与资源池容量" as Manager
+  class "VoxelPlatformBakeExclusion\n烘焙排除标记" as Exclusion
+}
+
+package "运行层：每个平台一份" as RuntimeLayer {
+  class "VoxelPlatformRuntime\n编排方块、视觉、碰撞、碎块与破坏" as Runtime
+  class "VoxelPlatformResources\n平台根节点与运行对象释放" as Resources
+}
+
+package "协作类：按职责拆分" as Helpers {
+  class "VoxelPlatformBlockTable\n方块位置索引与占据关系" as BlockTable
+  class "VoxelPlatformMeshBuilder\n按分块合并视觉表面" as MeshBuilder
+  class "VoxelPlatformCollisionBuilder\n按分块生成合并碰撞" as CollisionBuilder
+  class "VoxelPlatformGeometry\n几何判定与相邻面剔除" as Geometry
+  class "VoxelPlatformCombineBuffer\n网格合并数组复用" as CombineBuffer
+  class "VoxelPlatformChunkUpdates\n归并受影响分块并统一重建" as ChunkUpdates
+  class "VoxelPlatformFragments\n碎块实例池与回收" as Fragments
+  class "FragmentBurst\n碎块刚体、受力与寿命" as FragmentBurst
+  class "VoxelPlatformDestructionTargeting\n按区域筛选破坏候选方块" as Targeting
+  class "VoxelPlatformSourceSync\n采集源布局并同步方块启停" as SourceSync
+}
+
+package "数据" as DataLayer {
+  class "VoxelPlatformData\n方块、表面与烘焙记录" as Data
+  class "VoxelPlatformDestructionVolume\n区域破坏用的碰撞体积" as Volume
+}
+
+package "编辑器" as EditorLayer {
+  class "VoxelPlatformBaking\n烘焙流程与网格结果整理" as Baking
+  class "VoxelPlatformRendererBaker\n菜单入口与运行用 Prefab 生成" as Baker
+}
+
+External ..> Components : 触发攻击与破坏请求
+Components *-- RuntimeLayer : 为每个平台创建
+RuntimeLayer *-- Helpers : 组合
+Helpers ..> DataLayer : 读写
+EditorLayer ..> Components : 菜单驱动烘焙入口
+Components ..> DataLayer : 序列化烘焙记录
+@enduml

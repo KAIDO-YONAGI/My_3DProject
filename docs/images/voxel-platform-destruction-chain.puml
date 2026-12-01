@@ -1,0 +1,30 @@
+@startuml
+scale 2
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam maxMessageSize 120
+title 破坏请求链路：本地结算与远端复算
+
+participant "本地输入\nAttack" as Input
+participant "常驻破坏入口\nVoxelPlatformDestruction" as Entry
+participant "单平台运行状态\nVoxelPlatformRuntime" as Runtime
+participant "候选筛选\nDestructionTargeting" as Targeting
+participant "碎块与网格\nFragments / MeshBuilder" as Builders
+participant "服务器\nNetworkDestructionManager" as Server
+participant "其他客户端\nNetworkDestructionManager" as Remote
+participant "表现订阅者\n粒子与音效" as Present
+
+Input -> Entry : 从相机发射线，取最近有效平台
+Entry -> Runtime : 按平台局部坐标发起破坏
+Runtime -> Targeting : 选出半径内的候选方块
+Runtime -> Builders : 生成碎块并重建受影响分块
+Runtime --> Input : 命中点、命中方块中心与破坏数量
+Input -> Present : 发布表现事件
+Input -> Server : 提交破坏请求\n平台编号、命中方块中心、半径
+Server -> Remote : 转发同一请求
+Remote -> Entry : 按平台编号与命中方块中心复算
+Entry -> Runtime : 发起复算破坏
+Runtime -> Builders : 生成同样的碎块与分块结果
+Remote --> Present : 发布同一个表现事件
+
+@enduml

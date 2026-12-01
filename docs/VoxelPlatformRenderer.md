@@ -1,344 +1,278 @@
-# 体素平台：优化原理与使用
+# 体素平台：实现、数据组织与性能
 
-平台把完整方块转换为数据和合并网格，被破坏时才创建对应的碎块。编辑布局、烘焙成品、运行状态分别承担不同职责。
+体素平台用方块记录保存布局与状态，用分块网格承担视觉和碰撞，破坏时按需生成碎块。编辑器烘焙负责生成初始几何，运行时负责查询、状态修改和局部重建。
 
-## 1. 平台由什么组成
+## 1. 系统结构与职责
 
-**平台根**就是挂着 `VoxelPlatformRenderer` 的 GameObject。组件保存这一层平台的数据，提供破坏和恢复接口；下面的视觉、碰撞和碎块都相对它摆放。
+### 1.1 平台的两种表示
+
+| 表示 | 组成 | 使用方式 |
+|---|---|---|
+| 独立方块 | Cube 容器、完整块 `Intact`、预切碎块 `Fragments` 及各自组件 | 直接编辑对象，由方块自身处理渲染、碰撞与交互 |
+| 烘焙平台 | 方块记录、分块合并表面、分块碰撞和碎块 Prefab 引用 | 编辑源布局后烘焙，运行时通过平台接口修改状态 |
+
+`_Authoring.prefab` 保存完整编辑源，配对运行 Prefab 保存烘焙结果；场景平台也可以直接保存自己的烘焙结果。六层平台各自持有数据，第一层 `CenterDisk` 通过 `VoxelPlatformBakeExclusion` 保留独立方块，合并区域覆盖其外围。
 
 ```text
-平台根（VoxelPlatformRenderer）
-├─ CombinedSurface       合并后的 MeshRenderer，按分块、材质划分
-├─ CombinedCollision     合并后的 MeshCollider，按分块划分
-├─ CenterDisk            第一层保留的独立方块区，带烘焙排除标记
-└─ FragmentsRuntime      第一次破坏时创建，收纳从纯碎块 Prefab 复用的碎块实例
+平台根：VoxelPlatformRenderer
+├─ CombinedSurface       按分块、材质组织的合并表面
+├─ CombinedCollision     按分块组织的 MeshCollider
+├─ CenterDisk            第一层的独立方块区
+└─ FragmentsRuntime      按需创建，承载运行时碎块实例
 ```
 
-平台有两种方块表示：
+依据：[场景区域划分](../Y_MultipleAgentWorkflow/Scene/Scene_Guide.md#minecraftclassicplatform)、[编辑源与运行资源](../Y_MultipleAgentWorkflow/Project/Project_Guide.md#圆形平台资源)、[平台组件](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L13)。
 
-| 表示 | 保存什么 | 编辑方式 |
-|---|---|---|
-| 独立方块 | 实际的 Cube 对象，包含 `Intact` 和 `Fragments` | 在 Hierarchy 中直接修改 Cube |
-| 烘焙方块 | 一条方块记录，以及合并网格中的部分几何 | 修改完整源布局，再烘焙 |
+### 1.2 数据由谁持有
 
-`_Authoring.prefab` 保存可逐块编辑的源布局；配对的运行 Prefab 保存烘焙结果。场景平台也可以拥有自己的烘焙结果。第一层中央的独立区通过祖先节点上的 `VoxelPlatformBakeExclusion` 保留，排除范围由层级关系决定。
+| 持有者 | 职责与数据范围 |
+|---|---|
+| `VoxelPlatformRenderer` | 保存烘焙记录与生成节点引用，承接 Unity 生命周期和单块状态接口 |
+| `VoxelPlatformRuntime` | 每个平台独立持有的普通 C# 对象，组合方块表、查询索引、构建器、源同步与碎块池 |
+| `VoxelPlatformResources` | 持有平台根与视觉、碰撞、碎块节点，按需创建节点并释放运行生成物 |
+| `VoxelPlatformRegister` | 玩法场景中的平台引用与稳定 ID 数组，场景加载时发布注册事件 |
+| `VoxelPlatformDestruction` | 常驻破坏入口，持有平台注册表、攻击配置及射线与区域查询缓冲 |
+| `VoxelPlatformManager` | 常驻运行参数，提供刷新间隔、碎块层与池容量设置 |
 
-组件里的 `bakedBlocks` 记录每块的位置、矩阵、资源与初始状态；`bakedChunks` 记录每个分块的表面、碰撞对象及网格引用。启用时把方块记录复制为运行状态，破坏修改副本；重新加载烘焙状态会复原布局。
+常驻组件位于 `PersistentScene/Managers`。注册表使用 `List<RegisteredPlatform>` 保存平台、ID 和所属 Scene，ID 查找与注册检查遍历该列表，场景卸载按 Scene.handle 移除记录；方块明细留在所属平台。
 
-代码：[平台入口与生命周期](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L45)、[数据结构](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L67)、[排除区域识别](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)。
+依据：[Runtime 组合](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L35)、[资源管理](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformResources.cs)、[平台注册](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRegister.cs#L19)、[注册表维护](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L87)。
 
-### 常驻服务与运行期配置
-
-`PersistentScene` 的 `Managers` 下配置平台运行参数与破坏入口。攻击与相机组件保留序列化入口、公开接口和 Unity 回调，每个组件独立持有对应的 `AttackService` 或 `CameraService`；服务保存实例输入与运行状态，按组件回调时点同步执行。
-
-`VoxelPlatformManager` 保存源对象刷新间隔、碎块层名、碎块与分块对象池容量和合并缓冲容量。这些参数只影响运行时分配与刷新节奏，不写入烘焙记录，调整后不需要重烤平台；直接播放单个玩法场景、编辑器烘焙与 EditMode 测试不加载常驻管理器时按默认值执行。碎块层索引由层名在首次使用时解析，工程里没有该层时碎块保持原有层。
-
-`VoxelPlatformDestruction` 集中序列化本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限。组件订阅注册与场景卸载事件，自己持有跨场景平台注册表，执行射线与区域查询及同步破坏编排；每个平台的方块表、索引、网格与碰撞构建器、碎块池保存在其 `VoxelPlatformRuntime` 中。
-
-`Baking/VoxelPlatformSourceSync` 负责源布局采集、源启停同步、渲染恢复和纯碎块 Prefab 解析，采集时直接登记方块表。命中反查由 `VoxelPlatformRuntime.TryGetBlockPosition` 根据 Collider 所属分块解析，批量破坏直接更新本平台方块状态、碎块和受影响分块。
-
-对象池与合并缓冲的容量在网格构建器、碰撞构建器、碎块池与合并缓冲创建时读取管理器设置。射线缓冲容量在 `VoxelPlatformDestruction` 初始化时取得，首次查询时按初始容量分配，扩容不超过配置上限；上限容量仍填满时读取完整命中结果。本地攻击配置在每次 `DestroyFromAim` 调用时读取，显式接口使用调用方参数。方块表登记方块记录时断言网格与材质必填，构建与破坏链路直接使用这两个字段。
-
-## 2. 整套优化如何配合
+## 2. 优化实现与对应收益
 
 ```text
 完整源布局
-  → 采集每块的局部变换和资源
-  → 建立占据索引，剔除紧邻面
-  → 按空间分块、按材质合并视觉，按分块合并碰撞
-  → 保存方块记录、生成网格，移除参与烘焙的源对象
-  → Play 时复用成品
-  → 破坏时创建碎块，重建受影响分块
+  → 采集方块变换、初始状态与资源引用
+  → 建立占据索引，生成可见面
+  → 按分块、材质合并视觉，按分块合并完整碰撞
+  → 保存记录与网格资产，剥离成功采集的源层级
+  → 启用时建立运行索引并复用烘焙几何
+  → 破坏时修改状态、取得碎块、重建受影响分块
 ```
 
-| 优化点     | 实现与收益                                                     |
-| ------- | --------------------------------------------------------- |
-| 手动合批    | 同一空间分块内，按材质调用 `Mesh.CombineMeshes`，减少完整方块的 Renderer 和绘制提交 |
-| 空间分块    | 将合批范围限制在邻近方块，保留较小的剔除范围，也限制破坏后的网格重建范围                      |
-| 紧邻面剔除   | 用占据索引查询六个方向，隐藏被邻块遮住的面，减少提交的三角形                            |
-| 网格变体缓存  | 同一源 Mesh、同一六面可见掩码复用网格，避免重复生成相同变体                          |
-| 分块碰撞    | 每个分块合并活动方块的完整网格，减少 Collider 对象数量                          |
-| 编辑器烘焙   | 提前完成几何采集、剔面和合并，运行时加载已保存结果                                 |
-| 移除源层级   | 烘焙成品以方块记录代替逐块 GameObject，也移除其预切碎块层级，减少加载与组件初始化负担          |
-| 延迟生成碎块  | 只为实际破坏的方块提供碎块实例；完整平台不预建碎块实例                               |
-| 碎块实例复用  | 碎块按来源纯碎块 Prefab 分池，寿命结束、恢复方块与平台清理时归还；池空才实例化扩容             |
-| 批量归并    | 一次调用统一更新占据索引，用 `HashSet` 去重受影响分块，每个分块重建一次                 |
-| 重建复用    | 分块重建复用分组字典、实例数组与合并网格；运行时表面与碰撞对象回收进池，下次重建直接取用，避免重复创建对象与组件，池上限取自管理器配置  |
-| 跳过源对象轮询 | 无源对象的烘焙平台直接跳过逐块 Transform、启停状态检查                          |
+下表说明每项措施改变的工作及对应指标。第 4 节记录整体实测，单项收益按其执行条件解释。
 
-空间分块服务于**剔除与更新的局部性**：附近几何放在一起，摄像机只看到局部区域时，可以按较小的 Renderer 范围剔除；打掉一块时，也只重建附近分块。分块越大，合并越充分，单次更新范围也越大。实际绘制次数还受材质 Pass、阴影等渲染流程影响。
-
-这里的数据表是 `List` 和 `Dictionary`，方块记录是类对象。空间分组本身没有把记录改成连续的内存布局；当前明确实现的缓存是“源网格 + 可见面掩码”的网格变体缓存。
-
-**烘焙解决的是提前计算和减少对象加载两个问题。** 只合并网格、仍保留全部源 Cube 与碎块层级，进入 Play 时仍需加载这些对象；运行时现算合并，又会把几何处理放进启动过程。烘焙成品直接加载网格和数据，仍有资源加载、索引构建和物理初始化成本。
-
-实现边界：剔面通过替换三角形索引完成，保留原顶点属性；视觉没有做贪心面合并。碰撞使用完整方块网格，与剔面后的视觉网格分别生成，Collider 数量减少也不等于碰撞三角形同步减少。
-
-代码：[视觉合批](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L92)、[剔面与变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L85)、[碰撞合并](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L109)、[烘焙生成](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L14)、[源层级清理](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L171)。
-
-## 3. 性能参数：来源、计算与优化归属
-
-性能数字有三种来源：Unity 渲染计数、Profiler 标记耗时、平台自建计数器。三者的统计对象不同，数值不能互相换算，也不能直接相减。下面逐项给出定义与一般计算式、平台侧的构成，以及采集这些数字的方式。实测数据见 [烘焙前后性能对比](performance/VoxelPlatformBakingBenchmark.md)。
-
-### 3.1 渲染计数
-
-来源是 Game View 的 Statistics 面板与 Profiler 的 Rendering 模块。两个界面读同一组引擎计数器，计数对象是该帧实际提交的绘制，已经过视锥与遮挡剔除，并包含场景里的其他对象。同视角实测一列取自 Game View 的 Statistics 截图。
-
-| 参数 | 定义与一般计算式 | 平台侧的构成 | 同视角实测 |
-|---|---|---|---|
-| Batches | 一帧内处理的绘制批次总数，含静态、动态与实例批次。一般计算式：剔除后每个可见 Renderer 的每个子网格各产生一次绘制，静态、动态与实例合批把多次绘制并成一次 | 各非空分块的材质种类数之和，当前烘焙数据为 984 | 5,511 → 989 |
-| Draw Calls Count | 一帧内发出的绘制调用总数，含未合批、动态合批与静态合批的调用。一般计算式：未合批的调用数 + 动态合批的调用数 + 静态合批的调用数 | 与 Batches 相同，平台不使用运行时合批 | 未记录 |
-| SetPass calls | 一帧内切换着色器 Pass 的次数。一般计算式：按绘制顺序比较相邻绘制的 Pass，相同不计数，变化计一次 | 由材质种类与 Pass 数量决定，与批次数不是同一个量 | 65 → 39 |
-| Tris | 一帧内处理的三角形数。一般计算式：Σ 每个绘制批次提交的索引数 ÷ 3 | 每块 2 × 可见面数，可见面数是掩码的置位数，掩码 63 为 12 | 296.9k → 271.8k |
-| Verts | 一帧内处理的顶点数。一般计算式：Σ 每个绘制批次提交的顶点数 | 每块 24 个，变体只替换索引、不删顶点 | 293.8k → 279.7k |
-| Shadow casters | 一帧内投射阴影的 GameObject 数。一般计算式：按投射阴影的对象计数，Profiler 的 `Shadow Casters Count` 对同一个对象的每个光源各计一次 | 表面对象数，投影开关继承源方块 | 2,886 → 547 |
-| Saved by batching | 被合批合并掉的绘制调用数。一般计算式：未合批时的绘制调用数 − 实际提交的批次数 | 恒为 0，合并由 `Mesh.CombineMeshes` 在生成阶段完成 | 0 → 0 |
-
-这些数字由引擎在提交绘制时累加，属于 `ProfilerCategory.Render` 的 Profiler 计数器。渲染线程每提交一次绘制累加批次数与绘制调用数，每次切换着色器 Pass 累加 SetPass，按提交的索引数与顶点数累加 Tris 与 Verts，按投射阴影的对象累加 Shadow casters，Game View 的 Statistics 面板与 Rendering 模块读的是同一组值。计数器按帧归零，读数是该帧的提交总量，不是资产总量。同一组计数可以用 `ProfilerRecorder` 按名称读取，Rendering 模块的图表用 `Batches Count`、`SetPass Calls Count`、`Triangles Count`、`Vertices Count`，详情面板另有 `Draw Calls Count`、`Total Batches Count`、`Shadow Casters Count`。口径依据 Unity 2022.3 Manual 的 [The Rendering Statistics window](https://docs.unity3d.com/2022.3/Documentation/Manual/RenderingStatistics.html) 与 [Rendering Profiler module](https://docs.unity3d.com/2022.3/Documentation/Manual/ProfilerRendering.html)。
-
-按当前场景的烘焙数据逐块计算，六个平台合计 11,776 个方块、264 个非空分块、984 个表面对象、49,584 个三角形、282,624 个顶点、264 个分块碰撞体。同样这些方块若各绘制完整立方体，三角形为 141,312 个，剔面后减少 64.9%。这组数是数据总量，与 Statistics 的绘制计数口径不同；表面对象数与同视角截图的 Batches 相差 5 个，差值来自场景其他渲染对象与视锥裁剪。
-
-代码：[材质分组与合并](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L110)、[三角形统计](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L167)、[分块碰撞](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L78)。
-
-### 3.2 标记耗时
-
-来源是 Profiler 的标记汇总。录制时每个标记由代码区间两端的打点记录，一帧内同一标记可以被调用多次，帧内累计耗时是这些调用之和；Profiler 按帧保存样本，Profile Analyzer 把窗口内的帧样本汇总成一张表。
-
-| 参数 | 定义与一般计算式 |
-|---|---|
-| 平均标记耗时 `Mean Time` | 窗口内该标记的耗时总和 `Total Time` ÷ 出现该标记的帧数 `Number of frames containing Marker` |
-| 中位数 `Median Time` | 逐帧样本的中位数，即包含该标记的帧中帧内累计耗时的中位数 |
-| 单次平均耗时 | 窗口内该标记的耗时总和 ÷ 调用总次数 `Count Total` |
-| 样本最大值 `Max Time` | 逐帧样本中的最大值；单次调用的最大值另记在 `Time Max Individual` |
-| 四分位距 IQR | `Time Upper Quartile` − `Time Lower Quartile`，中间 50% 帧的分布范围 |
-| 调用次数 `Count Total` | 窗口内该标记被调用的累计次数；`Count Median`、`Count Min`、`Count Max` 是逐帧调用次数 |
-| 托管分配 | `GC Alloc Total (bytes)` 与 `GC Alloc Count`，归在该标记下的分配总量与次数 |
-
-同一帧内标记被调用多次时先求和再入库，所以逐帧累计耗时不等于逐次调用耗时，`Mean Time` 与单次平均耗时的分母也不同。上述统计量对应 Profile Analyzer 导出表的列名，单元格是窗口内逐帧样本的汇总结果；导出字段没有保存线程筛选与 Self Time 设置，同一份原始录制在不同设置下会得到不同读数。
-
-本次采集涉及以下标记，第三列是平台侧会影响它的来源。
-
-| 标记 | 覆盖的工作 | 平台侧的影响来源 |
+| 优化点 | 实现 | 对应指标与收益 |
 |---|---|---|
-| `PlayerLoop` | 一帧主线程 PlayerLoop 累计 | 全部系统的合计观测值 |
-| `Inl_UniversalRenderTotal` | URP 渲染总标记 | 批次数、状态切换、剔除 |
-| `Inl_ScriptableRenderContext.Submit` | 渲染提交 | 批次数 |
-| `RenderLoop.ScheduleDraw` | 绘制调度 | 批次数 |
-| `RenderLoop.DrawSRPBatcher` | SRP Batcher 普通绘制 | 批次调用次数 |
-| `CullScriptable`、`SceneCulling` | 剔除 | Renderer 数量与包围盒范围 |
-| `MainLightShadow` | 主光阴影 | Shadow casters 数量 |
-| `SRPBatcher.Flush` | 常量缓冲刷新 | 批次调用次数 |
-| `Physics.Simulate` | 一次物理模拟 | Collider 数量与碰撞网格 |
-| `PhysX.ScScene.broadPhase` | 物理粗筛 | Collider 数量 |
-| `PhysX.ScScene.rigidBodyNarrowPhase` | 物理窄相 | 碰撞三角形数量 |
+| 分块、按材质合并视觉 | 每个分块内将同材质方块交给 `Mesh.CombineMeshes` | 降低合并区域的 Renderer 数、Batches 和 Draw Calls，减少 CPU 绘制准备与提交工作 |
+| 六邻域剔面 | 通过位置索引判断紧邻方块，过滤被遮挡面的三角形索引，跳过完全被遮挡的方块 | 降低 `RenderedTriangleCount` 与绘制 Tris，减少几何处理量 |
+| 分块碰撞 | 每个非空碰撞分块用一个非凸 MeshCollider 承载活动方块的完整网格 | 减少合并区域的 Collider 数，收益看物理模拟 CPU 耗时；碰撞几何仍保留完整方块三角形 |
+| 编辑器预计算 | 将初始采集、剔面、网格合并移到烘焙过程 | 完整烘焙平台启用时省去这些计算，收益看平台启动耗时 |
+| 剥离源层级 | 用记录替代参与合并的 Cube，移除其完整块与专属碎块对象 | 减少加载的 GameObject、Transform 和组件数，收益看初始化耗时与对象内存 |
+| 按需生成碎块 | 完整方块只保存碎块 Prefab 引用，破坏时取得实例 | 初始运行碎块实例数为 0，减少启动对象数与对象内存 |
+| 空间查询索引 | 圆形攻击查世界 XZ 分块列，体积查询查相交三维分块，命中反查限定到碰撞分块 | 限制候选遍历范围，收益看候选方块数与查询 CPU 耗时 |
+| 分块重建与批量去重 | 用 `HashSet` 归并变化方块及邻块所在分块，再统一重建 | 一次批量调用中每个受影响分块重建一次，减少重复遍历、合并及破坏帧 CPU 耗时 |
+| 可见面变体缓存 | 按源 Mesh 与可见面掩码缓存派生 Mesh | 命中时减少变体创建次数、生成 CPU 耗时与相关 `GC Alloc` |
+| 重建工作数据复用 | 复用材质分组容器、实例列表及按长度分桶的合并数组 | 减少重建期间的托管分配，收益看 `GC Alloc` 与分配次数 |
+| 分块生成物复用 | 视觉、碰撞构建器分别维护对象和 Mesh 池 | 池命中时减少 GameObject、组件和 Mesh 的创建与销毁次数，降低重建 CPU 开销 |
+| 碎块实例复用 | 按 Prefab 分池，复用切片姿态记录与刚体，超出闲置容量时销毁 | 减少重复破坏的实例化、销毁与 Rigidbody 创建次数，收益看破坏 CPU 耗时和分配量 |
+| 源对象按间隔同步 | 有源对象时轮询启停与变换，无源平台直接返回 | 降低源检查频率；无源烘焙平台逐块检查数为 0，节省轮询 CPU 工作 |
 
-以导出表为例：`PlayerLoop` 在烘焙后的窗口里 `Total Time` 为 895.2414 ms、出现于 300 帧，两者相除得 `Mean Time` 2.9841 ms；`Physics.Simulate` 在未烘焙窗口里 `Total Time` 为 36.5129 ms、出现于 268 帧、调用 283 次，`Mean Time` 为 0.1362 ms，单次平均为 0.1290 ms。同一份耗时按不同分母得到不同结论，引用时写明用的是哪一个。
+分块大小同时影响合并数量、剔除粒度和单次重建规模。视觉使用轴对齐单位方块的六邻域剔面，其他几何保留完整表面；剔面变体保留源顶点属性，只修改索引。同材质组采用代表方块的渲染设置，组内阴影、层和探针等配置应一致。
 
-标记带层级深度，导出表另有 `Min Depth` 与 `Max Depth`。`PlayerLoop` 位于深度 1，`Inl_UniversalRenderTotal` 与 `Physics.Simulate` 位于深度 3，父子标记的耗时存在包含关系，这些标记的耗时不能相加。平均标记耗时只覆盖对应标记，不是帧时间，不能换算成 FPS。
+缓存和对象池保留资源，收益同时伴随内存占用。运行时重建仍执行网格合并和碰撞网格更新；首次创建、容量增长及表面记录列表仍产生分配。
 
-原始数据见 [markerTable_un.csv](performance/markerTable_un.csv)、[markerTable_do.csv](performance/markerTable_do.csv)。
+依据：[合批与生成物池](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L91)、[剔面条件与变体](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L67)、[完整碰撞合并](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L78)、[烘焙](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L13)、[空间筛选](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs)、[分块归并](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[碎块复用](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L128)、[源轮询](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L180)。
 
-### 3.3 平台自建计数器
+## 3. 数据组织与读写流程
 
-平台组件在运行时直接暴露三个计数，用于核对合批与剔面的结果。
+### 3.1 源布局与持久化结果
 
-| 属性 | 计算式 | 代码 |
+| 数据 | 源布局中的形式 | 烘焙结果的存储位置与形式 |
 |---|---|---|
-| `RenderedTriangleCount` | 各表面索引数除以 3 后求和；加载烘焙数据时累加序列化的 `Triangles`，清理分块时回减 | [统计与回减](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L174) |
-| `SurfaceRendererCount` | 表面对象数，生成时加一，清理时减一 | [递增](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L175) |
-| `CollisionColliderCount` | 非空分块的 `MeshCollider` 数 | [碰撞计数](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L130) |
+| 方块布局和初始状态 | Cube 层级中的 Transform、对象启停与组件设置 | 平台组件的 `bakedBlocks`，类型为 `List<VoxelPlatformBakedBlock>`，保存矩阵、位置键、分块键、初始状态和渲染配置 |
+| 网格、材质和碎块来源 | MeshFilter、MeshRenderer 与 Cube Prefab 引用 | 每条方块记录保存 Mesh、Material、FragmentPrefab 资源引用，共享资源内容 |
+| 合并视觉与碰撞 | 从各块完整几何采集 | 组件的 `bakedChunks` 保存分块位置、材质表面列表与碰撞记录，引用生成对象及 Mesh |
+| 生成网格资产 | 烘焙时计算 | 作为子资产保存在 `Assets/Materials/MinecraftClassic/Generated/`；生成对象位于平台的视觉、碰撞节点下 |
 
-另有三个规模量决定内存与单次更新的上限：
+`bakedBlocks` 与 `bakedChunks` 随运行 Prefab 或场景组件序列化。烘焙方块记录舍弃源对象引用，保留源 Mesh 供局部重建，保留碎块 Prefab 供破坏表现。
 
-- 变体网格数等于每个源网格出现过的不同掩码数，上界 62。掩码 0 在调用处跳过，掩码 63 直接返回源网格。
-- 脏分块数等于自身分块与已占据邻居所在分块的并集，上限 7。
-- 单次重建的变体查询次数等于分块内活动且掩码非零的方块数，上限 512，单层布局为 64。
+每块有两份矩阵：`Matrix` 将 Intact 网格局部空间变换到平台局部空间；`FragmentMatrix` 将 Cube 容器变换到平台局部空间，供碎块摆位。位置键取变换后的网格包围盒中心，包含高度。键计算先按 `PositionPrecision` 量化局部中心，再按 `ChunkSize` 向下取整得到分块键；参数取值见源码。
 
-代码：[变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L103)、[脏分块归并](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)。
+依据：[序列化字段](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L16)、[记录与矩阵](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L20)、[采集与落格](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L49)、[键计算](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L26)、[网格保存](../Assets/Editor/VoxelPlatformRendererBaker.cs#L108)。
 
-### 3.4 优化归属
+### 3.2 加载后的运行记录与索引
 
-| 参数 | 降低它的实现 | 依据 |
+`UseBakedSurface` 先清理运行状态，再把每条烘焙记录转换为新的 `VoxelPlatformBlock` 类对象，建立方块索引，最后接入现成表面与碰撞。运行记录复制状态、沿用资源引用；修改 `Active` 只作用于当前运行状态，烘焙记录提供重新加载时的初始值。源布局预览使用相同的运行记录，并额外保存源 Transform、Renderer 和 GameObject 引用。
+
+| 结构 | 保存的数据 | 读取与更新 |
 |---|---|---|
-| Batches、SetPass calls、Shadow casters | 分块内按材质合并成单个表面对象，并剥离源方块层级 | [材质分组](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L110)、[合并](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L139)、[源层级剥离](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L171) |
-| Tris | 六邻域剔面，掩码为 0 的方块不生成表面，其余按掩码过滤索引 | [可见掩码](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L85)、[变体生成](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L103) |
-| 渲染提交、绘制调度、SRP Batcher 绘制与刷新 | 上述渲染参数下降的结果 | 性能文档第 3 节 |
-| 剔除标记耗时 | Renderer 数量与包围盒范围随合批下降 | 性能文档第 3 节 |
-| `Physics.Simulate`、粗筛 | 每个非空分块合并成一个非凸 `MeshCollider` | [分块碰撞](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L78) |
-| 破坏帧的重建成本 | 脏分块去重、网格变体缓存、表面与网格对象池 | [脏分块](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[对象池](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L220) |
-| 冷启动的几何计算 | 编辑器烘焙提前完成采集、剔面与合并 | [烘焙入口](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L14) |
-| 托管分配 | 分组字典、实例数组与合并网格按轮复用 | [复用容器](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L26) |
+| `chunks` | `Dictionary<Vector3Int, List<VoxelPlatformBlock>>`，运行方块的主集合 | 按分块取局部列表；破坏后保留原记录，用 `Active` 过滤，恢复时复用 |
+| `Occupied` | 位置键 → 活动且可遮挡邻面的方块 | 剔面直接查表；按位置查找未命中时，再扫描对应分块列表，覆盖已破坏和非遮挡记录 |
+| `horizontalColumns` | 世界 XZ 分块列 → 方块引用列表 | 圆形攻击读取相交列；平台世界矩阵变化时在查询前重建 |
+| 表面、碰撞映射 | 分块键 → 表面列表或碰撞记录 | 重建时替换相应分块的生成结果；加载表面时复制列表容器，沿用对象及 Mesh 引用 |
+| `colliderChunks` | Collider → 分块键 | 命中先定位分块，再检查该分块活动方块的局部包围盒 |
 
-### 3.5 不受影响与容易混淆的部分
+占据索引和列索引引用主集合中的同一批方块对象，状态变化直接可见。字典提供按键访问，列表组织局部候选；运行记录本身仍是分散的托管对象。查询读取这些内存结构，加载时的记录转换与索引建立也有 CPU 和内存成本。
 
-| 对应关系 | 实际情况 |
-|---|---|
-| 合批降低 Batches，同时等比例降低三角形 | 合批只减少批次。同视角 Batches 减少 82.1%，Tris 只减少约 8.5% |
-| Collider 数量减少，碰撞三角形同步减少 | 碰撞使用完整方块网格，三角形总量不变。Collider 数量降到分块数量级，粗筛单次耗时下降 49.1%，窄相单次耗时上升 4.3% |
-| 视觉剔面也作用于碰撞 | 视觉与碰撞分别生成，剔面只作用于视觉网格 |
-| 剔面或合批降低顶点数 | 变体保留全部 24 个顶点，只替换索引；两种表示下平台的顶点总量相同。同视角 Verts 减少约 4.8%，成因在汇总数据中没有分离 |
-| Saved by batching 为 0，说明合批没有生效 | 合并由 `Mesh.CombineMeshes` 在生成阶段完成，不进入运行时合批统计 |
-| 收益来自静态合批或动态合批 | 两者都不参与。动态合批在 [URP 资产](../Assets/Rendering/URP_Toon_PC.asset#L64) 中关闭，平台对象也没有标记为静态，收益来自预合并网格 |
-| SRP Batcher 减少批次数 | SRP Batcher 优化每个批次的常量缓冲设置，批次数不变 |
-| 平均标记耗时可换算成帧时间或 FPS | 标记耗时只覆盖对应标记，渲染标记之间存在父子包含关系，不能相加，不能换算帧率 |
-| 均值下降说明每一帧都更快 | 中位数可以反向。主光阴影平均耗时下降 51.7%，中位数上升 25.8% |
-| 烘焙后加载与物理初始化没有成本 | 资源加载、索引构建和物理初始化仍然存在 |
-| 稳态帧率代表破坏帧耗时 | 破坏帧同时实例化碎块、生成网格并重建 `MeshCollider` |
-| Statistics 的计数就是平台资产量 | 计数包含场景其他对象，并经过视锥裁剪 |
+依据：[加载与转换](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L50)、[分块表与占据索引](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L12)、[世界列索引](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs#L19)、[表面登记](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L62)、[碰撞反向映射](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L21)、[命中解析](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L111)。
 
-## 4. 怎样定位方块和重建
+### 3.3 缓存、缓冲与对象池
 
-### 坐标与索引
+| 数据类别 | 组织形式与读取 | 归还或失效规则 |
+|---|---|---|
+| 可见面变体 | 每个平台的 `meshVariants` 按源 Mesh → 掩码 → Mesh 缓存，六面全可见直接使用源 Mesh | 重建时按需生成；烘焙成品加载时直接使用，首次破坏仍可能生成变体；平台清理释放派生 Mesh |
+| 合并工作数据 | 构建器保留材质分组字典、分组列表与实例列表；`CombineInstance[]` 按精确长度分桶 | 容器清空后复用；数组归还前清除资源引用，缓存上限按数组个数计算 |
+| 查询与结算工作数据 | 常驻服务复用命中数组和区域体积列表，各平台复用目标列表、去重集合与待重建分块集合 | 每次请求填充工作容器；命中数组首次分配，填满时倍增重查，达到上限仍填满时使用 `RaycastAll` |
+| 分块对象与 Mesh | 视觉、碰撞构建器分别维护对象栈与 Mesh 栈 | 运行生成物替换时归还，超出容量时释放；烘焙生成物只停用，保留初始资源供重载 |
+| 碎块实例 | Prefab → 闲置实例栈，位置 → 活动实例，实例 → 来源与位置 | 寿命结束或方块恢复时停用归还，闲置上限按 Prefab 计算，超额销毁 |
+| 碎块运动状态 | 每个 `FragmentBurst` 保存切片 Transform、初始局部姿态与 Rigidbody 引用 | 复用时恢复初始姿态、清零速度并重设计时；切片 Collider 列表每次启用重新收集 |
 
-方块矩阵将“方块网格局部坐标”转换为“平台局部坐标”。位置键取变换后网格包围盒的中心，包含高度；游戏接口接收这个**平台局部中心**。
+上述几何缓存、构建缓冲和实例池均由各平台独立持有；射线与区域查询缓冲由常驻破坏服务持有。池与合并数组缓存的容量限制保留数量，实际内存还取决于网格、数组长度和 Prefab 复杂度。
 
-| 数据 | 内容与用途 |
-|---|---|
-| `VoxelPlatformBlockTable` 的分块表 | 分块键 → 该分块的方块列表，全部运行方块只经此表访问 |
-| `VoxelPlatformBlockTable.Occupied` | 位置键 → 活动且可遮挡邻面的方块，供邻居查询与接触面剔除 |
-| `VoxelPlatformBlockTable.MaxBlockHalfSize` | 已索引方块的最大包围盒半尺寸，破坏体积映射按它扩张 |
+依据：[变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L103)、[构建器工作数据](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L25)、[数组缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformCombineBuffer.cs#L13)、[射线缓冲](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L174)、[碎块映射与池](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L16)、[姿态与刚体状态](../Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs#L101)。
 
-位置键是 `RoundToInt(局部中心 × PositionPrecision)`；分块键是各轴分别计算 `FloorToInt(局部中心 / ChunkSize)`。前者把小数中心量化为整数键，后者确定重建范围，尺寸单位属于平台局部空间。常量取值见 [VoxelPlatformGeometry.cs](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L12)。
-
-这些键都是 `Vector3Int`，与 GameObject 名称无关。烘焙方块没有逐块对象引用，通过位置键找到的是方块记录；分块级的视觉和碰撞对象由烘焙分块记录引用。按中心查询先查 `Occupied`，未命中再检查所属局部 chunk 的方块记录，以覆盖已破坏或不参与遮挡的方块。攻击另有世界 XZ chunk 列索引，按破坏中心邻接扩展候选。运行状态由平台根目录的 `VoxelPlatformRuntime` 编排并执行命中解析与批量破坏。方块表归 `Data/`，分块更新和合并缓冲归 `Rendering/`，破坏候选筛选归 `Destruction/`，源对象同步与烘焙归 `Baking/`。
-
-代码：[采集矩阵和键](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[运行表与查找](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L10)。
-
-### 命中解析与局部重建
+### 3.4 状态修改、重建与释放
 
 ```text
-射线命中 CombinedCollision 下的 MeshCollider
-  → VoxelPlatformDestruction 按 Collider 找到所属平台，并由平台运行状态定位碰撞分块
-  → VoxelPlatformRuntime.TryGetBlockPosition：命中点转平台局部，再转每块的网格局部，比较包围盒距离
-  → 返回命中方块的局部中心
-  → 区域触发器的内部批量接口：方块 Active=false，从碎块池取用实例
-  → 更新 Occupied
-  → 收集自身分块和六向邻块所在分块，用 HashSet 去重
-  → MeshBuilder.RebuildChunk：重新剔面、按材质合并视觉、重新合并碰撞
+破坏请求
+  → 索引筛选目标，精确检查候选
+  → 将活动方块设为 Active=false，取得并启用碎块
+  → 使用旧占据索引收集自身和六向邻块所在分块
+  → 更新变化位置的占据项
+  → 对去重后的分块同步重建视觉与碰撞
 ```
 
-**重建**指替换整个受影响分块的几何：重新遍历该分块的活动方块，生成当前应有的视觉和碰撞网格。它没有直接从旧大网格里删除某一块的三角形。移除方块会露出邻块原本隐藏的面，所以跨分块的邻居也要纳入更新。
+重建遍历整个受影响分块的记录，跳过不活动项，再生成该分块的完整结果。邻块接触面随破坏暴露，因此跨分块邻居也参与重建。一次批量调用中，目标通过活动状态过滤重复，分块通过集合去重；连续调用多个单块接口仍分别重建。
 
-批量破坏在**同一调用栈内同步完成**，没有“本帧提交、下一帧处理”的队列。一次批量调用内，重叠目标只破坏一次、每个受影响分块只重建一次；连续调用多个单块接口，仍会连续重建。
+恢复通过 `SetBlockActive(localPosition, true)` 修改原记录，归还对应碎块，并更新占据项与受影响分块。碎块寿命结束只回收表现实例，方块状态由恢复接口控制。
 
-攻击查询只检查水平圆形范围相交的世界 chunk 列及其中方块中心；破坏后的占据索引只更新状态变化方块，受影响分块的重建仍需要遍历该分块内活动方块。区域触发器按世界体积映射到局部 chunk 范围。大量破坏还会同时实例化碎块、生成网格并更新 MeshCollider，合批后的静态帧率不能代表破坏帧耗时。
-
-代码：[命中反查](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs)、[批量破坏](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L155)、[破坏结算](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L195)、[受影响分块与占据索引](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)。
-
-## 5. 怎么编辑平台和烘焙
-
-### 独立平台区域：直接编辑
-
-第一层中央平台的 `CenterDisk` 带有 `VoxelPlatformBakeExclusion`，其中的方块保留独立对象。
-
-1. 在 Hierarchy 中选择 `Cube_...` 容器，移动、旋转、复制或删除整块。
-2. 修改材质、完整块或碎块表现时，编辑该 Cube 或其源 Prefab。
-3. 保存场景或所属编辑资源。区域继续由独立方块的 Renderer、Collider 和交互脚本负责。
-
-整块变换作用在 Cube 容器上，使 `Intact` 和 `Fragments` 一起移动。方块只要仍处于排除标记的子层级，就继续保持独立；平台合并破坏接口只处理参与合并的方块。
-
-### 烘焙平台区域：改源布局后生成
-
-**Prefab 平台：**
-
-1. 打开配对的 `_Authoring.prefab`，修改源 Cube，并保存。
-2. 在平台组件菜单执行 `Bake Platform Surface`。
-3. 烘焙器读取已保存的 `_Authoring`，覆盖配对运行 Prefab，保留编辑源。场景中的独立烘焙平台使用自己的场景烘焙入口更新。
-
-**已经独立烘焙到场景的某层平台：**
-
-1. 找到该层平台根，在其下面补回该层**完整的合并源布局**，再逐块编辑；完整源布局应另存为编辑资源。
-2. 第一层重做外围时，保留现有带排除标记的中央区域。
-3. 执行组件的 `Bake Platform Surface`，保存场景；多层一起处理可用 `My_3DProject/Platform/Bake Active Scene Surfaces`。
-
-每次烘焙会整体替换该平台的方块和分块记录，因此源布局必须包含全部需要合并的方块。只补回少数修改块，其他旧烘焙块会从结果中消失。源对象已被剥离时，现有工具需要编辑源才能恢复逐块编辑，未提供从合并网格还原源 Cube 的入口。
-
-### 烘焙规则
-
-| 项目 | 行为 |
+| 生命周期或变化 | 数据处理 |
 |---|---|
-| 输入 | 名为 `Intact` 的 MeshFilter；网格可读、单子网格、单有效材质、未使用烘焙光照，且不在排除标记下 |
-| 保存 | 方块与分块记录写入组件，生成网格作为子资产写入 `Assets/Materials/MinecraftClassic/Generated/` |
-| 清理 | 按成功采集名单删除源方块及其专属碎块层级，清理空的圆盘分组；共用容器内的其他几何、其他 Renderer 和排除区保留 |
-| 场景入口 | 直接转换场景平台，外层平台 Prefab 实例会解包；场景批量入口跳过无源平台 |
-| `Rebuild Platform Surface` | 有源布局时重建当前表面供预览；无源的烘焙平台重新加载现有烘焙状态 |
-| `Bake Platform Surface` | 在编辑模式生成并保存烘焙成品，Prefab 分支读取已保存的编辑资源 |
+| 有源对象的启停变化 | 按刷新间隔读取，局部更新运行记录与分块 |
+| 有源对象相对平台的变换变化 | 重新采集完整源布局并建立索引与几何 |
+| 平台根变换变化 | 方块继续使用平台局部数据，生成子对象随根节点变换；世界列索引在圆形查询前校验并更新 |
+| 平台禁用或重载 | 恢复源渲染设置，清空运行记录与索引，释放派生网格、运行生成物和整套碎块池，停用烘焙生成物 |
+| 平台重新启用 | 有完整烘焙数据时，从初始记录建立运行状态并启用保存的表面与碰撞 |
+| 玩法场景卸载 | 常驻服务移除该场景的平台登记，平台按自身生命周期清理资源 |
 
-移动或旋转**平台根**，所有局部数据和子对象一起跟随，无须重烘。改变参与烘焙的单块布局，需要重新烘焙。`CombinedSurface`、`CombinedCollision` 是生成结果，直接移动它们会破坏网格与方块记录的对应关系。
+组件中的烘焙记录与资源引用保留，部分托管容器清空后仍保留容量。批量结算和分块重建在本次调用内同步完成，破坏帧承担查询、碎块装配、几何生成与碰撞更新成本。
 
-代码：[Prefab 与场景烘焙入口](../Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs#L15)、[输入筛选](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[整体替换记录](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L29)。
+依据：[批量结算](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L203)、[单块恢复](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L84)、[邻块收集与重建](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[源状态同步](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L139)、[运行清理](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L189)、[场景注销](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L132)。
 
-## 6. 接入破坏与碎块表现
+### 3.5 配置读取时点
 
-### 攻击入口
+`VoxelPlatformManager` 初始化时将序列化参数汇总为 `Settings` 值类型快照。构建器、缓冲和池创建时读取容量，源对象轮询读取刷新间隔；未加载管理器的编辑器与单场景路径使用默认设置。管理器按需解析碎块层并缓存有效索引，层不存在时碎块沿用原有层。
 
-平台破坏由常驻场景中的 `VoxelPlatformDestruction` 单例提供，调用方按 `RequiredInstance` 访问，各攻击入口同步结算并返回 `AttackResult`。本地准心入口 `DestroyFromAim` 接收相机参考和角色根节点，从组件 Inspector 读取攻击距离、命中层和破坏半径；射线以相机位置与朝向构造，检测距离为角色根节点到相机的距离加上攻击距离。
+`VoxelPlatformDestruction` 初始化时读取射线初始容量与上限，首次查询分配数组；`DestroyFromAim` 每次读取本地攻击参数，显式接口使用请求参数。这些参数独立于烘焙数据，调整不需要重新烘焙。
 
-`DestroyAt` 接收平台局部位置、显式世界水平半径与平台 ID，内部转换为世界中心后结算该平台；`DestroyFromRay` 接收显式射线参数与世界半径，由 `VoxelPlatformDestruction` 完成射线过滤、最近有效平台选择和命中方块解析。两个显式入口按请求的半径结算，网络请求使用载荷中的半径。半径是世界空间 XZ 水平半径，不设高度上限；候选从中心所在的世界 chunk 列向相邻列扩展，再按方块中心的水平距离精确筛选。
+依据：[设置快照与默认值](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformManager.cs#L40)、[轮询读取](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L59)、[破坏服务配置](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L56)。
+
+## 4. 性能指标与实测范围
+
+### 4.1 每帧渲染计数
+
+Game View Statistics 和 Profiler Rendering 的计数受视角、剔除、材质与 Pass 影响，包含场景其他对象。下表采用六平台同视角截图，测试行为依次为载入稳定、首层跑跳、边缘下落，过程中无破坏，Collider 与 Rigidbody 调试绘制关闭。k 表示千。
+
+| 指标 | 含义与性能关联 | 同视角未烘焙 → 烘焙 |
+|---|---|---|
+| Batches / `Batches Count` | 每帧处理的绘制批次数；同一网格在多个 Pass 中绘制可产生多个批次。用于观察 CPU 绘制准备与提交规模 | 5,511 → 989，减少 82.1% |
+| `Draw Calls Count` | 每帧实际发出的绘制调用数，用于观察提交工作量 | 截图不含此项 |
+| SetPass calls / `SetPass Calls Count` | 每帧设置或切换着色器 Pass 的次数，一个 Pass 下可提交多个批次。用于观察渲染状态设置开销 | 65 → 39，减少 40.0% |
+| Tris / `Triangles Count` | 每帧处理的三角形数，用于观察几何工作量 | 296.9k → 271.8k，减少约 8.5% |
+| Verts / `Vertices Count` | 每帧处理的顶点数，配合顶点着色器复杂度分析顶点处理成本 | 293.8k → 279.7k，减少约 4.8% |
+| Shadow casters | Statistics 的投影物体数；Profiler 的 `Shadow Casters Count` 按物体与光源组合计数，用于观察阴影绘制对象规模 | 2,886 → 547，减少 81.0% |
+| Saved by batching | 引擎运行时合批节省的绘制调用数；预先调用 `Mesh.CombineMeshes` 的收益反映在 Batches 中 | 0 → 0 |
+
+这组截图中批次数的降幅大于三角形数，结合分块合并实现，支持收益主要体现为减少绘制批次与对象管理工作。SetPass 和阴影计数是整体渲染结果，具体变化还受渲染设置影响；Verts 的降幅也包含场景绘制结果变化，剔面实现只保证过滤索引。
+
+SRP Batcher 减少渲染状态设置成本，手动网格合并减少需要提交的批次，两者分别影响提交成本与提交规模。指标定义及截图证据见[性能对比的同视角统计](performance/VoxelPlatformBakingBenchmark.md#34-同视角-game-view-stats-对比)，对应实现见[表面生成](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L91)。
+
+### 4.2 耗时、分配与内存
+
+| 指标 | 读取方式与用途 |
+|---|---|
+| CPU main / CPU render thread，ms | 分别观察主线程帧处理与 Game View 渲染线程处理时间；线程可并行，分别比较。编辑器 CPU main 包含编辑器工作 |
+| GPU 耗时，ms | 观察 GPU 执行渲染工作的时间；当前证据范围是 CPU 与渲染计数，GPU 加速比例没有测量依据 |
+| `GC Alloc`，B 或 KB | 观察指定帧或操作中新分配的托管内存；分配量、垃圾回收耗时和常驻内存分别统计 |
+| 对象数与内存，个、B 或 MB | 用 Memory Profiler 核对 GameObject、组件、Mesh 和托管容器数量及占用，区分源层级剥离与缓存保留 |
+| 平台启动耗时，ms | 统一起止点，统计从加载开始到方块数据、表面与碰撞可用的时间，评估烘焙与源对象剥离 |
+| 查询与破坏耗时，ms | 比较相同半径、目标与池状态下的 CPU 开销，同时记录候选数、重建分块数、创建次数与分配量 |
+
+同视角截图的 CPU main 为 18.5 → 9.3 ms，CPU render thread 为 4.9 → 3.1 ms；这些读数代表截图时刻。启动、对象内存和破坏操作的独立测量值没查到，现有无破坏测试只覆盖相应的运行表现。数据与范围见[性能对比](performance/VoxelPlatformBakingBenchmark.md#34-同视角-game-view-stats-对比)。
+
+### 4.3 单个平台的资源计数
+
+| 属性 | 统计范围与用途 |
+|---|---|
+| `RenderedTriangleCount` | 当前登记合并表面的三角形数之和，生成时按索引数除以 3 记录；用于核对平台几何量 |
+| `SurfaceRendererCount` | 当前登记的材质表面数之和；用于核对合并对象规模，实际 Batches 仍受可见性和 Pass 影响 |
+| `CollisionColliderCount` | 当前登记的分块 MeshCollider 数；用于核对碰撞对象规模，碰撞三角形量单独统计 |
+
+这些计数覆盖平台全部登记分块，独立排除区、碎块及其他对象分别统计。加载或生成时累加，移除分块时回减，因此与每帧受摄像机剔除影响的渲染计数采用不同口径。
+
+依据：[计数入口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L40)、[表面计数](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L165)、[碰撞计数](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L130)。
+
+## 5. 编辑与烘焙
+
+### 5.1 编辑入口
+
+| 对象 | 操作 |
+|---|---|
+| 独立方块区 | 编辑 `CenterDisk` 下的 Cube 容器，使 Intact 与 Fragments 一起变换；保留祖先节点上的排除标记 |
+| Prefab 平台 | 编辑并保存配对的 `_Authoring.prefab`，执行组件菜单 `Bake Platform Surface`，结果写入配对运行 Prefab |
+| 场景独立烘焙平台 | 在平台根下放置全部参与合并的源布局，执行组件烘焙并保存场景；编辑源单独保留 |
+| 场景批量烘焙 | 执行 `My_3DProject/Platform/Bake Active Scene Surfaces`，入口处理有合格源对象的平台并保存场景 |
+
+烘焙整体替换平台的方块与分块记录，因此输入应包含该平台全部合并源布局。直接烘焙场景中的 Prefab 实例时，入口先解包平台实例；Prefab 资产入口读取已保存的编辑源。
+
+移动或旋转平台根时，局部数据和生成子对象一同变换；修改单块布局、资源引用、分块尺度或位置精度时，通过完整源布局重新烘焙。`CombinedSurface` 和 `CombinedCollision` 的位置由生成流程维护。
+
+依据：[Prefab 与场景入口](../Assets/Editor/VoxelPlatformRendererBaker.cs#L17)、[编辑源读取](../Assets/Editor/VoxelPlatformRendererBaker.cs#L59)、[整体记录生成](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L29)。
+
+### 5.2 输入与保存规则
+
+采集对象是名为 `Intact` 的 MeshFilter，要求网格可读、单子网格、单有效材质、未使用烘焙光照，并处于排除标记范围外。排除区域继续使用独立方块的渲染、碰撞和交互。
+
+烘焙根据成功采集名单剥离源完整块及其专属碎块层级，并清理空分组；共用容器中的其他几何、Renderer 和排除区保留。方块与分块记录写入组件，生成 Mesh 写入第 3.1 节的资产目录。
+
+`Rebuild Platform Surface` 从源布局生成预览；无源的烘焙平台通过该入口重新加载初始烘焙状态。`Bake Platform Surface` 在编辑模式生成并保存成品，修改后以此入口更新运行资源。
+
+依据：[统一输入筛选](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[保存与剥离](../Assets/Editor/VoxelPlatformRendererBaker.cs#L101)、[重建分支](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L63)。
+
+## 6. 破坏接口与碎块约定
+
+### 6.1 调用入口与坐标
+
+攻击入口通过 `VoxelPlatformDestruction.RequiredInstance` 访问，同步返回只读值类型 `AttackResult`。各客户端与服务器使用一致的平台 ID。
+
+| 入口 | 输入与结算 |
+|---|---|
+| `DestroyFromAim(aimSource, playerRoot)` | 使用本地配置，从相机位置沿朝向发射射线，检测长度为相机到角色距离加攻击距离 |
+| `DestroyFromRay(ray, maxDistance, layerMask, ignoredRoot, radius)` | 使用显式射线参数，过滤角色层级和碎块层，选择最近有效平台命中，按命中方块中心结算 |
+| `DestroyAt(platformLocalPosition, radius, platformId)` | 按 ID 找平台，将输入的平台局部位置变换为世界破坏中心 |
+| `DestroyInRegions(regions, collisionDuration)` | 将 Collider 标记转换为体积，对登记平台内与体积重叠的候选结算，返回实际破坏数 |
+| `platform.SetBlockActive(localPosition, active)` | 按平台局部方块中心执行单块破坏或恢复，返回是否找到目标 |
+
+三个攻击入口的半径均为世界 XZ 水平半径，跨高度筛选方块中心；区域入口使用标记体积范围。`AttackResult` 中的 `HitPoint` 与 `BlockCenter` 分别保存世界命中点与破坏中心，`PlatformLocalPosition` 与 `PlatformLocalBlockCenter` 保存对应的平台局部位置。`PlatformId`、`Radius` 和 `DestroyedBlockCount` 保存本次平台、有效半径与破坏数。射线无有效命中时，两个世界位置为空，平台 ID 与破坏数为零。
 
 ```csharp
 using Core.Scripts.VoxelPlatform.Destruction;
-using UnityEngine;
 
-AttackResult fromAim = VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(
+AttackResult result = VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(
     aimSource, playerRoot);
-AttackResult atPosition = VoxelPlatformDestruction.RequiredInstance.DestroyAt(
-    platformLocalPoint, destructionRadius, platformId);
-AttackResult fromRay = VoxelPlatformDestruction.RequiredInstance.DestroyFromRay(
-    ray, maxDistance, hitLayers, playerRoot, destructionRadius);
-if (fromRay.HitPoint is Vector3 hitPoint)
-{
-    // hitPoint 可用于本地特效锚定。
-}
+
+int destroyed = VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(
+    regions, collisionDuration);
+
+bool restored = platform.SetBlockActive(localBlockCenter, true);
 ```
 
-`DestroyAt` 返回输入局部位置对应的世界中心；射线入口未命中有效平台时命中点与命中方块中心为空、平台 ID 为零、破坏数量为零。`AttackResult.Radius` 返回本次实际使用的水平半径，`PlatformLocalPosition` 保存真实命中点的局部位置，`PlatformLocalBlockCenter` 保存命中方块中心的局部位置，供网络请求分别用于表现与复算。
+`VoxelPlatformDestructionTrigger` 将物理触发接到区域入口；`regions` 留空时收集子碰撞体，再回退到自身碰撞体。它同时承担开局事件、平台刚体与围栏行为，配置以当前组件字段为准。
 
-角色上的 `Attack.AttackFromCrosshair()` 经 `AttackService` 调用 `DestroyFromAim`，同步返回本地结算结果。输入流程在有效命中后通过网络桥发送 `AttackRequestPack`，随后发布 `DestructionEventSO`；直接调用公开准心方法只承担本地结算。
+依据：[攻击与区域入口](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L142)、[结果结构](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L345)、[单块接口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L120)、[区域触发器](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs#L59)。
 
-### 区域触发器调用
+### 6.2 碎块 Prefab 与回收
 
-独立区域触发器将所有标记碰撞体一次传入 `DestroyInRegions`：
+`Assets/Core/Prefabs/MinecraftClassic/` 中的 `Cube_<材质名>` 包含 Intact 和 Fragments；配对的 `Fragments_<材质名>.prefab` 保留 Cube 容器、Fragments 节点和预切片，预切片带网格、Renderer 与凸 MeshCollider。采集时将碎块来源解析为纯碎块 Prefab，配对资源缺失时沿用原 Cube。
 
-```csharp
-using Core.Scripts.VoxelPlatform.Destruction;
+平台取得实例后，先按保存的 Cube 容器矩阵摆位，绑定回收入口和本次碰撞时长，再启用 Fragments。`FragmentBurst.OnEnable` 读取已就位的变换，恢复切片并取得或创建刚体后施力；寿命结束通过绑定的回收入口交还实例。实例池和运动状态的保存方式见第 3.3 节。
 
-// regions 为 Collider 数组；collisionDuration 为本次碎块保持碰撞的时长。
-int destroyed = VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(regions, collisionDuration);
-```
-
-区域入口按标记 Collider 的世界包围盒或球形范围只结算与体积重叠的注册平台，返回实际破坏数；它与攻击入口分开。
-
-`VoxelPlatformDestructionTrigger` 将触发事件接到同一入口；区域字段留空时收集子碰撞体，再退到自身碰撞体。它还承接开局事件、平台刚体与围栏行为，使用时应按当前组件职责配置引用。
-
-代码：[平台局部方块接口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L98)、[破坏配置、查询与结算](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs)、[攻击服务](../Assets/Core/Scripts/Character/Interactions/AttackService.cs)、[触发器](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs#L59)。
-
-### 碎块 Prefab 与脚本
-
-原始 Cube Prefab 保留完整方块与碎块两级：
-
-```text
-Cube 根
-├─ Intact                 完整方块
-└─ Fragments（初始停用）   挂 FragmentBurst
-   └─ 预切碎块             网格、Renderer、凸 MeshCollider
-```
-
-`Assets/Core/Prefabs/MinecraftClassic/` 中与每个 `Cube_<材质名>` 配对的 `Fragments_<材质名>.prefab` 是纯碎块 Prefab：沿用 Cube 容器根节点、嵌套 `Fragments` 节点与各材质覆盖，移除 `Intact` 及其渲染与碰撞组件。烘焙记录里的 `FragmentPrefab` 指向纯碎块 Prefab；`VoxelPlatformFragments.FindPrefab` 按 `Cube_` 前缀换成 `Fragments_` 资源，资源缺失时退回原 Cube。
-
-破坏时，`VoxelPlatformFragments.Spawn` 按来源 Prefab 从闲置池取实例，池空时实例化新对象完成扩容；实例挂到 `FragmentsRuntime`，按保存的 **Cube 容器矩阵**摆位，最后启用 `Fragments`。因此表现脚本在 `Fragments.OnEnable` 中可以读取已就位的世界坐标，创建或接管刚体并施力。
-
-平台负责移除完整块、更新合并视觉与碰撞，并维护碎块实例池：寿命结束、恢复方块和平台清理时把实例停用并归还对应 Prefab 的池，每个来源 Prefab 的闲置池上限由管理器的碎块池容量配置决定，超出后销毁；平台清理会销毁整池，场景里不残留运行时碎块对象。表现脚本负责碎块的运动、碰撞时序和寿命。`FragmentBurst` 在寿命结束时通过 `Bind` 绑定的回收入口交还实例，不再销毁自身；再次启用时按首次记录的局部姿态复位预切片，并清掉上一轮刚体速度与延迟计时，平台在启用前写入本次的单次碰撞时长。自定义表现替换 `FragmentBurst` 时，需要接入同一回收约定，否则实例不回池。修改同一源 Prefab 的表现可供后续实例使用；改变方块引用的碎块 Prefab 或容器变换，则通过源布局重新烘焙更新记录。
-
-现有 `FragmentBurst` 的碰撞语义：
-
-| 调用方式 | 碎块碰撞 |
+| 调用参数 | 碎块碰撞行为 |
 |---|---|
-| 省略 `collisionDuration` | 按 Prefab 的 `escapeTime` 先关闭碰撞，时间结束后恢复 |
-| 显式传入 `collisionDuration` | 生成时有碰撞，经过指定时长后关闭 |
+| 省略 `collisionDuration` | 先关闭碰撞，经过 Prefab 的 `escapeTime` 后恢复 |
+| 显式传入 `collisionDuration` | 生成时有碰撞，到指定时长后关闭 |
 
-时长覆盖只对现有 `FragmentBurst` 生效，在启用 `Fragments` 前写入；自定义脚本需要自行接收同等参数。碎块实例递归设置为碎块层，层名由 `VoxelPlatformManager` 配置；攻击射线按管理器解析出的碎块层掩码排除这些碰撞体。
+碰撞时长覆盖由现有 `FragmentBurst` 接收。自定义碎块表现脚本使用相同的启用、复位和回收约定，并自行接收时长参数。碎块实例递归设置为配置的碎块层，攻击射线按该层掩码过滤；改变方块的碎块来源或容器变换时，通过源布局更新烘焙记录。
 
-代码：[实例装配、池与纯碎块 Prefab 解析](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L45)、[刚体、寿命、回收与复用复位](../Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs#L38)。
-
-项目级职责见 [Project Guide](../Y_MultipleAgentWorkflow/Project/Project_Guide.md#圆形平台资源)，场景中的区域划分见 [Scene Guide](../Y_MultipleAgentWorkflow/Scene/Scene_Guide.md#minecraftclassicplatform)。
+依据：[纯碎块来源解析](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L211)、[实例装配与归还](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L40)、[运动、计时与回收](../Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs#L39)。
