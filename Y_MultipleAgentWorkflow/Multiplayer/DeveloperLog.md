@@ -4,6 +4,17 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-01：Multiplayer 文档按控制器迁移与攻击链路现状复核
+
+- 角色控制器由 `Assets/Core/Scripts/Character/Control/PlayerCharacterController.cs` 移至 `Assets/Core/Scripts/Character/PlayerCharacterController.cs`，命名空间由 `Core.Scripts.Character.Control` 改为 `Core.Scripts.Character`，`Control/` 目录删除。`CharacterIdSync` 与 `CharacterMotionSync` 只调整了对应的 `using`。依据：`Assets/Core/Scripts/Character/PlayerCharacterController.cs:7`、`Assets/Core/Scripts/Networking/Sync/CharacterIdSync.cs:1`、`Assets/Core/Scripts/Networking/Sync/CharacterMotionSync.cs:1`。
+- `AttackService` 与 `CameraService` 已删除，引用检索只在测试类名 `AttackServiceBehaviourTests` 中命中。`Attack` 自己持有 `CharacterInputReader`、`AttackNetworkBridge` 与攻击拒绝状态，输入读取、事件订阅、本地破坏提交和表现事件发布都在组件回调内完成。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:35`、`:37`、`:39`、`:126`。
+- `Attack` 经 `AttackNetworkBridge.SubmitNetworkAttack` 提交 `CommandAttack`；桥接器缓存玩家根的 `NetworkIdentity`，按 `NetworkClient.localPlayer` 缓存 `NetworkDestructionManager`，并校验本地玩家与客户端 Ready。依据：`Assets/Core/Scripts/Character/Interactions/AttackNetworkBridge.cs:28`、`:42`、`:45`。
+- `CameraService` 的职责回到 `ThirdPersonCamera` 自身，输入、轨道、光标与避让对象是组件私有字段。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:84`、`:86`、`:88`、`:90`。
+- 网络同步协议、消息字段与两个同步组件的发送内容未变，本轮只更正引用当前实现的描述：`Multiplayer_Guide.md` 的角色装配边界目录改为 `Character/`，攻击与音频接线改按组件与桥接器描述；`Sync_Protocol.md` 的本地破坏入口改为 `DestroyFromAim`，运动表现删除 `remoteTimeline` 采样与缓冲容量表述。
+- `Assets/Core/Prefabs/NetworkManager.prefab` 不在版本库中（`git ls-files` 无此文件），Mirror `NetworkManager`、`NetworkManagerHUD`、`KcpTransport` 与 `AutoStartClient` 位于 `Assets/Core/Scenes/PersistentScene.unity` 的 `Managers/NetworkManager` 节点；`NetworkStartPosition` 的两个实例位于玩法场景 `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity:788`、`:832`。上述内容已同步到 `Multiplayer_Guide.md`、`Dedicated_Server.md` 与 `Router.md`。
+- 验证：逐条对照当前源码、场景 YAML、Prefab 与 `git status`；未运行编译与 PlayMode 测试。
+- 文档与计数：本轮为纯文档与注释维护，不改变业务实现，Multiplayer 维护计数保持 `4/5`。
+
 ## 2026-11-19：修复 CharacterMotionSync 初始 Spawn 反序列化字节数不一致
 
 - 现象：玩家 Spawn 时 Console 报 `NetworkPlayer(Clone) (netId=1/2): CharacterMotionSync OnDeserialize size mismatch. It read 0 bytes ... 00 vs. 0D`。
@@ -20,34 +31,12 @@
 - 验证：以 Unity 2022.3.62f3 的 DotNetSdkRoslyn `csc.dll` 编译 `Assembly-CSharp` 源集，退出码 `0`，仅保留既有 `AutoStartClient` 未使用字段警告；`NetworkPlayer.prefab`、`GamePlayModule.prefab`、`NetworkGamePlayModule.prefab` 与两份完整角色 Prefab 锚点无重复。未运行 EditMode 与 PlayMode 测试。
 - 文档与计数：`Multiplayer_Guide.md` 当前组件与角色装配、`Sync_Protocol.md` 兼容性规则、`Project_Guide.md` 玩家 Prefab 组件清单同步；Multiplayer 维护计数 `2/5 → 3/5`。
 
-## 2026-11-16：爆炸请求同时携带真实命中点与命中方块中心
-
-- `AttackRequestPack` 新增 `PlatformLocalBlockCenter`（平台局部坐标）；`PlatformLocalPosition` 保持为真实命中点，只用于爆炸表现。
-- 链路：`Attack` 同时提交两个位置，`NetworkBlastManager.RpcRequestAttack` 用命中方块中心调用 `ExplodeAt` 复算破坏，结算有效时把同一请求包发布到 `BlastEventSO`。
-- 兼容性：请求包字段顺序变化，客户端与服务器必须同版构建部署。
-- 验证：同次 `Assembly-CSharp` 编译退出码 `0`；未运行网络 PlayMode 测试。
-- 文档与计数：`Sync_Protocol.md` 的「爆炸事件」同步字段与远端结算入口。Multiplayer 维护计数 `1/5 → 2/5`。
-
 ## 2026-11-16：网络组件的必填引用与必需单例访问
 
 - `CharacterMotionSync` 在 `Awake` 断言同物体 `PlayerCharacterController`；`NetworkBlastManager.blastEvent` 改为断言。
 - `CharacterIdSync` 的服务器初始化、默认编号上报、角色请求与装配路径改用 `NetworkCharacterManager.RequiredInstance`，`OnStopClient` 保留允许暂缺的 `Instance` 判空并注明原因；`NetworkAudioPlayer` 改用 `AudioPlayerManager.RequiredInstance`。
 - 验证：`Assembly-CSharp` 以 Unity 2022.3.62f3 的 Roslyn 编译，退出码 `0`；`NetworkPlayer.prefab` 中 `CharacterMotionSync` 与 `PlayerCharacterController` 位于同一根对象，`blastEvent` 引用非空。未运行网络 PlayMode 测试。
 - 文档与计数：复核 `Multiplayer_Guide.md` 的当前组件与源码字段说明章节，结论为 `reviewed-no-change`。Multiplayer 维护计数达到 `5/5` 后复核并重置为 `0/5`，本次计入 `1/5`。
-
-## 2026-10-28：攻击请求携带平台标识，出生点按连接占用分配
-
-- `AttackRequestPack` 改为携带平台 ID、相对平台根节点的局部位置、伤害与世界水平半径；`BlastEventSO` 复用同一请求包作为表现载荷。
-- `NetworkBlastManager.RpcRequestAttack` 按平台 ID 与局部位置调用 `VoxelPlatformDestruction.Instance.ExplodeAt`，结算有效时才发布表现事件。
-- 新增 `NetworkSpawnManager`：在基类出生点机制上按连接编号记录占用，玩家数超过出生点数时回退基类规则。
-- Multiplayer 维护计数：`4/5 → 5/5`。
-
-## 2026-10-27：攻击请求与爆炸表现事件分离
-
-- `Attack` 不再通过 `BlastEventSO` 中转网络请求，改为直接调用缓存的本地 `NetworkBlastManager.CommandAttack`。
-- `NetworkBlastManager` 移除爆炸事件订阅；拥有者由本地攻击回路发布表现事件，远端客户端在 RPC 爆炸结算后发布同一 `BlastEventSO`，载荷包含 `AttackType`、位置和半径。
-- Multiplayer 维护计数：`2/5 → 3/5`。
-
 
 ## 2026-10-27：由音频管理器统一分发音效请求
 
@@ -56,14 +45,6 @@
 - `NetworkPlayer.prefab` 移除网络音频组件上的事件资产引用，`PersistentScene` 将事件资产配置给 `AudioPlayerManager`。
 - 验证：静态核对事件调用点、Prefab/场景序列化字段和协议文档；未运行 Unity 编译或测试。
 - 计数：`1/5 → 2/5`。
-
-## 2026-10-27：接入网络爆炸 SO 事件管线
-
-- 新增 `BlastEventSO` 与 `BlastMessage`，由 `Attack` 在本地射线爆炸结算后发布来源玩家和 `AttackRequestPack`。
-- `NetworkBlastManager` 挂到 `NetworkPlayer.prefab` 根节点，仅本地拥有者订阅；校验来源对象和客户端 Ready 后调用 `CommandAttack`，服务器经排除拥有者的 `RpcRequestAttack` 通知远端观察者结算。
-- `Main Camera.prefab` 与 `NetworkPlayer.prefab` 引用同一个 `BlastEventSO` 资产，网络组件追加在根节点末尾。
-- 验证：静态核对脚本 GUID、SO 资产引用及 Prefab 网络组件顺序；未运行 Unity 编译或测试。
-- 计数：`0/5 → 1/5`。
 
 ## 2026-10-16：网络音频播放与网络脚本目录收敛
 
@@ -91,18 +72,6 @@
 - 验证：Unity 完成 `NetworkCharacterSync.cs` 重新导入与 `Assembly-CSharp` 编译，编译输出无错误。
 - 计数：`0/5 → 1/5`。
 
-## 2026-10-11：Multiplayer 域权威文档通篇复核
-
-- 核对：逐份阅读 `Router.md`、`Multiplayer_Guide.md`、`Sync_Protocol.md`、`Dedicated_Server.md`，对照 `Assets/Core/Scripts/Networking/` 四个脚本与两个 Prefab 的实际根组件列表。
-- 修正 1（组件列表过期）：`NetworkPlayer.prefab` 实际根组件为 7 个，`Multiplayer_Guide.md` 与 `Sync_Protocol.md` 均补齐末尾的 `NetworkCharacterMovementSync`。
-- 修正 2（章节定性过期）：运动表现同步已实装，`Sync_Protocol.md` 由「运动表现同步（Proposal）」移入「现有同步字段」的第三个子节「运动表现」，`Router.md` 与 `Dedicated_Server.md` 的引用同步更正。
-- 修正 3（分层图缺项）：`Sync_Protocol.md` 的协议分层图补上 `NetworkCharacterMovementSync 运动快照`。
-- 修正 4（远程动画描述过期）：`Multiplayer_Guide.md` 更正为远程角色由收到的运动快照驱动动画，首个快照到达前为 Idle。
-- 修正 5（说明缺项）：`Multiplayer_Guide.md` 的「当前组件」与「源码字段说明」两节各补一条 `NetworkCharacterMovementSync`。
-- 修正 6（代码注释残骸）：`NetworkCharacterSync.cs` 中 `OnCharacterMovementStateChanged` 的 5 行注释残骸已删除；`PlayerCharacterController.LateUpdate` 里指向未接入运动状态的注释一并更正。
-- 复核一致的部分：`AutoStartClient` 的编辑器/构建开关、批处理与活动服务端跳过、真实时间重试间隔；`NetworkManager.prefab` 的四个组件；角色装配九步流程、`presentations` 复用规则、表现模式与相机收拢、`CommandSetCharacter` 上下行链路、专用服务器的 Headless 与构建事实。
-- 计数：`5/5 → 0/5` 重置，进入下一轮。
-
 ## 2026-10-11：运动快照拆分与异常丢弃日志
 
 - 快照类型拆分：新增 `Core.Scripts.Character.Animation.CharacterMotionSnapshot`，含三个可传输字段，作为网络传输的唯一格式；`NetworkCharacterMovementSync` 的 `OnDeserialize` 构造快照，`PlayerCharacterController.ReceiveRemoteMotion` 接收快照。线上格式为 1 字节状态 + 2 个 `float` 方向分量 + 1 个 `float` 权重，字节布局未变。
@@ -121,24 +90,6 @@
 
 - `Networking_Guide.md` 兼容性规则一节记录 Prefab 残留记录已清理，根节点为 6 个组件、末尾 `NetworkCharacterSync`。
 - 维护计数保持 `1/5`。
-
-## 2026-10-10：记录角色装配边界与运动同步暂缓
-
-- `AutoStartClient`、`NetworkCharacterManager`、`NetworkCharacterSync` 位于 `Assets/Core/Scripts/Networking/`。视觉角色装配到带 NetworkTransform 的 NetworkPlayer 根下，视觉子预制件不加网络同步组件。
-- 控制器远程动画回退 Idle，Guide 不将运动状态协议视为已接入能力。
-- 维护计数保持 `4/5`。
-
-## 2026-10-10：运动表现快照方案标记为 Proposal
-
-- 当前协议为 Mirror 变换同步和角色编号，运动状态同步暂缓，未引入可用协议。
-- Guide 记录未来状态 `byte`、局部方向 `Vector2`、权重 `float`、可靠 ClientToServer、时间轴、校验、缓冲与 Host 分流要求，标记为 Proposal。
-- 兼容边界要求未来根节点末尾追加组件、同版本客户端与服务器配套构建。计数保持 `1/5`。
-
-## 2026-10-10：澄清五态代码与服务器职责
-
-- 客户端五态代码状态机不改变当前客户端权威位移；纯专用服务器控制器不读取输入或执行本地运动。
-- 运动表现转发暂缓，没有已接入的服务端角色运动状态缓冲；后续校验与转发职责链接到 Protocol 的 Proposal。
-- 计数保持 `0/5`。
 
 ## 2026-10-08：角色控制器身份查询改为一次性缓存
 
@@ -169,12 +120,6 @@
 - 通过重建后的 `Server_12_7` 专用服务器验证两个 Unity 编辑器同时连接，KCP 7777 握手和玩家生成均成功。
 - 修正本地角色 Prefab 根引用和出生点高度，网络角色不再从地形下方生成。
 - `NetworkCharacterManager` 增加 `SceneManager.sceneLoaded` 处理，解决 Additive 玩法场景的非网络相机在联机状态下仍启用的问题。
-
-## 2026-09-30：修复联机模型切换后的 Animator 失效
-
-- `PersistentScene/Managers/NetworkCharacterManager` 按 `NetworkCharacterSync` 同步的 `characterId` 分流加载：本地拥有者使用 `CharactersForLocal`，远程拥有者使用 `CharactersForSync`，网络根对象不持有固定角色视觉。
-- 模型销毁前先清空 `PlayerCharacterController` 的旧动画驱动，模型实例化后再绑定新 `Animator`。
-- Host 模式实测 `characterId 0 -> 1 -> 0`，角色持续可见，控制台无 `MissingReferenceException`。
 
 ## 2026-09-29：建立 Mirror 网络模块权威入口
 

@@ -161,7 +161,7 @@ namespace Core.Scripts.Scene
             TimeManager.RequiredInstance.PauseGame();
 
             Vector3 targetPosition = newPosition == Vector3.zero ? GetInitialPosition(scenes) : newPosition;
-            //如果传入位置为零向量，则使用场景组预设的初始位置
+            // 传入位置为零向量时使用目标场景组预设的初始位置。
             if (isToFade && !isInitialScene)
             {
                 PlayLoadingAnimation("FadeIn");
@@ -202,7 +202,7 @@ namespace Core.Scripts.Scene
         /// <summary>
         /// 重试请求回调：重载当前所在场景组。
         /// 位置传零向量，复用 OnLoadRequestEvent 的初始位置兜底；
-        /// 回血、复活玩家、收起 GameOver 面板均由本次加载流程统一处理，此处不再重复。
+        /// 回血、复活玩家与收起 GameOver 面板由本次加载流程统一处理，本回调只发起重载请求。
         /// </summary>
         private void OnRetryRequest()
         {
@@ -316,7 +316,7 @@ namespace Core.Scripts.Scene
             sceneLoadedEvent.RaiseSceneLoadedEvent(currentScene);
             AllowInput();
             TimeManager.RequiredInstance.ForceResumeGame();
-            // 出生位置改为事件广播：场景加载完成后由玩家预制件上的接收器自行应用。
+            // 出生位置经事件广播，场景加载完成后由玩家预制件上的接收器自行应用。
             playerSpawnEvent.OnPlayerSpawn(targetPosition != Vector3.zero ? targetPosition : initialPosition);
         }
 

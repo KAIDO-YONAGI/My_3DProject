@@ -11,7 +11,6 @@ namespace Core.Scripts.VoxelPlatform
     /// <summary>编排平台运行状态的生命周期、方块变化与破坏结算。</summary>
     public class VoxelPlatformRuntime
     {
-        private readonly VoxelPlatformRenderer owner;
         private readonly VoxelPlatformFragments fragments;
         private readonly VoxelPlatformMeshBuilder meshes;
         private readonly VoxelPlatformBlockTable blocks;
@@ -26,16 +25,25 @@ namespace Core.Scripts.VoxelPlatform
         /// <summary>网格构建器，供烘焙与平台统计读取分块结果。</summary>
         public VoxelPlatformMeshBuilder Meshes => meshes;
 
+        public VoxelPlatformResources Resources { get; }
+        public List<VoxelPlatformBakedBlock> BakedBlocks { get; }
+        public List<VoxelPlatformBakedChunk> BakedChunks { get; }
+        public bool HasBakedSurface => Resources.SurfaceRoot && BakedBlocks.Count > 0 && BakedChunks.Count > 0;
+        public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(Resources.PlatformRoot);
+
         /// <summary>创建平台运行状态，并连接方块表、破坏、源同步和网格构建器。</summary>
-        public VoxelPlatformRuntime(VoxelPlatformRenderer owner)
+        public VoxelPlatformRuntime(VoxelPlatformResources resources, List<VoxelPlatformBakedBlock> bakedBlocks,
+            List<VoxelPlatformBakedChunk> bakedChunks)
         {
-            this.owner = owner;
-            fragments = new VoxelPlatformFragments(owner);
+            Resources = resources;
+            BakedBlocks = bakedBlocks;
+            BakedChunks = bakedChunks;
+            fragments = new VoxelPlatformFragments(resources);
             blocks = new VoxelPlatformBlockTable();
-            meshes = new VoxelPlatformMeshBuilder(owner, blocks);
+            meshes = new VoxelPlatformMeshBuilder(resources, blocks);
             chunkUpdates = new VoxelPlatformChunkUpdates(blocks, meshes);
-            destructionTargeting = new VoxelPlatformDestructionTargeting(owner, blocks);
-            sourceSync = new VoxelPlatformSourceSync(owner, blocks, chunkUpdates);
+            destructionTargeting = new VoxelPlatformDestructionTargeting(resources.PlatformRoot, blocks);
+            sourceSync = new VoxelPlatformSourceSync(resources.PlatformRoot, blocks, chunkUpdates);
         }
 
         /// <summary>从烘焙记录重建运行索引并启用已保存的网格。</summary>
@@ -43,19 +51,19 @@ namespace Core.Scripts.VoxelPlatform
         {
             // 启用运行资源只恢复数据索引和已保存的网格，不重新收集源 Cube。
             Clear();
-            if (!owner.HasBakedSurface) return;
-            List<VoxelPlatformBakedBlock> saved = owner.BakedBlocks;
+            if (!HasBakedSurface) return;
+            List<VoxelPlatformBakedBlock> saved = BakedBlocks;
             for (int index = 0; index < saved.Count; index++) blocks.Index(saved[index].ToRuntimeBlock());
             blocks.RebuildOccupancy();
             destructionTargeting.RebuildIndex();
-            meshes.UseBakedChunks(owner.BakedChunks);
+            meshes.UseBakedChunks(BakedChunks);
         }
 
         /// <summary>从源几何或烘焙记录重新建立平台运行状态。</summary>
         public void Rebuild()
         {
             // 运行资源已剥离源层级，没有可采集的源几何，只能沿用现有烘焙表面。
-            if (owner.HasBakedSurface && !owner.HasBakeSources)
+            if (HasBakedSurface && !HasBakeSources)
             {
                 UseBakedSurface();
                 return;
@@ -112,11 +120,11 @@ namespace Core.Scripts.VoxelPlatform
             localPosition = default;
             // 未生成合并碰撞根的平台不会有碰撞分块命中，collisionRoot 为空说明该平台没有可反查的表面。
             // 其余碰撞体交给各自的逻辑。
-            if (!owner.CollisionRoot || !hit.collider.transform.IsChildOf(owner.CollisionRoot))
+            if (!Resources.CollisionRoot || !hit.collider.transform.IsChildOf(Resources.CollisionRoot))
                 return false;
 
             // 命中点先换到平台局部空间，后续比较都在同一套坐标里进行。
-            Vector3 platformPoint = owner.transform.InverseTransformPoint(hit.point);
+            Vector3 platformPoint = Resources.PlatformRoot.InverseTransformPoint(hit.point);
             VoxelPlatformBlock result = null;
             // 命中点可能压在相邻方块的公共边界上，取包围盒距离最小的那个。
             float closestDistance = float.MaxValue;
@@ -156,7 +164,7 @@ namespace Core.Scripts.VoxelPlatform
         /// <summary>按区域体积收集命中方块并执行一次批量破坏。</summary>
         public int DestroyBlocksIn(IReadOnlyList<VoxelPlatformDestructionVolume> volumes, float? collisionDuration)
         {
-            destructionTargeting.CollectInVolumes(volumes, owner.transform.localToWorldMatrix, destroyTargets);
+            destructionTargeting.CollectInVolumes(volumes, Resources.PlatformRoot.localToWorldMatrix, destroyTargets);
             return DestroyBlocks(destroyTargets, collisionDuration);
         }
 

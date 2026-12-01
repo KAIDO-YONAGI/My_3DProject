@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace Core.Scripts.UI
 {
     /// <summary>
-    /// 重试按钮：隐藏自身画布、强制解除暂停并发出重试事件。
-    /// 由常驻场景上的 SceneChanger 监听并整组重载当前场景组。
+    /// 重试按钮：强制解除暂停并发出重试事件。
+    /// 由常驻场景上的 SceneChanger 监听并整组重载当前场景组，GameOver 画布在加载完成后收起。
     /// </summary>
     public class RetryButton : MonoBehaviour
     {

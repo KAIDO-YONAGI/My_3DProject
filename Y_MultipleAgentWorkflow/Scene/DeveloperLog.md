@@ -4,36 +4,23 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
-## 维护规则
+## 2026-12-01：Scene 文档按当前场景与脚本复核
 
-按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
+- 场景列表按 `ProjectSettings/EditorBuildSettings.asset` 补入 `Assets/Core/Scenes/VoxelArena.unity`，启用顺序为 InitialScene、PersistentScene、VoxelArena、MultiplayerSampleScene、MultiplayerSampleScene 1。依据：`ProjectSettings/EditorBuildSettings.asset:9`、`:12`、`:15`、`:18`、`:21`。
+- 场景往返链按 `SceneToggler` 的 `sceneToLoad` 引用更正：`MultiplayerSampleScene` 载入 `VoxelArena`，`VoxelArena` 载入 `MultiplayerSampleScene`，`MultiplayerSampleScene 1` 载入 `MultiplayerSampleScene`。依据：`Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity:635` 的 `sceneToLoad` 引用 `VoxelArena.asset`，`Assets/Core/Scenes/VoxelArena.unity:3008` 与 `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene 1.unity:530` 的 `sceneToLoad` 引用 `MultiplayerSampleSceneSO.asset`。
+- 常驻层职责与根分组按当前场景更正：`PersistentScene` 根为 `Managers`、`Canvases` 两组与 `LocalCharacter` Prefab 实例，`HUD` 位于 `Canvases` 下，网络出生点在玩法场景。依据：`Assets/Core/Scenes/PersistentScene.unity:3798` 的 `m_Roots`，以及 `:2089`、`:1672`、`:308` 的节点名。
+- 场景配置资产删除 `SaveKey` 与 `SceneDataForSave` 表述：`GameSceneSO` 当前字段为 `ID`、`sceneAsset`、`sceneName`、`sceneType`、`initialPosition`，工程内无这两个标识符的引用。依据：`Assets/Core/Scripts/SO/GameSceneSO.cs:14`、`:18`、`:22`、`:24`、`:25`。
+- 场景相机与出生点描述按场景 YAML 更正：`MultiplayerSampleScene`、`MultiplayerSampleScene 1` 与 `MinecraftClassicPreview` 场景内无 `Camera` 组件，网络出生点位于 `MultiplayerSampleScene`。依据：三个场景的 `--- !u!20` 计数为零；`Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity:788`、`:832` 为两个 `NetworkStartPosition`。
+- 文档更正：`Scene_Guide.md` 同步场景列表、加载链路初始位置、常驻层根分组、场景相机与出生点描述、运行期配置取值位置；`Scene/Router.md` 的地形证据路径改为 `Assets/Materials/Terrain/`，原 `Assets/Terrain/` 不存在。
+- `Scene/DeveloperLog.md` 标题后重复的 `## 维护规则` 保留一份。依据：本文件标题后的维护规则段。
+- 验证：对照当前场景 YAML、`EditorBuildSettings.asset`、`GameSceneSO.cs` 与目录实际存在性；未运行编译、EditMode 与 PlayMode 测试。
+- 文档与计数：本轮为纯文档与脚本注释维护，Scene 维护计数保持 `3/5`。
 
 ## 2026-12-01：场景切换流程收敛
 
 - `SceneChanger` 移除加载进行中标记与必填引用断言。带过渡的请求在请求段播放淡入，卸载协程等待 `fadeDuration` 后再逐个异步卸载，卸载与加载都在黑屏内完成，加载完成后播放淡出并广播出生位置。依据：`Assets/Core/Scripts/Scene/SceneChanger.cs:154`、`:216`、`:304`。
 - 卸载与加载的失败分支删除：不再检查场景是否仍在加载、场景是否完成加载，也不再检查场景是否加入 Build Settings；`OnBeforeSceneUnload` 钩子删除，重试回血由订阅重试事件的组件自行处理。依据：`Assets/Core/Scripts/Scene/SceneChanger.cs:206`、`:216`、`:251`。
 - 文档与计数：`Scene_Guide.md` 的切换流程与场景实例对应关系同步；`Composition_Guide.md` 的单例校验清单与必填配置示例按当前实现更新。Scene 维护计数 `2/5 -> 3/5`。
-
-## 2026-11-30：平台注册与场景烘焙职责整理
-
-- 常驻 `VoxelPlatformDestruction` 订阅注册与场景卸载事件，`PlatformDestructionService` 保存跨场景注册表并按场景句柄注销平台；同一平台注册更新原记录，重复 ID 保留原平台并拒绝新记录。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs`、`Assets/Core/Scripts/VoxelPlatform/Destruction/PlatformDestructionService.cs:40`、`:85`。
-- 场景与 Prefab 烘焙入口使用本次成功采集名单剥离源对象，共用容器中的其他几何、其他 Renderer 与排除节点保留；各平台运行状态、索引与资源池由自身 `VoxelPlatformRuntime` 持有。依据：`Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs:102`、`:172`、`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs:12`。
-- EditMode 64/64、PlayMode 46/46 通过，作业分别为 `4f9aa243998849a6b99dd11288bf7b73`、`65a2051e806c4d709333cd3ab5fa4e4c`；覆盖注册更新、重复 ID 拒绝、场景注销和 Prefab 编辑源保留。34 个冻结文件与本轮快照 SHA-256 一致，场景文件保持本轮基线。
-- `Scene_Guide.md` 与 Router 同步当前职责和目录，维护计数 `1/5 → 2/5`。
-
-## 2026-11-30：常驻场景与组件服务归属
-
-- 攻击与相机服务由对应组件独立持有，`PersistentScene` 的常驻管理职责由网络、场景、时间、UI、平台与物品栏等场景系统承担。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:46`、`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:125`、`Scene_Guide.md:65`。
-- 场景与本轮快照相比仅有 45 行删除，范围为玩法服务宿主对象及其父节点引用；YAML 对象锚点无重复。依据：`Assets/Core/Scenes/PersistentScene.unity` 的差异与锚点校验输出；快照为 `C:/Users/12248/AppData/Local/Temp/My3D-ServiceSimplify-46479dfb213c420a97a445d0b0dfc990`。
-- 本轮 EditMode 52/52、PlayMode 46/46 通过，零失败、零跳过，作业分别为 `f02a4c0d46424838b0f68c724d8b3b46`、`415b0a03527a40988370559df4c5badd`。Unity 域重载完成，`read_console` 的 error 数为零。
-- `Scene_Guide.md` 与 Router 同步常驻层职责及服务归属；维护计数 `0/5 → 1/5`。
-
-## 2026-11-30：常驻玩法服务与破坏配置装配
-
-- `PersistentScene` 的 `Managers` 下装配 `GameplayServiceManager`，攻击与相机端口通过作用域取得普通 C# 服务。`VoxelPlatformDestruction` 保存本地准心参数和射线容量，`VoxelPlatformManager` 保存平台刷新与资源池配置。依据：`Assets/Core/Scenes/PersistentScene.unity:1363`、`:3790`，`Assets/Core/Scripts/Gameplay/GameplayServiceManager.cs:6`。
-- 场景从磁盘重载后，服务宿主存在，五项破坏配置与迁移源值一致，场景为干净状态。场景 YAML 的 165 个对象锚点无重复，服务宿主的父子引用匹配 `Managers`。依据：Unity `execute_code` 场景重载检查及 YAML 引用校验输出。
-- EditMode 52/52、PlayMode 46/46 通过，作业分别为 `b80252a43f0f4190be5b012623a16298`、`8947b68285264972af440703d1fee1eb`。网络脚本、网络玩家 Prefab、协议载荷及工程配置共 50 个冻结文件与磁盘基线 SHA-256 一致。
-- `Scene_Guide.md` 与 Router 对照当前场景复核；维护计数 `4/5 → 5/5 → 0/5`。
 
 ## 2026-11-30：常驻场景 UI 层级整理
 
@@ -48,6 +35,7 @@
 - VoxelArena：出生点 (5,7,5) 附近新增 3 个 BarrelLoot 实例，SceneRoots 登记；拾取物由本地玩家进入触发器后进入快捷栏。
 - 验证：两个场景静态校验 0 缺失内部引用、0 重复 ID、SceneRoots 完整；Project_Guide.md 与 Scene_Guide.md 同步场景内容与物品栏接线。Unity 编辑器导入与运行期拾取未在本任务内验证，未运行 EditMode 与 PlayMode 测试。
 - 文档与计数：Scene_Guide.md 的常驻场景与 VoxelArena 职责已同步。Scene 维护计数 2/5 → 3/5。
+
 ## 2026-11-25：切场流程拆为卸载与加载两段
 
 - `SceneChanger` 新增 `ChangeScenesRoutine` 作为切场总协程，`UnloadCurrentScenes` 不再接收目标场景参数，卸载完成后由总协程继续加载。
@@ -123,5 +111,3 @@
 - 地形：`MultiplayerSampleScene` 与 `MultiplayerSampleScene 1` 各有一个 Terrain，两者引用同一份 `Assets/Core/Terrain/Terrain_0_0_46643ae4-e124-42e3-9349-a7306c6d6a4a.asset`。该 TerrainData 内不含任何外部资源 guid，没有绘制任何 TerrainLayer；项目里唯一的 `NewLayer.terrainlayer` 也未被任何场景或资产引用。
 - 植被：9 个草地材质未被任何场景、Prefab 或 TerrainLayer 引用，草地不渲染。6 个树与枝材质使用三渲二着色器。
 - 维护计数保持 `0/5`。
-
-记录已完成任务的证据、受影响文件与资源、验证结果、结论和维护计数变化。

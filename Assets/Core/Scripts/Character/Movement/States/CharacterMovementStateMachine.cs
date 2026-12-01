@@ -1,12 +1,12 @@
 using System;
-using Core.Scripts.StateMachine;
+using Core.Scripts.StateMachine.Core.Scripts.Character.StateMachine;
 
 namespace Core.Scripts.Character.Movement.States
 {
     /// <summary>
     /// 角色运动状态机对外使用的离散状态。
-    /// 这五个值是网络协议的一部分；分层结构新增的根、地面、空中三个父状态只参与转换解析，
-    /// 不进入本枚举，因此网络线格式与分层前保持一致。
+    /// 这五个值是网络协议的一部分；根、地面、空中三个父状态只参与转换解析，
+    /// 不进入本枚举，网络线格式只包含这五个数值。
     /// </summary>
     public enum CharacterMovementStateId : byte
     {

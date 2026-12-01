@@ -138,7 +138,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         {
             // 变体是平台自己创建的临时网格，清空时必须逐个释放。
             foreach (Dictionary<int, Mesh> variants in meshVariants.Values)
-                foreach (Mesh mesh in variants.Values) VoxelPlatformRenderer.Release(mesh);
+                foreach (Mesh mesh in variants.Values) VoxelPlatformResources.Release(mesh);
             meshVariants.Clear();
         }
     }

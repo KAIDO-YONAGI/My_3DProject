@@ -10,9 +10,9 @@ namespace Core.Scripts.VoxelPlatform
     /// 世界破坏由 VoxelPlatformDestruction 统一结算。
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent]
-    public class VoxelPlatformRenderer : MonoBehaviour
+    public class VoxelPlatformRenderer : MonoBehaviour, ISerializationCallbackReceiver
     {
-        // 三个根节点由平台自己创建和维护；序列化是为了烘焙后仍能直接引用同一批对象。
+        // 序列化节点用于烘焙持久化；运行期间由资源对象维护当前引用。
         [SerializeField, HideInInspector] private Transform surfaceRoot;
         [SerializeField, HideInInspector] private Transform collisionRoot;
         [SerializeField, HideInInspector] private Transform fragmentRoot;
@@ -21,14 +21,18 @@ namespace Core.Scripts.VoxelPlatform
         [SerializeField, HideInInspector] private List<VoxelPlatformBakedChunk> bakedChunks = new ();
 
         private VoxelPlatformRuntime runtime;
+        private VoxelPlatformResources resources;
         private float nextRefresh;
-        // 运行资源按需创建；破坏服务在同一程序集内直接使用该运行状态，不经过转发 API。
+        // 运行资源按需创建；破坏结算组件在同一程序集内直接使用该运行状态，不经过转发 API。
         /// <summary>按需创建并返回此平台唯一的运行状态对象。</summary>
-        public VoxelPlatformRuntime Runtime => runtime ??= new VoxelPlatformRuntime(this);
+        public VoxelPlatformRuntime Runtime => runtime ??= new VoxelPlatformRuntime(Resources, bakedBlocks, bakedChunks);
 
-        public Transform SurfaceRoot { get => surfaceRoot; set => surfaceRoot = value; }
-        public Transform CollisionRoot { get => collisionRoot; set => collisionRoot = value; }
-        public Transform FragmentRoot { get => fragmentRoot; set => fragmentRoot = value; }
+        private VoxelPlatformResources Resources => resources ??= new VoxelPlatformResources(
+            transform, surfaceRoot, collisionRoot, fragmentRoot);
+
+        public Transform SurfaceRoot => resources != null ? resources.SurfaceRoot : surfaceRoot;
+        public Transform CollisionRoot => resources != null ? resources.CollisionRoot : collisionRoot;
+        public Transform FragmentRoot => resources != null ? resources.FragmentRoot : fragmentRoot;
         public List<VoxelPlatformBakedBlock> BakedBlocks => bakedBlocks;
         public List<VoxelPlatformBakedChunk> BakedChunks => bakedChunks;
 
@@ -37,8 +41,8 @@ namespace Core.Scripts.VoxelPlatform
         public int SurfaceRendererCount => runtime?.Meshes.SurfaceRendererCount ?? 0;
         public int CollisionColliderCount => runtime?.Meshes.CollisionColliderCount ?? 0;
         // 三样缺任一项都不能算完整烘焙数据，此时只能退回从源几何重建。
-        public bool HasBakedSurface => surfaceRoot && bakedBlocks.Count > 0 && bakedChunks.Count > 0;
-        public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(this);
+        public bool HasBakedSurface => SurfaceRoot && bakedBlocks.Count > 0 && bakedChunks.Count > 0;
+        public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(transform);
 
         /// <summary>启用平台，并在适用时加载烘焙表面。</summary>
         private void OnEnable()
@@ -72,16 +76,28 @@ namespace Core.Scripts.VoxelPlatform
         public void UseBakedSurface()
         {
             Runtime.UseBakedSurface();
+            CaptureResourceRoots();
             // 重置轮询计时，避免加载完成后立刻又跑一次全量检查。
             nextRefresh = Time.unscaledTime + VoxelPlatformManager.ResolveSettings().SourceRefreshInterval;
         }
 
 #if UNITY_EDITOR
         /// <summary>在编辑器中把当前源布局烘焙为表面和分块碰撞网格。</summary>
-        public Mesh[] Bake()
+        public Mesh[] Bake() => BakeWithSources(null);
+
+        /// <summary>烘焙当前平台，并返回成功采集的源对象供编辑器保存入口剥离。</summary>
+        public Mesh[] BakeWithSources(List<GameObject> sourceObjects)
         {
             // 只在编辑器暴露：烘焙要写资产和序列化字段，运行时代码不参与。
-            return VoxelPlatformBaking.Bake(this, Runtime);
+            try
+            {
+                return VoxelPlatformBaking.Bake(Runtime, sourceObjects);
+            }
+            finally
+            {
+                // 烘焙生成的节点在保存场景或 Prefab 前回写到原序列化字段。
+                CaptureResourceRoots();
+            }
         }
 #endif
 
@@ -90,7 +106,14 @@ namespace Core.Scripts.VoxelPlatform
         public void Rebuild()
         {
             // 同一个入口服务两种来源：编辑布局从源几何重收集，运行资源则重新加载烘焙状态。
-            Runtime.Rebuild();
+            try
+            {
+                Runtime.Rebuild();
+            }
+            finally
+            {
+                CaptureResourceRoots();
+            }
         }
 
         /// <summary>返回是否找到方块，重复设置相同状态也返回成功。</summary>
@@ -100,25 +123,21 @@ namespace Core.Scripts.VoxelPlatform
             return Runtime.SetBlockActive(localPosition, active);
         }
 
-        /// <summary>创建归属此平台且初始关闭的运行对象根节点。</summary>
-        public Transform CreateRoot(string name)
+        /// <summary>把当前生成节点同步到组件的烘焙持久化引用。</summary>
+        private void CaptureResourceRoots()
         {
-            // 运行生成物由平台管理；烘焙时再将需要持久化的对象改为可保存。
-            var group = new GameObject(name);
-            group.transform.SetParent(transform, false);
-            group.hideFlags = HideFlags.DontSave;
-            // 先保持关闭，等内部对象挂接完毕再整体启用，中途不出现空容器。
-            group.SetActive(false);
-            return group.transform;
+            if (resources == null) return;
+            surfaceRoot = resources.SurfaceRoot;
+            collisionRoot = resources.CollisionRoot;
+            fragmentRoot = resources.FragmentRoot;
         }
 
-        /// <summary>按播放状态选择延迟销毁或立即销毁 Unity 运行对象。</summary>
-        public static void Release(Object value)
+        /// <summary>保存资源对象当前持有的表面、碰撞与碎块根节点引用。</summary>
+        public void OnBeforeSerialize() => CaptureResourceRoots();
+
+        /// <summary>反序列化字段直接作为资源对象的初始引用。</summary>
+        public void OnAfterDeserialize()
         {
-            if (!value) return;
-            // 编辑模式的 Destroy 要等到帧末且对非播放对象无效，只能用 DestroyImmediate。
-            if (Application.isPlaying) Destroy(value);
-            else DestroyImmediate(value);
         }
     }
 }

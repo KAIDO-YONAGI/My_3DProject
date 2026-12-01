@@ -135,21 +135,21 @@ namespace Core.Scripts.Networking.CharacterPresentation
             bool networkMode = IsNetworkPresentationActive();
             if (networkPresentationMode == networkMode)
             {
-                return; //状态没变就不往下走
+                return;
             }
 
             networkPresentationMode = networkMode;
             ApplyPresentationMode(networkMode);
         }
 
-        /// <summary>检查角色编号是否配置了完整角色 Prefab，供客户端请求和服务器校验使用。</summary>
+        /// <summary>校验角色编号是否配置了完整角色 Prefab，供客户端请求和服务器校验使用。</summary>
         public bool IsValidCharacterId(int requestedCharacterId)
         {
             return requestedCharacterId >= 0
                    && requestedCharacterId < characters.Length;
         }
 
-        /// <summary>校验角色条目，返回远程角色表现的 Prefab。</summary>
+        /// <summary>校验角色条目，返回该编号对应的完整角色 Prefab。</summary>
         public bool TryGetCharacterPrefab(int requestedCharacterId, out GameObject characterPrefab)
         {
             if (IsValidCharacterId(requestedCharacterId))
@@ -293,8 +293,8 @@ namespace Core.Scripts.Networking.CharacterPresentation
             SetStandaloneCameraEnabled(standaloneEnabled);
         }
 
-        // 包含停用对象一起查找，按表现模式切换整个单机角色的激活状态。
-        // 角色现由场景序列化引用提供，停用后仍可直接访问，不再执行全局查找。
+        // 按表现模式切换整个单机角色的激活状态。
+        // 角色由场景序列化引用提供，停用后仍可直接访问。
         private void SetStandalonePlayerEnabled(bool state)
         {
             if (standalonePlayer.activeSelf != state)
@@ -303,8 +303,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
             }
         }
 
-        // 通过父级 NetworkIdentity 识别网络表现，相机模式切换作用于场景单机组件。
-        // 单机组件现由场景显式引用区分，不再扫描场景或查询父级身份。
+        // 相机模式切换作用于场景显式引用的单机相机组件。
         private void SetStandaloneCameraEnabled(bool state)
         {
             foreach (UnityEngine.Camera characterCamera in standaloneCameras)

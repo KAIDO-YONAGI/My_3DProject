@@ -1,3 +1,4 @@
+using Core.Scripts.Character.Input;
 using UnityEngine;
 
 namespace Core.Scripts.Camera
@@ -5,14 +6,14 @@ namespace Core.Scripts.Camera
     /// <summary>
     /// 独立处理第三人称镜头的环绕、缩放、角色朝向和障碍物避让。
     /// 它只读取跟随目标的位置，不读取 CharacterMotor 的速度，因此角色加减速不会改变镜头距离。
-    /// 可配置字段按运行期能否生效分组，结论写在 Header 上（运行时可改 / 运行时不可改），Tooltip 只描述字段作用。
+    /// 可配置字段按作用分为目标、环绕、角色朝向与避让四组，Header 只写组名，Tooltip 描述字段作用与生效条件。
     /// </summary>
     public class ThirdPersonCamera : MonoBehaviour
     {
         [Header("目标")]
         // target 通常是挂载 PlayerCharacterController 的角色根节点。
         [Tooltip(
-            "相机跟随的目标根节点，通常是挂载 PlayerCharacterController 的网络根。焦点会立即切到新目标、镜头位置随之跳变；切换玩家由 NetworkCharacterManager 通过 SetTarget 完成。")]
+            "相机跟随的目标根节点，通常是挂载 PlayerCharacterController 的网络根。焦点会立即切到新目标、镜头位置随之跳变；切换玩家由角色表现装配调用 SetTarget 完成。")]
         [SerializeField]
         private Transform target;
 
@@ -79,59 +80,53 @@ namespace Core.Scripts.Camera
         [Tooltip("参与镜头避让的层，未勾选的层不会阻挡镜头。")] [SerializeField]
         private LayerMask collisionLayers = ~0;
 
-        // 服务随组件实例保存，停用保留状态，销毁时释放输入资源。
-        private CameraService service;
+        /// <summary>本相机独立的输入读取器，动作表在首次读取时创建。</summary>
+        private readonly CharacterInputReader input = new();
+        /// <summary>本相机的轨道角度、世界旋转与相对焦点偏移。</summary>
+        private readonly CameraOrbitState orbit = new();
+        /// <summary>本相机的光标锁定状态与全局光标所有权入口。</summary>
+        private readonly CameraCursorController cursor = new();
+        /// <summary>本相机的障碍避让器及可复用命中缓冲。</summary>
+        private readonly CameraCollisionResolver collision = new();
+        /// <summary>组件是否执行过 Start，用于控制重新启用时的初始化。</summary>
+        private bool started;
+        /// <summary>相机轨道与光标是否已初始化，暂停时清除。</summary>
+        private bool initialized;
 
-        /// <summary>相机当前跟随的目标根节点。</summary>
-        public Transform Target => target;
-        /// <summary>观察焦点相对目标原点的偏移。</summary>
-        public Vector3 TargetOffset => targetOffset;
-        /// <summary>用户期望的镜头距离，由缩放输入同步写回。</summary>
-        public float Distance
-        {
-            get => distance;
-            set => distance = value;
-        }
-        /// <summary>用户缩放距离的下限，碰撞避让允许进一步缩短实际距离。</summary>
-        public float MinDistance => minDistance;
-        /// <summary>用户缩放距离的上限。</summary>
-        public float MaxDistance => maxDistance;
-        /// <summary>鼠标视角输入的灵敏度。</summary>
-        public float Sensitivity => sensitivity;
-        /// <summary>滚轮缩放速度。</summary>
-        public float ScrollSpeed => scrollSpeed;
-        /// <summary>轨道俯角的下限。</summary>
-        public float MinPitch => minPitch;
-        /// <summary>轨道俯角的上限。</summary>
-        public float MaxPitch => maxPitch;
-        /// <summary>镜头位置偏移与世界旋转的追随速率。</summary>
-        public float SmoothSpeed => smoothSpeed;
-        /// <summary>初始化及重新捕获时采用的光标锁定配置。</summary>
-        public bool LockCursor => lockCursor;
-        /// <summary>存在移动输入时是否把目标转向轨道水平朝向。</summary>
-        public bool RotateTarget => rotateTarget;
-        /// <summary>目标朝向纠正的指数收敛速率。</summary>
-        public float TargetRotateSmooth => targetRotateSmooth;
-        /// <summary>目标朝向纠正的最大角速度。</summary>
-        public float TargetRotateSpeed => targetRotateSpeed;
-        /// <summary>镜头相对目标原点的期望最低高度。</summary>
-        public float MinHeightY => minHeightY;
-        /// <summary>镜头障碍避让的球形检测半径。</summary>
-        public float CollisionRadius => collisionRadius;
-        /// <summary>参与镜头障碍避让的物理层。</summary>
-        public LayerMask CollisionLayers => collisionLayers;
-
-        // 首次回调创建本相机服务，后续回调复用同一服务实例。
-        private CameraService Service => service ??= new(this);
-
+        /// <summary>记录组件的 Start 状态，并按当前目标初始化轨道与光标。</summary>
         private void Start()
         {
-            Service.Start();
+            started = true;
+            if (target == null)
+            {
+#if UNITY_EDITOR
+                Debug.LogWarning($"{name} 的相机没有指定跟随目标。", this);
+#endif
+            }
+
+            Initialize();
         }
 
+        /// <summary>组件已执行 Start 时，按当前配置恢复轨道与光标。</summary>
         private void OnEnable()
         {
-            Service.OnEnable();
+            if (started)
+            {
+                Initialize();
+            }
+        }
+
+        /// <summary>目标有效时，以相机世界姿态建立轨道偏移并应用光标配置。</summary>
+        private void Initialize()
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            orbit.Initialize(transform.position, transform.rotation, target.position + targetOffset);
+            cursor.Begin(lockCursor);
+            initialized = true;
         }
 
         /// <summary>
@@ -147,26 +142,79 @@ namespace Core.Scripts.Camera
             target = newTarget;
         }
 
+        /// <summary>在角色完成 Update 位移后同步处理输入、目标朝向、避让与镜头姿态。</summary>
         private void LateUpdate()
         {
-            Service.LateUpdate();
-        }
-
-        private void OnDisable()
-        {
-            if (service != null)
+            if (target == null)
             {
-                service.OnDisable();
+                if (initialized)
+                {
+                    Suspend();
+                }
+
+                return;
             }
+
+            if (!initialized)
+            {
+                Initialize();
+            }
+
+            // 角色完成 Update 位移后再计算镜头，保证焦点使用本帧最终位置。
+            cursor.Tick(input, lockCursor, Application.isFocused);
+            ReadOrbitInput();
+
+            float deltaTime = Time.deltaTime;
+            if (rotateTarget && input.HasMoveInput())
+            {
+                target.rotation = CameraRotationMath.AlignTarget(
+                    target.rotation, orbit.Yaw, targetRotateSmooth, targetRotateSpeed, deltaTime);
+            }
+
+            UpdateTransform(deltaTime);
         }
 
+        /// <summary>暂停相机并释放活动资源，保留本相机状态。</summary>
+        private void OnDisable() => Suspend();
+
+        /// <summary>交还光标、释放输入，并清除相机初始化状态。</summary>
+        private void Suspend()
+        {
+            cursor.Release();
+            input.Dispose();
+            initialized = false;
+        }
+
+        /// <summary>释放本相机的输入资源。</summary>
         private void OnDestroy()
         {
-            if (service != null)
+            // 生成的包装类在终结时会断言动作表仍然启用，必须显式释放输入资源。
+            input.Dispose();
+        }
+
+        /// <summary>按光标状态读取视角与缩放输入，并同步写回期望距离。</summary>
+        private void ReadOrbitInput()
+        {
+            // Alt 按住期间相机完全不响应鼠标：转动和缩放都让给 UI 或编辑器。
+            Vector2 look = cursor.IsLocked && !cursor.FreeCursorHeld && !cursor.SkipLookThisFrame
+                ? input.ReadLook()
+                : Vector2.zero;
+            orbit.ApplyLook(look, sensitivity, minPitch, maxPitch);
+
+            if (!cursor.FreeCursorHeld)
             {
-                service.OnDestroy();
-                service = null;
+                distance = Mathf.Clamp(distance - input.ReadZoom() * scrollSpeed, minDistance, maxDistance);
             }
+        }
+
+        /// <summary>推进相对焦点偏移，解析最终候选路径避让并写入相机世界姿态。</summary>
+        private void UpdateTransform(float deltaTime)
+        {
+            Vector3 focus = target.position + targetOffset;
+            Vector3 candidate = orbit.Advance(distance, minHeightY - targetOffset.y, smoothSpeed, deltaTime);
+            Vector3 resolved = collision.Resolve(focus, candidate, target, collisionRadius, collisionLayers);
+            orbit.CommitOffset(candidate, resolved);
+            transform.SetPositionAndRotation(focus + resolved, orbit.WorldRotation);
         }
     }
 }

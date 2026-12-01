@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Core.Scripts.StateMachine
+namespace Core.Scripts.StateMachine.Core.Scripts.Character.StateMachine
 {
     /// <summary>
     /// 同步分层状态机。

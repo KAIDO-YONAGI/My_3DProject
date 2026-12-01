@@ -13,7 +13,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
         private readonly int poolCapacity;
 
-        private readonly VoxelPlatformRenderer owner;
+        private readonly VoxelPlatformResources resources;
         private readonly VoxelPlatformBlockTable blocks;
         // 几何缓存按平台共享，同一分块重建时能直接命中已生成的变体。
         private readonly VoxelPlatformGeometry geometry = new();
@@ -40,20 +40,20 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         public int CollisionColliderCount => Collisions.ColliderCount;
 
         /// <summary>绑定平台与方块表，并创建对应的碰撞构建器。</summary>
-        public VoxelPlatformMeshBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformMeshBuilder(VoxelPlatformResources resources, VoxelPlatformBlockTable blocks)
         {
-            this.owner = owner;
+            this.resources = resources;
             this.blocks = blocks;
             poolCapacity = VoxelPlatformManager.ResolveSettings().SurfacePoolCapacity;
-            Collisions = new VoxelPlatformCollisionBuilder(owner, blocks);
+            Collisions = new VoxelPlatformCollisionBuilder(resources, blocks);
         }
 
         /// <summary>创建并启用表面与碰撞根节点。</summary>
         public void ActivateRoots()
         {
             // 根节点首次使用时才创建，平台之间不共享同一批子对象。
-            if (!owner.SurfaceRoot) owner.SurfaceRoot = owner.CreateRoot("CombinedSurface");
-            owner.SurfaceRoot.gameObject.SetActive(true);
+            resources.EnsureSurfaceRoot();
+            resources.SurfaceRoot.gameObject.SetActive(true);
             // 表面与碰撞必须同步启用，只开一半会出现看得见站不上或相反的情况。
             Collisions.ActivateRoot();
         }
@@ -142,7 +142,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 child.name = mesh.name;
                 // 生成物随平台销毁，不被场景或 Prefab 保存。
                 child.hideFlags = HideFlags.DontSave;
-                child.transform.SetParent(owner.SurfaceRoot, false);
+                child.transform.SetParent(resources.SurfaceRoot, false);
                 child.SetActive(true);
 
                 // 同材质组沿用代表方块的渲染配置，布局内应保持该配置一致。
@@ -221,7 +221,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             if (!surface) return;
             if (surfacePool.Count >= poolCapacity)
             {
-                VoxelPlatformRenderer.Release(surface);
+                VoxelPlatformResources.Release(surface);
                 return;
             }
             // 池里的占位对象不再持有渲染资源，网格与材质由下一轮重建重新赋值。
@@ -236,7 +236,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             if (!mesh) return;
             if (meshPool.Count >= poolCapacity)
             {
-                VoxelPlatformRenderer.Release(mesh);
+                VoxelPlatformResources.Release(mesh);
                 return;
             }
             meshPool.Push(mesh);
@@ -245,8 +245,8 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         /// <summary>销毁池里没有被复用的对象与网格。</summary>
         private void FlushPools()
         {
-            while (surfacePool.Count > 0) VoxelPlatformRenderer.Release(surfacePool.Pop());
-            while (meshPool.Count > 0) VoxelPlatformRenderer.Release(meshPool.Pop());
+            while (surfacePool.Count > 0) VoxelPlatformResources.Release(surfacePool.Pop());
+            while (meshPool.Count > 0) VoxelPlatformResources.Release(meshPool.Pop());
         }
 
         /// <summary>停用并回收一个 chunk 的旧表面。</summary>
@@ -287,7 +287,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             RenderedTriangleCount = 0;
             SurfaceRendererCount = 0;
             // 根节点关闭，场景层级里不留空容器。
-            if (owner.SurfaceRoot) owner.SurfaceRoot.gameObject.SetActive(false);
+            if (resources.SurfaceRoot) resources.SurfaceRoot.gameObject.SetActive(false);
         }
 
 #if UNITY_EDITOR
@@ -308,7 +308,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         public void EndBake()
         {
             // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
-            while (bakeSurfacePool.Count > 0) VoxelPlatformRenderer.Release(bakeSurfacePool.Dequeue());
+            while (bakeSurfacePool.Count > 0) VoxelPlatformResources.Release(bakeSurfacePool.Dequeue());
             bakeSurfacePool = null;
             Collisions.EndBake();
         }

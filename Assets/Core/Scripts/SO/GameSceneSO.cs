@@ -7,10 +7,10 @@ using UnityEngine;
 
 namespace Core.Scripts.SO
 {
-    /// <summary>保存场景资源、场景类型、初始位置及用于存档匹配的稳定标识。</summary>
+    /// <summary>保存场景资源、场景类型与初始位置。</summary>
     [CreateAssetMenu(fileName = "GameSceneSO", menuName = "GameSceneSO/SceneSO", order = 0)]
     public class GameSceneSO : ScriptableObject {
-        // 注意：这不是存档键。ID 由 OnValidate 生成且不落盘，跨会话/打包会变，不要用它索引存档。
+        // 场景资产的唯一标识：OnValidate 在为空时生成，并作为序列化字段保存在资产中。
         public string ID;
 
 #if UNITY_EDITOR

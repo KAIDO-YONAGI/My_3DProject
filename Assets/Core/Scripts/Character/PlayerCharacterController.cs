@@ -4,7 +4,7 @@ using Core.Scripts.Character.Movement;
 using Mirror;
 using UnityEngine;
 
-namespace Core.Scripts.Character.Control
+namespace Core.Scripts.Character
 {
     /// <summary>
     /// 角色控制器的 Unity 生命周期入口。

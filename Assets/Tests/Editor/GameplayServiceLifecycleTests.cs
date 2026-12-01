@@ -63,17 +63,16 @@ public class GameplayServiceLifecycleTests
     public void CreatingAttackAndUnstartedCameraDoesNotAllocateInputActions()
     {
         Component attack = CreateAttack("LazyAttack");
-        object attackInput = Field(Field(attack, "service"), "input");
+        object attackInput = Field(attack, "input");
         GameObject cameraObject = CreateObject("UnstartedCamera");
         Component camera = cameraObject.AddComponent(RuntimeType("Core.Scripts.Camera.ThirdPersonCamera"));
         Invoke(camera, "OnEnable");
-        object cameraService = Field(camera, "service");
-        object cameraInput = Field(cameraService, "input");
+        object cameraInput = Field(camera, "input");
 
         Assert.That(Field(attackInput, "controls"), Is.Null);
         Assert.That(Field(cameraInput, "controls"), Is.Null);
-        Assert.That(Field(cameraService, "started"), Is.False);
-        Assert.That(Field(cameraService, "initialized"), Is.False);
+        Assert.That(Field(camera, "started"), Is.False);
+        Assert.That(Field(camera, "initialized"), Is.False);
         Invoke(attack, "Update");
         Assert.That(Field(attackInput, "controls"), Is.Null, "拒绝状态在读取输入前终止攻击流程。");
         Invoke(camera, "OnDisable");
@@ -110,7 +109,7 @@ public class GameplayServiceLifecycleTests
         return asset;
     }
 
-    private static bool Rejected(Component attack) => (bool)Field(Field(attack, "service"), "attackRejected");
+    private static bool Rejected(Component attack) => (bool)Field(attack, "attackRejected");
     private static void Raise(ScriptableObject asset) => Invoke(asset, "OnEventRaised");
     private static object Field(object target, string name)
     {

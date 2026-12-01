@@ -2,7 +2,7 @@
 
 文档 ID：`PROJ-OVERVIEW`
 状态：`Active`
-最后核验：`2026-10-20`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -49,23 +49,24 @@ InitialScene
 ## 当前工程入口
 
 - `Assets/Core/Scenes/InitialScene.unity`：构建入口，加载常驻场景。
-- `Assets/Core/Scenes/PersistentScene.unity`：常驻管理层，包含场景切换、网络管理、角色表现管理、单机角色和两个网络出生点。
-- `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`：玩法环境，提供地形、碰撞和光照。
-- `Assets/Core/Prefabs/NetworkManager.prefab`：Mirror、KCP、HUD 和自动连接配置。
+- `Assets/Core/Scenes/PersistentScene.unity`：常驻管理层，包含场景切换、网络管理、角色表现管理与单机角色。
+- `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`：玩法环境，提供地形、碰撞、光照和两个网络出生点。
 - `Assets/Core/Prefabs/NetworkPlayer.prefab`：玩家网络根，承载网络身份、同步、物理控制器和角色编号同步。
 - `Assets/Core/Prefabs/Characters/`：每个角色一份完整 Prefab，包含模型、动画、相机和角色组件。
 - `Assets/Core/Animations/Characters/`：每个角色一份 `AnimatorOverrideController`，替换共用动画逻辑中的片段。
-- `Assets/Core/Models/Resources/CharacterLocomotion.controller`：共用 Animator 混合树、参数和跳跃转换。
+- `Assets/Materials/Models/Resources/CharacterLocomotion.controller`：共用 Animator 混合树、参数和跳跃转换。
 - `Assets/Core/Scripts/Networking/`：自动连接、角色编号同步和角色表现装配。
 - `Assets/Core/Scripts/Character/`：输入、移动、重力与动画数据流。
 - `Assets/Core/Scripts/Camera/`：第三人称相机轨道、光标、避让与转向数学。
-- `Assets/Core/Scripts/Scene/`：场景加载链路、常驻场景注册、时间管理、传送与体素平台。
+- `Assets/Core/Scripts/Scene/`：场景加载链路、常驻场景注册、时间管理、传送与漂浮标牌。
+- `Assets/Core/Scripts/VoxelPlatform/`：平台注册、平台运行状态、烘焙、碰撞、破坏、碎块与渲染。
 - `Assets/Core/Scripts/UI/`：画布管理器、焦点栈与按钮。
 - `Assets/Core/Scripts/Audio/`：音频配置资产类型、播放器对象池与触发器。
-- `Assets/Core/Scripts/SO/`：场景数据与事件通道的 ScriptableObject 类型。
-- `Assets/Core/Scripts/Common/`：单例基类与通用枚举，包括攻击表现类型。
+- `Assets/Core/Scripts/Inventory/`：道具、背包槽位与拾取。
+- `Assets/Core/Scripts/SO/`：场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型。
+- `Assets/Core/Scripts/Common/`：单例基类与通用枚举。
 - `Assets/Plugins/Mirror/`：Mirror 96.11.2 与 KCP 源码。
-- `Assets/Plugins/DynamicBone/`：骨骼跟随（发辫等）的第三方实现。
+- `Assets/Plugins/DynamicBone/`：骨骼跟随的第三方实现。
 - `D:/Unity/Releases/3D_MultiplayerGame/`：客户端与专用服务器构建输出根目录。
 - 单例访问、序列化引用校验与空值分类约定：`Architecture/Composition/Composition_Guide.md`。
 
@@ -76,35 +77,41 @@ InitialScene
 ```text
 Assets/Core/Scripts/
 ├─ Audio/                  AudioPlayerManager、AudioPlayer、AudioConfigSO、AudioTriggerManager
-├─ Camera/                 ThirdPersonCamera、CameraCursorController、CameraOrbitState、CameraRotationMath、CameraCollisionResolver
-├─ Character/
-│  ├─ Control/             PlayerCharacterController
-│  ├─ Input/               CharacterInputReader、CharacterInput
+├─ Camera/                 ThirdPersonCamera、CameraOrbitState、CameraCursorController、CameraCollisionResolver、CameraRotationMath
+├─ Character/              PlayerCharacterController、PlayerSpawnPointReceiver、GameplayModule
+│  ├─ Animation/           CharacterAnimator、CharacterMotion、CharacterMotionSnapshot
+│  ├─ Input/               CharacterInput、CharacterInputReader
+│  ├─ Interactions/        Attack、AttackNetworkBridge
 │  ├─ Movement/            CharacterMotor、CharacterMovementSettings
 │  │  └─ States/           CharacterMovementStateMachine、CharacterMovementStates
-│  ├─ Animation/           CharacterAnimator、CharacterMotion、方向与跳跃动画配置
-│  ├─ Interactions/        Attack
-│  └─ Presentation/        CharacterBoneFollower、CharacterVisual
-├─ Common/                 YSingleton、CommonEnums（含 AttackType）
+│  ├─ Presentation/        CharacterBoneFollower、CharacterVisual
+│  ├─ StateMachine/        HierarchicalState、HierarchicalStateMachine
+│  └─ Stats/               StatsManager、HealthController、PlayerStatsModel
+├─ Common/                 YSingleton、CommonEnums
+├─ Inventory/              InventoryManager、InventorySlot、Loot
 ├─ Networking/
 │  ├─ Connection/            AutoStartClient、NetworkSpawnManager
 │  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、NetworkDestructionManager
 │  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService
-├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager、Teleport、FloatingSignboard
-│  └─ VoxelPlatform/       平台注册、平台数据、运行时状态、烘焙、碰撞、破坏、碎块与渲染
-├─ SO/                     GameSceneSO、SceneLoadEventSO、SceneLoadedEventSO、ToggleCanvasEventSO、VoidEventSO、FeedbackEventSO、DestructionEventSO、PlatformRegisterEventSO
-├─ StateMachine/           HierarchicalState、HierarchicalStateMachine
-└─ UI/                     UIManager、CanvasFocusStack、ICanvasManager、CharacterSelectButton、ButtonSceneToggler、RetryButton、ESCButton
-   └─ SystemCanvasManagers/ ESCMenuManager、GameOverCanvasManager、ExitManager
+├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager、Teleport、FloatingSignboard、DeathTrigger
+├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
+├─ UI/                     ICanvasManager、UIManager 与画布管理器、按钮组件
+└─ VoxelPlatform/          VoxelPlatformRenderer、VoxelPlatformRuntime、VoxelPlatformResources、VoxelPlatformManager、VoxelPlatformRegister
+   ├─ Baking/              VoxelPlatformBaking、VoxelPlatformSourceSync、VoxelPlatformBakeExclusion
+   ├─ Collision/           VoxelPlatformCollisionBuilder
+   ├─ Data/                VoxelPlatformBlockTable、VoxelPlatformData
+   ├─ Destruction/         VoxelPlatformDestruction、VoxelPlatformDestructionTargeting、VoxelPlatformDestructionTrigger、VoxelPlatformDestructionVolume
+   ├─ Fragments/           VoxelPlatformFragments、FragmentBurst
+   └─ Rendering/           VoxelPlatformMeshBuilder、VoxelPlatformGeometry、VoxelPlatformCombineBuffer
 ```
 
-五个运动状态是独立类，集中在 `CharacterMovementStates.cs`；枚举、上下文和状态机基础结构集中在 `CharacterMovementStateMachine.cs`。
+五个运动状态是独立类，集中在 `CharacterMovementStates.cs`；状态标识、上下文、状态节点基类与状态机包装集中在 `CharacterMovementStateMachine.cs`，分层状态机框架位于 `Character/StateMachine/`。
 
 | 模块 | 实际代码或资源边界 | 当前职责 |
 |---|---|---|
 | `Character` | `Assets/Core/Scripts/Character/`、`Assets/Core/Scripts/Camera/`、`Assets/Core/Input/`、角色 Prefab | 输入、移动、重力、动画、本地视角和骨骼表现 |
 | `Multiplayer` | `Assets/Core/Scripts/Networking/`、Mirror 组件、服务器构建 | 自动连接、玩家身份、角色编号、表现装配、同步协议和专用服务器 |
-| `Scene` | `Assets/Core/Scenes/`、`Assets/Core/SO/`、`Assets/Core/Scripts/Scene/` | 场景引导、常驻层、玩法层、加载链路和表现模式切换 |
+| `Scene` | `Assets/Core/Scenes/`、`Assets/Core/SO/`、`Assets/Core/Scripts/Scene/`、`Assets/Core/Scripts/VoxelPlatform/` | 场景引导、常驻层、玩法层、加载链路、表现模式切换和体素平台 |
 | `Project` | `ProjectSettings/`、`Packages/`、Prefab、Addressables 配置 | Unity 配置、包依赖、资产布局、组件序列化和构建产物 |
 | `Workflow` | `Y_MultipleAgentWorkflow/` | 权威文档路由、功能域租约和维护规则 |
 
@@ -130,7 +137,7 @@ Assets/Core/Scripts/
 
 - Transport 为 `kcp2k.KcpTransport`，使用 UDP `7777`。
 - Mirror 的 `onlineScene` 为空，玩法场景由 `SceneChanger` 加载。
-- `autoCreatePlayer=true`，出生点选择模式为 `Random`。
+- `autoCreatePlayer=true`，出生点选择模式为 `Random`，出生点位于玩法场景。
 - `NetworkTransformReliable.SyncDirection=ClientToServer`。
 - `CharacterIdSync` 使用 `SyncVar characterId` 和 `Command CmdSetCharacter`。
 - `AutoStartClient` 连接 `127.0.0.1`，断开后每 3 秒重试。

@@ -1,3 +1,5 @@
+using Core.Scripts.Character.Input;
+using Core.Scripts.Common;
 using Core.Scripts.SO;
 using Core.Scripts.VoxelPlatform.Destruction;
 using UnityEngine;
@@ -7,7 +9,7 @@ namespace Core.Scripts.Character.Interactions
     /// <summary>
     /// 准心交互入口：读取攻击输入，沿相机朝向提交射线破坏并返回命中结果。
     /// 光标锁定时鼠标坐标恒定在屏幕中心，射线方向因此取相机朝向。
-    /// 组件提供绑定与 Unity 回调，具体执行由攻击服务承担。
+    /// 组件持有本实例的输入、拒绝状态与事件订阅，网络身份查询由桥接器承担。
     /// </summary>
     [DisallowMultipleComponent]
     public class Attack : MonoBehaviour
@@ -29,27 +31,20 @@ namespace Core.Scripts.Character.Interactions
 
         [SerializeField] private DestructionEventSO destructionEventSO;
 
-        private AttackService service;
-
-        /// <summary>攻击射线的位置与朝向参考，由服务在结算时读取。</summary>
-        public Transform AimSource { get => aimSource; set => aimSource = value; }
-        /// <summary>攻击所属的玩家根，用于身份判断、距离补偿与排除自身。</summary>
-        public Transform PlayerRoot { get => playerRoot; set => playerRoot = value; }
-        /// <summary>有效命中后供本地特效和音效订阅的表现事件。</summary>
-        public DestructionEventSO DestructionEvent => destructionEventSO;
-        /// <summary>允许本实例攻击的开局事件。</summary>
-        public VoidEventSO GameStartEvent => gameStartEventSO;
-        /// <summary>恢复本实例攻击拒绝状态的重试事件。</summary>
-        public VoidEventSO RetryEvent => retryEventSO;
-
-        // 服务随组件实例保存，输入与拒绝状态由服务管理。
-        private AttackService Service => service ??= new(this);
+        // 输入对象持有 Input System 资源，动作表在首次读取输入时创建。
+        private readonly CharacterInputReader input = new();
+        /// <summary>本实例的网络身份与本地玩家组件缓存。</summary>
+        private readonly AttackNetworkBridge network = new();
+        // 拒绝标志置位期间不读攻击输入，也不发射线；开局事件解除拒绝，重试事件恢复拒绝。
+        private bool attackRejected = true;
 
         /// <summary>检查事件引用并解析射线参考，用于计算射线距离和排除自身。</summary>
         private void Awake()
         {
             ValidateReferences();
-            Service.Initialize();
+            if (playerRoot == null) playerRoot = transform.root;
+            if (aimSource == null) aimSource = transform;
+            network.Bind(playerRoot);
         }
 
         /// <summary>由 GameplayModule 在组装完成后绑定玩家根与射线参考。</summary>
@@ -57,7 +52,9 @@ namespace Core.Scripts.Character.Interactions
         /// <param name="targetAimSource">攻击射线参考，非空时覆盖序列化值。</param>
         public void Bind(Transform targetPlayerRoot, Transform targetAimSource)
         {
-            Service.Bind(targetPlayerRoot, targetAimSource);
+            if (targetPlayerRoot != null) playerRoot = targetPlayerRoot;
+            if (targetAimSource != null) aimSource = targetAimSource;
+            network.Bind(playerRoot);
         }
 
         // 必填引用只校验一次：缺失时按字段名断言，订阅点直接解引用。
@@ -73,24 +70,59 @@ namespace Core.Scripts.Character.Interactions
         }
 
         /// <summary>启用时订阅攻击状态所需的开始与重试事件。</summary>
-        private void OnEnable() => Service.OnEnable();
-        /// <summary>停用时解除事件订阅并释放输入资源。</summary>
-        private void OnDisable() => Service.OnDisable();
-        /// <summary>检查攻击状态、输入和光标归属，满足条件时执行一次准心破坏。</summary>
-        private void Update() => Service.Tick();
-
-        private void OnDestroy()
+        private void OnEnable()
         {
-            // 从未执行过回调的隔离对象没有服务，销毁时不创建服务或输入。
-            if (service == null) return;
-            service.OnDestroy();
-            service = null;
+            gameStartEventSO.VoidEvent += OnGameStart;
+            retryEventSO.VoidEvent += OnGameRetry;
         }
+
+        /// <summary>停用时解除事件订阅并释放输入资源。</summary>
+        private void OnDisable()
+        {
+            gameStartEventSO.VoidEvent -= OnGameStart;
+            retryEventSO.VoidEvent -= OnGameRetry;
+            // 输入对象持有 Input System 资源，组件停用时释放，避免重复启用后产生多份输入状态。
+            input.Dispose();
+        }
+
+        /// <summary>检查攻击状态、输入和光标归属，满足条件时同步结算并发布一次攻击。</summary>
+        private void Update()
+        {
+            // 启用的远程角色组件共享本机输入设备，读取输入前先检查角色归属。
+            if (!network.IsLocalCharacter()) return;
+            // 拒绝标志置位时整段攻击逻辑直接返回。
+            if (attackRejected) return;
+            if (!input.AttackPressed) return;
+            // 光标未锁定表示正在操作 UI，此时左键属于界面交互，不触发破坏。
+            if (Cursor.lockState != CursorLockMode.Locked) return;
+
+            // 本地构造射线并同步提交破坏，返回结果用于构造远端复算载荷。
+            AttackResult result = AttackFromCrosshair();
+            if (!result.HitPoint.HasValue || !result.BlockCenter.HasValue || result.PlatformId <= 0)
+                return;
+
+            // 真实命中点用于表现，命中方块中心用于结算，远端按同一份数据复现。
+            AttackRequestPack request = new AttackRequestPack(
+                AttackType.Explosion, result.PlatformLocalPosition, result.PlatformLocalBlockCenter,
+                1, result.Radius, result.PlatformId);
+            network.SubmitNetworkAttack(request);
+            // 本地表现事件放在攻击回路末尾，供特效和音效订阅。
+            destructionEventSO.OnEventRaised(request);
+        }
+
+        /// <summary>销毁时释放本实例持有的输入资源。</summary>
+        private void OnDestroy() => input.Dispose();
+
+        /// <summary>收到开局事件后允许玩家攻击。</summary>
+        private void OnGameStart() => attackRejected = false;
+        /// <summary>接收重试事件并暂时拒绝攻击。</summary>
+        private void OnGameRetry() => attackRejected = true;
 
         /// <summary>
         /// 从准心提交射线破坏，并把真实命中点、命中方块中心和破坏数量返回给调用方。
         /// 返回前同步完成本地破坏；网络发送与表现事件由输入流程发布。
         /// </summary>
-        public AttackResult AttackFromCrosshair() => Service.AttackFromCrosshair();
+        public AttackResult AttackFromCrosshair() =>
+            VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot);
     }
 }

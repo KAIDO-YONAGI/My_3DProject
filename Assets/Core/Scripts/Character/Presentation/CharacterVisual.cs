@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Core.Scripts.Camera;
-using Core.Scripts.Character.Control;
 using UnityEngine;
 
 namespace Core.Scripts.Character.Presentation

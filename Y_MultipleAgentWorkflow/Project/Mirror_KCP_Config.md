@@ -2,7 +2,7 @@
 
 文档 ID：`UNITY-NETCFG`
 状态：`Active`
-最后核验：`2026-10-14`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -31,7 +31,7 @@
 | 配置项 | 当前值 | 配置位置 |
 |---|---|---|
 | Mirror 版本 | `96.11.2` | `Assets/Plugins/Mirror/version.txt` |
-| Transport | `kcp2k.KcpTransport` | `NetworkManager.prefab` |
+| Transport | `kcp2k.KcpTransport` | `PersistentScene` 的 `NetworkManager` 对象 |
 | 服务器端口 | UDP `7777` | `KcpTransport.Port` |
 | 客户端地址 | `127.0.0.1` | NetworkManager.networkAddress |
 | 玩家 Prefab | `Assets/Core/Prefabs/NetworkPlayer.prefab` | NetworkManager |
@@ -42,7 +42,7 @@
 | 同步方向 | `ClientToServer` | NetworkTransformReliable |
 | 自动重连间隔 | `3` 秒 | AutoStartClient |
 
-其余 KCP 参数在 `NetworkManager` Prefab 的 `KcpTransport` 上配置，含端口、双栈、低延迟开关、更新间隔、超时、收发缓冲与窗口大小。
+其余 KCP 参数在 `PersistentScene` 的 `NetworkManager` 对象上的 `KcpTransport` 中配置，含端口、双栈、低延迟开关、更新间隔、超时、收发缓冲与窗口大小。
 
 ## 场景启动关系
 
@@ -127,8 +127,9 @@ Windows Server 构建使用 `HeadlessStartMode=AutoStartServer`：
 
 1. `InitialScene`
 2. `PersistentScene`
-3. `MultiplayerSampleScene`
-4. `MultiplayerSampleScene 1`
+3. `VoxelArena`
+4. `MultiplayerSampleScene`
+5. `MultiplayerSampleScene 1`
 
 客户端与服务器使用相同的 `NetworkPlayer` 组件布局、NetworkBehaviour 顺序和序列化字段。
 

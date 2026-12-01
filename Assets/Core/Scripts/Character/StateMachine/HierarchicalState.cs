@@ -1,4 +1,4 @@
-namespace Core.Scripts.StateMachine
+namespace Core.Scripts.StateMachine.Core.Scripts.Character.StateMachine
 {
     /// <summary>
     /// 分层状态机的状态节点。

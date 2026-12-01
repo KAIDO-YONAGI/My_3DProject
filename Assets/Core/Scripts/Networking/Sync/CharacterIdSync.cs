@@ -1,4 +1,4 @@
-using Core.Scripts.Character.Control;
+using Core.Scripts.Character;
 using Core.Scripts.Networking.CharacterPresentation;
 using Mirror;
 using UnityEngine;
@@ -14,7 +14,7 @@ namespace Core.Scripts.Networking.Sync
     /// 
     /// 玩家位置与旋转由同一网络根上的 NetworkTransformReliable 独立同步。
     /// 变换上行：本地 PlayerCharacterController 驱动网络根，NetworkTransformReliable 将变换快照发送到服务器。
-    /// 变换下行：服务器缓冲并插值更新网络根，再向其他观察客户端广播变换，接收端通过快照插值更新网络根。
+    /// 变换下行：服务器接收后广播，观察客户端通过快照缓冲插值更新网络根。
     /// 本地拥有者持续使用本地运动结果，角色模型作为网络根子对象跟随其变换。
     /// </summary>
     /// 
@@ -28,7 +28,7 @@ namespace Core.Scripts.Networking.Sync
         // 控制器与身份组件同属网络根 Prefab，只在 Awake 解析一次，后续回调直接使用。
         private PlayerCharacterController playerController;
 
-        /// <summary>服务器确认的当前角色编号，对应管理器两套数组的下标。</summary>
+        /// <summary>服务器确认的当前角色编号，对应管理器角色 Prefab 数组的下标。</summary>
         public int CharacterId => characterId;
 
         /// <summary>当前网络玩家是否为此客户端的本地玩家。</summary>
@@ -105,7 +105,7 @@ namespace Core.Scripts.Networking.Sync
         /// 上行入口：检查本地玩家身份和本地角色配置，将请求编号通过 Command 提交到服务器。
         /// 角色表现使用服务器下行确认的 characterId，由 SyncVar hook 和启动回调负责装配。
         /// </summary>
-        /// <param name="requestedCharacterId">两套角色数组中有效且对应同一角色的下标。</param>
+        /// <param name="requestedCharacterId">角色 Prefab 数组中有效条目的下标。</param>
         public void SetLocalCharacter(int requestedCharacterId)
         {
             if (!isLocalPlayer
@@ -119,7 +119,7 @@ namespace Core.Scripts.Networking.Sync
         }
 
         // 上行接收：Mirror 校验发送连接的对象归属，在服务器执行此方法。
-        // 服务器按自身两套角色数组校验编号，通过后更新 characterId，进入 SyncVar 下行同步。
+        // 服务器按自身角色 Prefab 数组校验编号，通过后更新 characterId，进入 SyncVar 下行同步。
         [Command]
         private void CommandSetCharacter(int requestedCharacterId)
         {

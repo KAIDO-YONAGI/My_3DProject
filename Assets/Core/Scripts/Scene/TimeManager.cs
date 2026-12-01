@@ -31,7 +31,7 @@ namespace Core.Scripts.Scene
             Time.timeScale = 1;
             isGamePaused = false;
         }
-        public void ForceResumeGame()//强制恢复游戏，重置暂停次数，注意此时要配合画布组的状态变化来调用
+        public void ForceResumeGame()//强制恢复游戏时间并重置暂停次数；调用方同步复位画布组状态
         {
             pauseCount = 0;
             Time.timeScale = 1;

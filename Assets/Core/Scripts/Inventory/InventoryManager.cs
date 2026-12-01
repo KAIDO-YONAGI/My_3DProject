@@ -76,7 +76,7 @@ namespace Core.Scripts.Inventory
             index >= 0 && index < hotbar.Count ? hotbar[index] : default;
 
         /// <summary>
-        /// 把物品放进快捷栏，优先补同类堆叠再占用空格。
+        /// 把物品放进快捷栏：按槽位顺序填充，同类物品续堆，空槽位新建堆叠。
         /// </summary>
         /// <returns>仍未放下的数量；调用方据此决定掉落物的去留。</returns>
         public int AddItem(ItemSO item, int quantity)

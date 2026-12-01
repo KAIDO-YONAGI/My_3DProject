@@ -39,9 +39,8 @@ public class GameplayServiceLifecycleBehaviourTests
     {
         Component first = CreateAttack("FirstAttack");
         Component second = CreateAttack("SecondAttack");
-        object firstService = Field(first, "service");
-        object firstInput = Field(firstService, "input");
-        object secondInput = Field(Field(second, "service"), "input");
+        object firstInput = Field(first, "input");
+        object secondInput = Field(second, "input");
         Assert.That(firstInput, Is.Not.SameAs(secondInput));
         Assert.That(Field(firstInput, "controls"), Is.Null);
         Assert.That(Field(secondInput, "controls"), Is.Null);
@@ -55,7 +54,6 @@ public class GameplayServiceLifecycleBehaviourTests
         Assert.That(Field(firstInput, "controls"), Is.Null);
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
         Invoke(first, "OnEnable");
-        Assert.That(Field(first, "service"), Is.SameAs(firstService));
         Invoke(firstInput, "HasMoveInput");
         Assert.That(Field(firstInput, "controls"), Is.Not.Null);
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
@@ -66,11 +64,9 @@ public class GameplayServiceLifecycleBehaviourTests
     {
         Component first = CreateAttack("FirstAttack");
         Component second = CreateAttack("SecondAttack");
-        object firstService = Field(first, "service");
-        object secondService = Field(second, "service");
-        Assert.That(firstService, Is.Not.SameAs(secondService));
-        object firstInput = Field(firstService, "input");
-        object secondInput = Field(secondService, "input");
+        object firstInput = Field(first, "input");
+        object secondInput = Field(second, "input");
+        Assert.That(firstInput, Is.Not.SameAs(secondInput));
         Invoke(firstInput, "HasMoveInput");
         Invoke(secondInput, "HasMoveInput");
         object secondControls = Field(secondInput, "controls");
@@ -83,17 +79,14 @@ public class GameplayServiceLifecycleBehaviourTests
         // 隔离对象保持停用，按正常顺序显式触发退出回调。
         Assert.DoesNotThrow(() => Invoke(first, "OnDisable"));
         Assert.DoesNotThrow(() => Invoke(first, "OnDestroy"));
-        Assert.That(Field(first, "service"), Is.Null);
-        UnityEngine.Object.DestroyImmediate(first.gameObject);
-
         Assert.That(Field(firstInput, "controls"), Is.Null);
-        Assert.That(Field(second, "service"), Is.SameAs(secondService));
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
         Raise(retry);
-        Assert.That(Field(firstService, "attackRejected"), Is.False, "销毁的实例解除重试事件订阅。");
+        Assert.That(Rejected(first), Is.False, "销毁回调解除实例的重试事件订阅。");
         Assert.That(Rejected(second), Is.True);
         Raise(gameStart);
         Assert.That(Rejected(second), Is.False, "另一个实例的开局事件订阅保持有效。");
+        UnityEngine.Object.DestroyImmediate(first.gameObject);
     }
 
     private Component CreateAttack(string name)
@@ -126,7 +119,7 @@ public class GameplayServiceLifecycleBehaviourTests
         return asset;
     }
 
-    private static bool Rejected(Component attack) => (bool)Field(Field(attack, "service"), "attackRejected");
+    private static bool Rejected(Component attack) => (bool)Field(attack, "attackRejected");
     private static void Raise(ScriptableObject asset) => Invoke(asset, "OnEventRaised");
     private static object Field(object target, string name)
     {

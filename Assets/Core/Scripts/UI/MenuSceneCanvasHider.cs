@@ -12,7 +12,7 @@ namespace Core.Scripts.UI
     /// </summary>
     public class MenuSceneCanvasHider : MonoBehaviour
     {
-        [Tooltip("要屏蔽的 CanvasGroup 组件（通常挂在本物体上）")]
+        [Tooltip("要屏蔽的 CanvasGroup 组件（通常挂在本物体上）；留空时本组件不改变任何画布。")]
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private SceneLoadedEventSO sceneLoadedEvent;
 

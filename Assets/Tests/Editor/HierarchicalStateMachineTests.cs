@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Core.Scripts.StateMachine;
+using Core.Scripts.StateMachine.Core.Scripts.Character.StateMachine;
 using NUnit.Framework;
 
 public class HierarchicalStateMachineTests

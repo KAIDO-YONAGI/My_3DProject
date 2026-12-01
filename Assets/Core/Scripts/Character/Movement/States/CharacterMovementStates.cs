@@ -1,4 +1,4 @@
-using Core.Scripts.StateMachine;
+using Core.Scripts.StateMachine.Core.Scripts.Character.StateMachine;
 
 namespace Core.Scripts.Character.Movement.States
 {
@@ -38,7 +38,7 @@ namespace Core.Scripts.Character.Movement.States
 
     /// <summary>
     /// 地面子树：承担离地判定与 Idle、Run、Sprint 三态解析。
-    /// 三个地面状态原先各自重复一遍起跳与离地判定，现在统一由本状态承担。
+    /// 起跳与离地判定在本状态统一承担，三个叶子状态只保留自身标识。
     /// </summary>
     public class GroundedStateNode : CharacterMovementStateNode
     {
@@ -90,7 +90,7 @@ namespace Core.Scripts.Character.Movement.States
 
     /// <summary>
     /// 空中子树：承担接地判定与 Rising、Falling 两态解析。
-    /// 两个空中状态原先各自镜像一遍速度换向判定，现在统一由本状态承担。
+    /// 按竖直速度方向换向的判定在本状态统一承担，两个叶子状态只保留自身标识。
     /// </summary>
     public class AirborneStateNode : CharacterMovementStateNode
     {
@@ -113,8 +113,8 @@ namespace Core.Scripts.Character.Movement.States
             CharacterMovementStateContext context)
         {
             // 只有真实接地才回到地面子树。离地容忍窗口只在地面子树里抑制下坡与台阶的悬空帧：
-            // 主动跳跃当帧会清零离地计时，空中若读取该窗口，角色会在窗口内被判回地面、
-            // 窗口结束后重新进入空中，表现为空中重播一次跳跃动画。
+            // 空中若读取该窗口，主动跳跃当帧清零的离地计时会把角色判回地面、窗口结束后再进入空中，
+            // 动画表现为空中重播一次跳跃片段。
             if (context.GroundedAfterMove)
             {
                 return root.Grounded.ResolveGroundedTarget(context);

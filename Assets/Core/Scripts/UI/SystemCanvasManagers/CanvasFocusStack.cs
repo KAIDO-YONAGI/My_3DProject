@@ -16,18 +16,18 @@ namespace Core.Scripts.UI.SystemCanvasManagers
         public const int DefaultOrder = 5;
         private const int OrderStep = 10; // 相邻打开画布之间的 order 差值
 
-        //用来合并外部（代码调用）输入
+        // 已打开画布的链表：按打开顺序保存，末尾为最上层；可按枚举值任意删除节点
         private readonly LinkedList<CanvasToToggle> canvasOpenOrder = new();
 
-        //用来存已打开画布的链表，顺序访问，但是可以依赖枚举任意删除节点
+        // 当前焦点画布
         private CanvasToToggle currentFocusCanvas = CanvasToToggle.Default;
 
         private bool isAnyCanvasOpen;
 
-        /// <summary>请求真正开/关某画布（对应原 UIManager.RaiseCanvasEvent）。</summary>
+        /// <summary>请求真正开/关某画布；由 UIManager.RaiseCanvasEvent 接线。</summary>
         public Action<CanvasToToggle, bool> OnCanvasToggleRequested;
 
-        /// <summary>请求刷新某画布的 sortingOrder（对应原 UIManager.RaiseFocusEvent）。</summary>
+        /// <summary>请求刷新某画布的 sortingOrder；由 UIManager.RaiseFocusEvent 接线。</summary>
         public Action<CanvasToToggle> OnFocusRefreshRequested;
 
         public bool IsAnyCanvasOpen => isAnyCanvasOpen;
@@ -39,7 +39,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
                 ? canvasOpenOrder.Last.Value
                 : CanvasToToggle.Default;
 
-        /// <summary>拖拽/外部 focus 调整入口（对应原 UIManager.HandleFocus）。</summary>
+        /// <summary>拖拽/外部 focus 调整入口；由 UIManager.HandleFocus 转发。</summary>
         public void HandleFocus(CanvasToToggle canvas)
         {
             if (canvas == CanvasToToggle.Default ||
@@ -49,7 +49,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             ApplyFocusChange(canvas);
         }
 
-        /// <summary>外部请求关闭某画布（对应原 UIManager.RequestCanvasClose）。</summary>
+        /// <summary>外部请求关闭某画布；由 UIManager.RequestCanvasClose 转发。</summary>
         public void RequestClose(CanvasToToggle canvas)
         {
             if (canvas == CanvasToToggle.Default || !IsCanvasOpen(canvas))
@@ -61,7 +61,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             RefreshFocusAfterClose(canvas);
         }
 
-        /// <summary>ESC 行为：无面板则开 ESC，有面板则关栈顶（对应原 HandleESCInput/CloseLastCanvas）。</summary>
+        /// <summary>ESC 行为：无面板则开 ESC，有面板则关栈顶；由 UIManager.HandleEscapeRequest 调用。</summary>
         public void HandleESCOrCloseTop()
         {
             if (!isAnyCanvasOpen)
@@ -80,13 +80,13 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             RefreshFocusAfterClose(canvasToClose);
         }
 
-        /// <summary>无面板打开时直接唤起 ESC 菜单（栈顶不可 ESC 关闭时的 ESC 分支）。</summary>
+        /// <summary>ESC 分支：直接唤起 ESC 菜单，用于栈顶画布不可由 ESC 关闭的情况。</summary>
         public void HandleESCOrOpen()
         {
             RaiseCanvasEvent(CanvasToToggle.ESC, true);
         }
 
-        /// <summary>状态回调，画布报告的真实开启/关闭状态（对应原 UIManager.ReportCanvasState）。</summary>
+        /// <summary>状态回调：画布报告的真实开启/关闭状态；由 UIManager.ReportCanvasState 转发。</summary>
         public void ReportState(CanvasToToggle canvas, bool state)
         {
             if (canvas == CanvasToToggle.Default)
@@ -105,7 +105,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             return currentFocusCanvas == canvas;
         }
 
-        /// <summary>请求把某画布提到焦点（对应原 UIManager.ApplyFocusChange）。</summary>
+        /// <summary>请求把某画布提到焦点；由 UIManager.HandleCanvasToggleRequest 调用。</summary>
         public void ApplyFocusChange(CanvasToToggle target)
         {
             bool wasTargetOpen = IsCanvasOpen(target);
@@ -242,7 +242,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
             OnCanvasToggleRequested?.Invoke(target, state);
         }
 
-        /// <summary>清空栈状态（对应原 UIManager.ResetCanvas 的纯状态部分；事件广播由宿主负责）。</summary>
+        /// <summary>清空栈状态；开关事件广播由 UIManager.ResetCanvases 负责。</summary>
         public void Clear()
         {
             currentFocusCanvas = CanvasToToggle.Default;

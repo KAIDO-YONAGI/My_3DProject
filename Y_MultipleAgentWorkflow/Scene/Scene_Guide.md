@@ -2,7 +2,7 @@
 
 文档 ID：`SCENE-GUIDE`
 状态：`Active`
-最后核验：`2026-11-30`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -33,10 +33,11 @@ Build Settings 的启用场景顺序如下：
 
 1. `Assets/Core/Scenes/InitialScene.unity`
 2. `Assets/Core/Scenes/PersistentScene.unity`
-3. `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`
-4. `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene 1.unity`
+3. `Assets/Core/Scenes/VoxelArena.unity`
+4. `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`
+5. `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene 1.unity`
 
-后两个场景互为往返的两张玩法图，由各自的 `SceneToggler` 触发器载入对方。改名时同步 `GameSceneSO.sceneName`，编辑器下 `OnValidate` 按 `sceneAsset` 自动纠正。
+玩法场景由各自的 `SceneToggler` 触发器切换完整场景组：`MultiplayerSampleScene` 载入 `VoxelArena`，`VoxelArena` 载入 `MultiplayerSampleScene`，`MultiplayerSampleScene 1` 载入 `MultiplayerSampleScene`。改名时同步 `GameSceneSO.sceneName`，编辑器下 `OnValidate` 按 `sceneAsset` 自动纠正。
 
 ## 加载链路
 
@@ -48,7 +49,7 @@ InitialScene
 
 `InitialLoad` 读取 Persistent Scene 配置，向 `PersistentSceneRegistry` 注册常驻场景，再以 Additive 模式加载。`SceneChanger` 负责玩法场景的加载与卸载、过渡动画和玩家落点。
 
-`SceneChanger` 的切换流程分为卸载与加载两段：带过渡的请求先播放淡入，卸载协程等待过渡时长后逐个异步卸载当前内容场景组，再按目标场景组顺序加载，卸载与加载都在黑屏内完成；不带过渡的请求直接卸载。加载完成时播放淡出并广播出生位置，请求位置为零向量时使用组件配置的初始位置。
+`SceneChanger` 的切换流程分为卸载与加载两段：带过渡的请求先播放淡入，卸载协程等待过渡时长后逐个异步卸载当前内容场景组，再按目标场景组顺序加载，卸载与加载都在黑屏内完成；不带过渡的请求直接卸载。加载完成时播放淡出并广播出生位置；请求位置为零向量时先取目标场景组首个有效场景的 `initialPosition`，出生事件的位置仍为零向量时使用组件配置的初始位置。
 
 `SceneChanger` 从 `SceneManager.sceneLoaded` 通知取得本次加载的实际 `Scene` 实例，按加载顺序保存 SO 与实例的对应关系。卸载使用记录的实例句柄，逐个异步卸载完成后移除对应记录。`GetCurrentScene` 返回实际加载的首个内容场景，`GetCurrentScenes` 返回对应的 SO 列表副本。
 
@@ -62,9 +63,9 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 ### PersistentScene
 
-常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统，以及单机开发角色与网络出生点；`Managers` 下的 `InventoryManager` 与 `HUD` 下内嵌的快捷栏画布 `HotbarCanvas` 也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`VoxelPlatformManager` 提供平台运行期调优与碎块层解析，`VoxelPlatformDestruction` 持有本地攻击配置与平台注册表并订阅注册与卸载事件，同步执行查询与结算。源布局采集与平台命中反查使用每个平台的数据。`SceneChanger` 以 Additive 模式加载玩法场景。
+常驻运行层，持有网络管理、角色表现装配、场景切换、时间管理、UI 事件系统与单机开发角色；`Managers` 下的 `InventoryManager` 与 `Canvases` 下的快捷栏画布 `HotbarCanvas` 也位于本层，快捷栏槽位由 `Assets/Core/SO/Inventory/InventoryConfig.asset` 初始化。`VoxelPlatformManager` 提供平台运行期调优与碎块层解析，`VoxelPlatformDestruction` 持有本地攻击配置与平台注册表并订阅注册与卸载事件，同步执行查询与结算。源布局采集与平台命中反查使用每个平台的数据。`SceneChanger` 以 Additive 模式加载玩法场景。
 
-场景根为 `Managers`、`HUD`、`Canvases` 三组与单机开发角色 `LocalCharacter` 的 Prefab 实例：`Managers` 收纳单例服务、网络管理与网络出生点，`HUD` 收纳准星、血量文本与快捷栏画布，`Canvases` 收纳 `TestCanvas` 与 `GameOverCanvas`。
+场景根为 `Managers` 与 `Canvases` 两组与单机开发角色 `LocalCharacter` 的 Prefab 实例：`Managers` 收纳单例服务、网络管理与 UI 事件系统，`Canvases` 收纳 HUD（准星、血量文本）、快捷栏画布、`TestCanvas` 与 `GameOverCanvas`。
 
 `NetworkCharacterManager` 以 `NetworkClient.isConnected` 判断表现模式：连接尝试期间保留场景中的单机角色和相机，连接完成后收起单机角色，把表现交给 Mirror 创建的网络玩家。单机、联机本地和远程角色使用 `characters` 数组中同一编号的完整角色 Prefab，身份差异由运行时组件启停处理。
 
@@ -72,11 +73,11 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 ### MultiplayerSampleScene
 
-玩法环境层，提供地形、碰撞和光照。场景中的 `Camera` 对象保持停用，运行视角来自单机角色或本地网络角色。
+玩法环境层，提供地形、碰撞、光照与网络出生点。运行视角来自单机角色或本地网络角色。
 
 ### MinecraftClassicPreview
 
-`Assets/Core/Scenes/TestScenes/MinecraftClassicPreview.unity` 是经典石材、不规则预切 Cube 与粒子资源的预览入口，使用独立相机、方向光和预览地面。
+`Assets/Core/Scenes/TestScenes/MinecraftClassicPreview.unity` 是经典石材、不规则预切 Cube 与粒子资源的预览入口，使用方向光和预览地面。
 
 | 分组 | 职责 |
 |---|---|
@@ -100,14 +101,13 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 编辑用平台中的 `CenterDisk`、`OuterDisk` 保留源 Cube 层级。场景烘焙转换把参与合并的布局保存为方块数据、合并表面与合并碰撞，清理对应源方块与空分组，排除区域保留源层级。各层的完整源布局由对应编辑用资源保存，逐块修改烘焙区域时，在现有平台根节点下补齐完整合并源布局再生成结果。第一层重新生成外围时保留现有中央独立方块，其他层使用各自的完整合并源布局。每次烘焙整体替换该层合并数据，公共运行用 Prefab 与独立场景烘焙结果分别更新。
 
-编辑用与运行用平台资产、代码职责和破坏接口见 `../Project/Project_Guide.md` 的“圆形平台资源”。常驻层 `Managers` 下的 `VoxelPlatformDestruction` 集中序列化本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限；显式破坏接口使用请求传入的参数。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置。运行期配置不写入烘焙数据，调整不需要重烤平台。两种平台的编辑步骤、源布局保存、烘焙细节与碎块表现接入示例见 [平台合批、碰撞与碎块表现接入](../../docs/VoxelPlatformRenderer.md)。
+编辑用与运行用平台资产、代码职责和破坏接口见 `../Project/Project_Guide.md` 的“圆形平台资源”。本地攻击射线参数与射线缓冲配置集中在常驻层 `Managers` 下的 `VoxelPlatformDestruction`，平台刷新、碎块层与对象池配置集中在 `VoxelPlatformManager`；显式破坏接口使用请求传入的参数。运行期配置不写入烘焙数据，调整不需要重烤平台。
 
 ## 场景配置资产
 
 `Assets/Core/SO/Scenes/` 保存 `GameSceneSO` 资产，字段为 `ID`、`sceneAsset`、`sceneName`、`sceneType` 和 `initialPosition`。场景切换使用的事件通道资产位于 `Assets/Core/SO/Events/`。
 
 - `ID` 在字段为空时由 `OnValidate` 生成，作为序列化字段保存在 SO 资产中。切换器使用 SO 引用关联实际加载的场景实例。
-- 存档使用 `SaveKey`，编辑器下取场景文件 `.unity` 的 GUID，随资产落盘，跨会话与打包一致。`SceneDataForSave.gameScenes` 用它反查回资产。
 - `sceneName` 是运行时实际加载的场景名，编辑器下由 `sceneAsset` 自动同步。
 
 ## 光照与渲染

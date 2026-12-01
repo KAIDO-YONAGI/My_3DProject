@@ -19,8 +19,8 @@ namespace Core.Scripts.VoxelPlatform.Baking
     /// </remarks>
     public class VoxelPlatformSourceSync
     {
-        // 平台根组件：采集范围限定在它的层级内，平台局部空间也取自它。
-        private readonly VoxelPlatformRenderer owner;
+        // 平台根变换：采集范围限定在它的层级内，平台局部空间也取自它。
+        private readonly Transform platformRoot;
         // 采集结果的登记目标，运行期查询与重建都从这张表出发。
         private readonly VoxelPlatformBlockTable blocks;
         // 启停变化按分块归并，由运行时统一重建受影响的表面与碰撞。
@@ -32,13 +32,13 @@ namespace Core.Scripts.VoxelPlatform.Baking
         public bool HasSourceBlocks { get; private set; }
 
         /// <summary>绑定平台、运行方块表与分块更新器。</summary>
-        /// <param name="owner">平台根组件，采集范围限定在它的层级内。</param>
+        /// <param name="platformRoot">平台根变换，采集范围限定在它的层级内。</param>
         /// <param name="blocks">接收采集结果的运行方块表。</param>
         /// <param name="chunkUpdates">启停变化时登记待重建分块的归并器。</param>
-        public VoxelPlatformSourceSync(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks,
+        public VoxelPlatformSourceSync(Transform platformRoot, VoxelPlatformBlockTable blocks,
             VoxelPlatformChunkUpdates chunkUpdates)
         {
-            this.owner = owner;
+            this.platformRoot = platformRoot;
             this.blocks = blocks;
             this.chunkUpdates = chunkUpdates;
         }
@@ -50,9 +50,9 @@ namespace Core.Scripts.VoxelPlatform.Baking
         {
             HasSourceBlocks = false;
             // 平台变换只取一次逆，每块矩阵都在平台局部空间里计算。
-            Matrix4x4 worldToLocal = owner.transform.worldToLocalMatrix;
+            Matrix4x4 worldToLocal = platformRoot.worldToLocalMatrix;
             // 包含未激活对象：布局里预先关闭的方块也是初始状态的一部分，漏采后运行期无法恢复。
-            foreach (MeshFilter filter in owner.GetComponentsInChildren<MeshFilter>(true))
+            foreach (MeshFilter filter in platformRoot.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (!TryGetSourceRenderer(filter, out MeshRenderer renderer)) continue;
 
@@ -100,12 +100,12 @@ namespace Core.Scripts.VoxelPlatform.Baking
         }
 
         /// <summary>编辑布局是否保留符合采集条件的源方块。</summary>
-        /// <param name="owner">平台根组件，检查范围限定在它的层级内。</param>
+        /// <param name="platformRoot">平台根变换，检查范围限定在它的层级内。</param>
         /// <returns>至少存在一个通过统一条件的源方块时为 true。</returns>
-        public static bool HasSourceGeometry(VoxelPlatformRenderer owner)
+        public static bool HasSourceGeometry(Transform platformRoot)
         {
             // 源对象全部跳过时使用已有烘焙结果，保留对象继续走自身的渲染与碰撞。
-            foreach (MeshFilter filter in owner.GetComponentsInChildren<MeshFilter>(true))
+            foreach (MeshFilter filter in platformRoot.GetComponentsInChildren<MeshFilter>(true))
                 if (TryGetSourceRenderer(filter, out _)) return true;
             return false;
         }
@@ -142,7 +142,7 @@ namespace Core.Scripts.VoxelPlatform.Baking
             chunkUpdates.Clear();
             changedBlocks.Clear();
             // 平台矩阵在循环外求一次逆，避免对每个方块重复计算。
-            Matrix4x4 worldToLocal = owner.transform.worldToLocalMatrix;
+            Matrix4x4 worldToLocal = platformRoot.worldToLocalMatrix;
             bool moved = false;
             blocks.ForEachBlock(block =>
             {

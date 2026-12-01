@@ -11,8 +11,7 @@ namespace Core.Scripts.Networking.Connection
     /// <remarks>
     /// <para>位置只由服务器决定：基类 OnServerAddPlayer 用 GetStartPosition 返回的 Transform 实例化玩家，
     /// 再把 Spawn 数据下发；客户端改本地坐标会被随后的状态同步覆盖。</para>
-    /// <para>出生点仍由场景里的 NetworkStartPosition 在 Awake 时注册进 NetworkManager.startPositions，
-    /// 所以只需把本组件替换到 NetworkManager.prefab 上，playerPrefab、Player Spawn Method 等配置沿用原值。</para>
+    /// <para>出生点由场景里的 NetworkStartPosition 在 Awake 时注册进 NetworkManager.startPositions。</para>
     /// </remarks>
     public class NetworkSpawnManager : NetworkManager
     {
@@ -22,7 +21,7 @@ namespace Core.Scripts.Networking.Connection
 
         /// <summary>
         /// 取出生点：优先返回第一个未被占用的，全部被占用时交给基类按 Player Spawn Method 决定。
-        /// 场景里没有 NetworkStartPosition 时返回 null，调用方按「无出生点」处理（落在 Prefab 自身位置）。
+        /// 场景里没有 NetworkStartPosition 时返回 null，调用方按无出生点处理，玩家落在 Prefab 自身位置。
         /// </summary>
         public override Transform GetStartPosition()
         {

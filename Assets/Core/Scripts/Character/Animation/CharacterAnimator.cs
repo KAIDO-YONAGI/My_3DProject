@@ -48,7 +48,7 @@ namespace Core.Scripts.Character.Animation
 
         /// <summary>
         /// 把 CharacterMotion 应用到 Animator。
-        /// 视觉实例的生命周期由 PlayerCharacterController 的绑定与解绑管理，这里不再检查 Animator 引用。
+        /// 视觉实例的生命周期由 PlayerCharacterController 的绑定与解绑管理，这里不检查 Animator 引用。
         /// Grounded 参数负责进入和退出 Jump，移动权重只负责 Grounded 内部的直接混合。
         /// </summary>
         public void Apply(CharacterMotion motion)
@@ -69,7 +69,7 @@ namespace Core.Scripts.Character.Animation
                 ApplyGroundedBlend(motion);
             }
 
-            // 单一布尔值同时覆盖主动跳跃和走下平台，不再与 Jump Trigger 形成两条竞争路径。
+            // 单一布尔值同时覆盖主动跳跃和走下平台，避免与 Jump Trigger 形成两条竞争路径。
             animator.SetBool(GroundedHash, motion.IsGrounded);
             wasGrounded = motion.IsGrounded;
         }

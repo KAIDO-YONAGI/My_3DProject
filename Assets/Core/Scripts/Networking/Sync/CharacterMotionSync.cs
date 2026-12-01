@@ -1,5 +1,5 @@
+using Core.Scripts.Character;
 using Core.Scripts.Character.Animation;
-using Core.Scripts.Character.Control;
 using Core.Scripts.Character.Movement.States;
 using Mirror;
 using UnityEngine;

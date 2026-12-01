@@ -4,7 +4,7 @@ namespace Core.Scripts.Character.Input
 {
     /// <summary>
     /// 单帧输入快照。
-    /// PlayerCharacterController 从 CharacterInputReader（Input System）采集数据后创建它，CharacterMotor 不再直接依赖输入 API。
+    /// PlayerCharacterController 从 CharacterInputReader（Input System）采集数据后创建它，CharacterMotor 不直接依赖输入 API。
     /// </summary>
     public readonly struct CharacterInput
     {

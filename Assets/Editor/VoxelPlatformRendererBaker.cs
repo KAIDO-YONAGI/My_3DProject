@@ -122,7 +122,7 @@ public static class VoxelPlatformRendererBaker
         // 先记下旧子资产，等新网格写入后再删除，中间不会出现引用悬空。
         Object[] previous = AssetDatabase.LoadAllAssetsAtPath(assetPath)
             .Where(asset => asset != container).ToArray();
-        Mesh[] meshes = VoxelPlatformBaking.Bake(renderer, renderer.Runtime, successfulSources);
+        Mesh[] meshes = renderer.BakeWithSources(successfulSources);
         // 网格必须挂在容器资产下才能持久化，单独建资产会产生大量碎文件。
         foreach (Mesh mesh in meshes)
         {

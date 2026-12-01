@@ -11,7 +11,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
         // 上限来自平台配置，构造时读一次，归还判断沿用同一取值。
         private readonly int poolCapacity;
 
-        private readonly VoxelPlatformRenderer owner;
+        private readonly VoxelPlatformResources resources;
         // 已破坏方块到碎块实例的映射，恢复和清空时据此回收。
         private readonly Dictionary<Vector3Int, GameObject> spawned = new();
         // 活动实例到方块位置与来源 Prefab 的反查，寿命结束回调时据此归还到对应池。
@@ -31,9 +31,9 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             }
         }
 
-        public VoxelPlatformFragments(VoxelPlatformRenderer owner)
+        public VoxelPlatformFragments(VoxelPlatformResources resources)
         {
-            this.owner = owner;
+            this.resources = resources;
             poolCapacity = VoxelPlatformManager.ResolveSettings().FragmentPoolCapacity;
         }
 
@@ -43,15 +43,14 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             if (spawned.ContainsKey(block.Position) || !block.FragmentPrefab)
                 return;
             // 容器首次破坏时才创建，整片平台不破坏就不产生碎块节点。
-            if (!owner.FragmentRoot)
-                owner.FragmentRoot = owner.CreateRoot("FragmentsRuntime");
+            resources.EnsureFragmentRoot();
 
             GameObject instance = Take(block.FragmentPrefab);
             instance.name = "Fragments_" + block.Position;
             // 碎块整体换到专属层，废墟里瞄准时射线不会被这些碰撞体占满。
             ApplyLayer(instance.transform, VoxelPlatformManager.ResolveFragmentLayer());
             // 先挂到容器再摆位，变换计算始终在平台局部空间里进行。
-            instance.transform.SetParent(owner.FragmentRoot, false);
+            instance.transform.SetParent(resources.FragmentRoot, false);
             ApplyLocalMatrix(instance.transform, ResolveFragmentMatrix(block));
 
             // 碎块节点启用前写入本轮的碰撞时长与回收入口，OnEnable 才用得到。
@@ -72,7 +71,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             instance.SetActive(true);
             if (fragments && !fragments.gameObject.activeSelf) fragments.gameObject.SetActive(true);
 
-            owner.FragmentRoot.gameObject.SetActive(true);
+            resources.FragmentRoot.gameObject.SetActive(true);
             spawned.Add(block.Position, instance);
             active.Add(instance, new ActiveFragment(block.Position, block.FragmentPrefab));
         }
@@ -90,12 +89,12 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             else if (instance)
             {
                 // 活动表缺失说明实例已不再受平台管理，按无池路径释放。
-                VoxelPlatformRenderer.Release(instance);
+                VoxelPlatformResources.Release(instance);
             }
 
             // 实例全部收回后关闭容器，场景里不留下空的运行时节点。
-            if (spawned.Count == 0 && owner.FragmentRoot)
-                owner.FragmentRoot.gameObject.SetActive(false);
+            if (spawned.Count == 0 && resources.FragmentRoot)
+                resources.FragmentRoot.gameObject.SetActive(false);
         }
 
         /// <summary>寿命结束的实例交还平台：清理映射、停用并放回来源 Prefab 的闲置池。</summary>
@@ -107,8 +106,8 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             if (spawned.TryGetValue(entry.Position, out GameObject current) && current == instance)
                 spawned.Remove(entry.Position);
             Return(instance, entry.Prefab);
-            if (spawned.Count == 0 && owner.FragmentRoot)
-                owner.FragmentRoot.gameObject.SetActive(false);
+            if (spawned.Count == 0 && resources.FragmentRoot)
+                resources.FragmentRoot.gameObject.SetActive(false);
         }
 
         public void Clear()
@@ -118,11 +117,11 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 Remove(position);
             // 活动实例已全部归还，闲置实例在这里统一销毁，平台停用后不残留 DontSave 对象。
             foreach (Stack<GameObject> instances in pool.Values)
-                while (instances.Count > 0) VoxelPlatformRenderer.Release(instances.Pop());
+                while (instances.Count > 0) VoxelPlatformResources.Release(instances.Pop());
             pool.Clear();
             active.Clear();
             // 逐个移除后容器可能已经自动关闭，这里再确认一次。
-            if (owner.FragmentRoot) owner.FragmentRoot.gameObject.SetActive(false);
+            if (resources.FragmentRoot) resources.FragmentRoot.gameObject.SetActive(false);
         }
 
         // 从来源 Prefab 的闲置池取实例，池空时实例化新对象完成动态扩容。
@@ -153,7 +152,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
                 pool.Add(prefab, instances = new Stack<GameObject>());
             if (instances.Count >= poolCapacity)
             {
-                VoxelPlatformRenderer.Release(instance);
+                VoxelPlatformResources.Release(instance);
                 return;
             }
 

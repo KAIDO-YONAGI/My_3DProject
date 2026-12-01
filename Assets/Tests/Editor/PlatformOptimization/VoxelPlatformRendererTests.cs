@@ -801,6 +801,7 @@ public class VoxelPlatformRendererTests
         string[] typeNames =
         {
             "Core.Scripts.VoxelPlatform.VoxelPlatformRuntime",
+            "Core.Scripts.VoxelPlatform.VoxelPlatformResources",
             "Core.Scripts.VoxelPlatform.Data.VoxelPlatformBlockTable",
             "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformChunkUpdates",
             "Core.Scripts.VoxelPlatform.Rendering.VoxelPlatformCombineBuffer",
@@ -812,6 +813,57 @@ public class VoxelPlatformRendererTests
             Type type = Type.GetType(typeName + ", Assembly-CSharp");
             Assert.That(type, Is.Not.Null, typeName + " 应存在于运行程序集。");
             Assert.That(type.IsPublic, Is.True, typeName + " 应为公开类型。");
+        }
+    }
+
+    [Test]
+    public void RuntimeRebuildsDestroysAndClearsWithoutPlatformComponent()
+    {
+        UnityEngine.Object.DestroyImmediate(surface);
+        var first = AddCubeWithFragments(new Vector3(7, 0, 0));
+        var second = AddCubeWithFragments(new Vector3(8, 0, 0));
+        Type resourcesType = Type.GetType("Core.Scripts.VoxelPlatform.VoxelPlatformResources, Assembly-CSharp");
+        Type runtimeType = Type.GetType("Core.Scripts.VoxelPlatform.VoxelPlatformRuntime, Assembly-CSharp");
+        Assert.That(resourcesType, Is.Not.Null);
+        Assert.That(runtimeType, Is.Not.Null);
+        object resources = Activator.CreateInstance(resourcesType,
+            new object[] { root.transform, null, null, null });
+        object blocks = Activator.CreateInstance(surfaceType.GetField("bakedBlocks",
+            BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
+        object chunks = Activator.CreateInstance(surfaceType.GetField("bakedChunks",
+            BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
+        object runtime = Activator.CreateInstance(runtimeType, new[] { resources, blocks, chunks });
+        object meshes = runtimeType.GetProperty("Meshes").GetValue(runtime);
+        PropertyInfo triangleCount = meshes.GetType().GetProperty("RenderedTriangleCount");
+        MethodInfo clear = runtimeType.GetMethod("Clear");
+        try
+        {
+            runtimeType.GetMethod("Rebuild").Invoke(runtime, null);
+            Assert.That(root.GetComponent(surfaceType), Is.Null);
+            Assert.That((int)triangleCount.GetValue(meshes), Is.EqualTo(20));
+            Assert.That(first.GetComponent<MeshRenderer>().forceRenderingOff, Is.True);
+
+            MethodInfo setBlockActive = runtimeType.GetMethod("SetBlockActive");
+            Assert.That(setBlockActive.Invoke(runtime, new object[] { new Vector3(8, 0, 0), false }), Is.True);
+            Assert.That(second.activeSelf, Is.False);
+            Assert.That((int)triangleCount.GetValue(meshes), Is.EqualTo(12));
+            Assert.That(root.transform.Find("FragmentsRuntime").childCount, Is.GreaterThan(0));
+            Assert.That(setBlockActive.Invoke(runtime, new object[] { new Vector3(8, 0, 0), true }), Is.True);
+            Assert.That(second.activeSelf, Is.True);
+            Assert.That((int)triangleCount.GetValue(meshes), Is.EqualTo(20));
+
+            clear.Invoke(runtime, null);
+            Assert.DoesNotThrow(() => clear.Invoke(runtime, null));
+            Assert.That(first.GetComponent<MeshRenderer>().forceRenderingOff, Is.False);
+            Assert.That((int)triangleCount.GetValue(meshes), Is.Zero);
+            Assert.That(root.transform.Find("CombinedSurface").gameObject.activeSelf, Is.False);
+
+            runtimeType.GetMethod("Rebuild").Invoke(runtime, null);
+            Assert.That((int)triangleCount.GetValue(meshes), Is.EqualTo(20));
+        }
+        finally
+        {
+            clear.Invoke(runtime, null);
         }
     }
 
@@ -841,6 +893,34 @@ public class VoxelPlatformRendererTests
         Invoke("Rebuild");
         Assert.That(sourceRenderer.forceRenderingOff, Is.True);
         Assert.That(Triangles(), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void FragmentRootSurvivesRuntimeRecreationWithoutDuplication()
+    {
+        AddCubeWithFragments(Vector3.zero);
+        Invoke("Rebuild");
+        Assert.That((bool)surfaceType.GetMethod("SetBlockActive").Invoke(surface,
+            new object[] { Vector3.zero, false }), Is.True);
+        Transform fragmentRoot = root.transform.Find("FragmentsRuntime");
+        Assert.That(fragmentRoot, Is.Not.Null);
+
+        surfaceType.GetMethod("OnBeforeSerialize").Invoke(surface, null);
+        FieldInfo fragmentRootField = surfaceType.GetField("fragmentRoot",
+            BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.That(fragmentRootField.GetValue(surface), Is.EqualTo(fragmentRoot));
+
+        FieldInfo runtimeField = surfaceType.GetField("runtime", BindingFlags.NonPublic | BindingFlags.Instance);
+        FieldInfo resourcesField = surfaceType.GetField("resources", BindingFlags.NonPublic | BindingFlags.Instance);
+        runtimeField.SetValue(surface, null);
+        resourcesField.SetValue(surface, null);
+        Invoke("Rebuild");
+
+        Assert.That(root.transform.Find("FragmentsRuntime"), Is.SameAs(fragmentRoot));
+        Assert.That(root.transform.Cast<Transform>().Count(child => child.name == "FragmentsRuntime"), Is.EqualTo(1));
+        Assert.That((bool)surfaceType.GetMethod("SetBlockActive").Invoke(surface,
+            new object[] { Vector3.zero, false }), Is.True);
+        Assert.That(root.transform.Find("FragmentsRuntime"), Is.SameAs(fragmentRoot));
     }
 
     [Test]
@@ -1183,6 +1263,19 @@ public class VoxelPlatformRendererTests
                 .Count(filter => filter.name == "Intact"), Is.EqualTo(2));
             var runtime = AssetDatabase.LoadAssetAtPath<GameObject>(runtimePath);
             Assert.That(runtime, Is.Not.Null);
+            var savedSurface = runtime.GetComponent(surfaceType);
+            var savedState = new SerializedObject(savedSurface);
+            Assert.That(savedState.FindProperty("surfaceRoot").objectReferenceValue,
+                Is.EqualTo(runtime.transform.Find("CombinedSurface")));
+            Assert.That(savedState.FindProperty("collisionRoot").objectReferenceValue,
+                Is.EqualTo(runtime.transform.Find("CombinedCollision")));
+            Assert.That(surfaceType.GetProperty("HasBakedSurface").GetValue(savedSurface), Is.True);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(runtime);
+            serviceObjects.Add(instance);
+            var instanceSurface = instance.GetComponent(surfaceType);
+            surfaceType.GetMethod("UseBakedSurface").Invoke(instanceSurface, null);
+            Assert.That(surfaceType.GetProperty("RenderedTriangleCount").GetValue(instanceSurface), Is.EqualTo(12));
+            Assert.That(surfaceType.GetProperty("CollisionColliderCount").GetValue(instanceSurface), Is.EqualTo(1));
             var retainedSources = runtime.GetComponentsInChildren<MeshFilter>(true)
                 .Where(filter => filter.name == "Intact").ToArray();
             Assert.That(retainedSources.Length, Is.EqualTo(1), "运行资源仅剥离实际进入烘焙数据的源。");

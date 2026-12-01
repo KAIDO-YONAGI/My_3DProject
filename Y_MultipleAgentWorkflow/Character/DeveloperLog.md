@@ -4,19 +4,14 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
-## 2026-11-30：组件独立持有攻击与相机服务
+## 2026-12-01：Character 域文档与相机、角色注释按当前实现同步
 
-- `Attack` 与 `ThirdPersonCamera` 各自持有独立的 `AttackService` 与 `CameraService`，组件回调直接进入对应服务。输入、攻击拒绝状态、网络桥及相机运行状态保存在服务私有字段中。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:46`、`AttackService.cs:12`、`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:125`、`CameraService.cs:10`。
-- 服务构造仅关联所属组件并创建输入读取器与辅助对象。攻击服务管理事件订阅、退订与输入释放，同一实例停用时保留拒绝状态；相机服务停用或目标失效时释放输入与光标，`started` 标记随实例保留。依据：`Assets/Core/Scripts/Character/Interactions/AttackService.cs:22`、`:44`、`:51`，`Assets/Core/Scripts/Camera/CameraService.cs:22`、`:27`、`:107`、`:113`。
-- 本轮 EditMode 52/52 通过，作业 `f02a4c0d46424838b0f68c724d8b3b46`；PlayMode 46/46 通过，作业 `415b0a03527a40988370559df4c5badd`，两组均为零失败、零跳过。Unity 域重载完成，`read_console` 的 error 数为零。
-- Roslyn 规范化比较中，7 个攻击方法体与 9 个相机方法体分别与本轮快照一致。`Character_Guide.md` 与 Router 同步实例归属和生命周期；维护计数 `0/5 → 1/5`。
-
-## 2026-11-30：攻击与相机服务作用域
-
-- `Attack` 与 `ThirdPersonCamera` 保留序列化绑定、公开入口和 Unity 回调，由 `AttackService`、`CameraService` 同步执行流程；每个实例的输入、拒绝状态、轨道与光标状态分别保存在上下文中。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:27`、`AttackService.cs:43`、`Assets/Core/Scripts/Camera/CameraService.cs:54`。
-- `AttackNetworkBridge` 保持原身份判断、网络缓存刷新、Ready 检查与发送条件。本地准心通过 `VoxelPlatformDestruction.DestroyFromAim` 读取集中配置；直接调用仍同步返回本地结算结果。依据：`Assets/Core/Scripts/Character/Interactions/AttackNetworkBridge.cs:20`、`AttackService.cs:62`。
-- Unity 回归：EditMode 52/52 通过，作业 `b80252a43f0f4190be5b012623a16298`；PlayMode 46/46 通过，作业 `8947b68285264972af440703d1fee1eb`。覆盖输入隔离与释放、宿主退出、同步结算、未 Ready、Host 转发、身份替换、断线、相机避让与光标交接。四个相机 helper 与基线 SHA-256 一致。
-- `Character_Guide.md` 与 Router 对照当前实现复核；维护计数 `4/5 → 5/5 → 0/5`。
+- `CameraService` 与 `AttackService` 已从代码库删除，职责回到组件：`ThirdPersonCamera` 以私有字段持有 `CharacterInputReader`、`CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `started`、`initialized` 标记，并在 `LateUpdate` 内完成输入读取、朝向纠正、避让与 Transform 写入；`Attack` 以私有字段持有 `CharacterInputReader`、`AttackNetworkBridge` 与 `attackRejected`，在 `OnEnable`、`OnDisable`、`Update`、`OnDestroy` 中完成事件订阅、输入读取、射线提交与表现事件发布。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:84`、`:86`、`:88`、`:90`、`:92`、`:94`、`:146`、`:196`、`:211`；`Assets/Core/Scripts/Character/Interactions/Attack.cs:35`、`:37`、`:39`、`:80`、`:89`、`:114`。
+- `ThirdPersonCamera` 的公开成员只剩 `SetTarget`，原先的公开只读属性全部删除，缩放直接写字段 `distance`；`Attack` 删除 `AimSource`、`PlayerRoot`、`DestructionEvent`、`GameStartEvent`、`RetryEvent`，保留 `Bind(Transform, Transform)` 与 `AttackFromCrosshair()`，`Bind` 仅在参数非空时覆盖 `playerRoot` 与 `aimSource`。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:135`、`:206`；`Assets/Core/Scripts/Character/Interactions/Attack.cs:53`、`:125`。
+- `PlayerCharacterController` 位于 `Assets/Core/Scripts/Character/PlayerCharacterController.cs`，命名空间为 `Core.Scripts.Character`；`Control/` 目录与 `.meta` 已删除，`CharacterVisual` 的 using 块不再引用 `Core.Scripts.Character.Control`，`CharacterIdSync`、`CharacterMotionSync` 改用 `Core.Scripts.Character`。依据：`Assets/Core/Scripts/Character/PlayerCharacterController.cs:7`、`:15`；`Assets/Core/Scripts/Character/Presentation/CharacterVisual.cs:1`–`:4`；`Assets/Core/Scripts/Networking/Sync/CharacterIdSync.cs:1`、`CharacterMotionSync.cs:1`。
+- 相关测试通过反射读取组件字段 `input`、`network`、`started`、`initialized`、`attackRejected`。依据：`Assets/Tests/Editor/GameplayServiceLifecycleTests.cs:74`、`:75`、`:112`；`Assets/Tests/PlayMode/Camera/GameplayServiceLifecycleBehaviourTests.cs:122`；`Assets/Tests/PlayMode/Camera/ThirdPersonCameraCursorTests.cs:233`、`:239`、`:245`。
+- 文档与注释同步：`Character_Guide.md:81`、`:89`、`:91`、`:146`、`:175`、`:182`、`:188`、`:190`、`:192`、`:210`、`:213` 按当前实现改写；`Router.md:18`、`:23`、`:25`、`:44`、`:54`、`:61`、`:68`、`:75`、`:79` 同步任务路由、证据路径与并发资源；控制器与模型导入证据路径改为 `Assets/Materials/Models/Resources/CharacterLocomotion.controller` 与 `Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`。注释依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:9`、`CameraOrbitState.cs:36`、`:42`、`CameraRotationMath.cs:39`；`Assets/Core/Scripts/Character/Input/CharacterInputReader.cs:6`、`:13`、`:29`、`Movement/States/CharacterMovementStates.cs:42`、`:94`、`:117`、`Movement/States/CharacterMovementStateMachine.cs:9`、`Animation/CharacterAnimator.cs:51`、`:72`。
+- 本轮为纯文档与注释维护，不增加维护计数。
 
 ## 2026-11-19：出生位置事件化与 GamePlayModule 预制件拆分
 

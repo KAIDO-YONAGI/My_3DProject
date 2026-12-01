@@ -3,17 +3,16 @@ using UnityEngine;
 namespace Core.Scripts.Character.Input
 {
     /// <summary>
-    /// 相机与角色控制器共用的输入入口。
-    /// 它把 Input System 的 PlayerControls 包装成只读访问器，并在这里集中维护“旧输入轴 -> Input System”的量纲换算，
-    /// 使 ThirdPersonCamera 的 sensitivity、scrollSpeed 等既有数值保持改造前的手感。
+    /// 角色、攻击、相机与音频组件共用的输入入口。
+    /// 它把 Input System 的 PlayerControls 包装成只读访问器，并在这里集中维护鼠标位移与滚轮读数的换算量纲，
+    /// 使 ThirdPersonCamera 的 sensitivity、scrollSpeed 等字段直接使用该量纲下的数值。
     /// </summary>
     public class CharacterInputReader : System.IDisposable
     {
-        // 旧 Mouse X/Y 轴的 sensitivity 是 0.1，而 Input System 的 <Mouse>/delta 是原始像素增量，
-        // 乘上该系数后 sensitivity 字段的含义才与改造前一致。
+        // Input System 的 <Mouse>/delta 是原始像素增量，乘上该系数后与 sensitivity 字段的取值尺度一致。
         private const float LookScale = 0.1f;
 
-        // Windows 上滚一格 <Mouse>/scroll/y 为 120，旧 Mouse ScrollWheel 轴每格约为 0.1。
+        // Windows 上滚一格 <Mouse>/scroll/y 为 120，乘上该系数后每格约为 0.1。
         // 该常量按 Windows 标定；换到每格为 1 的平台（如 macOS）需要重新标定。
         private const float ZoomScale = 0.1f / 120f;
 
@@ -27,7 +26,7 @@ namespace Core.Scripts.Character.Input
         /// </summary>
         public Vector2 ReadMove()
         {
-            // 旧代码使用 GetAxisRaw，这里同样不做输入平滑，只做长度截断。
+            // 不做输入平滑，只做长度截断。
             return Vector2.ClampMagnitude(Controls.Player.Move.ReadValue<Vector2>(), 1f);
         }
 

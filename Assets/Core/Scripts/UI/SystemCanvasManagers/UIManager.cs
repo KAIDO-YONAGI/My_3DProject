@@ -17,13 +17,13 @@ namespace Core.Scripts.UI.SystemCanvasManagers
         [Header("事件")] [SerializeField] private SceneLoadEventSO loadEventSO;
 
         [Tooltip(
-            "可由 UIManager 主动控制的画布开关事件资产。列表中的画布可通过对应按键切换、由 ESC 关闭、在场景切换时复位，并参与互斥面板的自动关闭；未注册的画布只能上报状态和刷新层级，不会被 UIManager 主动关闭。")]
+            "可由 UIManager 主动控制的画布开关事件资产。列表中的画布可由 ESC 关闭、在场景切换时复位，并参与互斥面板的自动关闭；登记到 inputBindings 的画布还可以由按键切换。未注册的画布只能上报状态和刷新层级，不会被 UIManager 主动关闭。")]
         [SerializeField]
         private List<ToggleCanvasEventSO> toggleCanvasEvents;
 
         [SerializeField]
         [Tooltip(
-            "配置通过按键进入通用切换流程的画布。每项将一个 CanvasToToggle 映射到 InputActionReference；GameOver、SaveLoad 等没有按键的画布可以不配置，仍可通过 RequestCanvasToggle 处理外部请求。")]
+            "配置通过按键进入通用切换流程的画布。每项将一个 CanvasToToggle 映射到 InputActionReference；GameOver、Dialog 等没有按键的画布可以不配置，仍可通过 RequestCanvasToggle 处理外部请求。")]
         private List<CanvasInputBinding> inputBindings;
 
         [Tooltip("互斥面板列表：列在此处的面板互相互斥——任一打开时自动关闭其它已打开的互斥面板；未列出的可与任意面板共存")] [SerializeField]
@@ -325,7 +325,7 @@ namespace Core.Scripts.UI.SystemCanvasManagers
         /// <summary>
         /// 处理普通画布切换请求。
         /// 先按 inputBindings 顺序处理按键绑定，再补充处理未配置按键但由
-        /// RequestCanvasToggle 写入的外部请求，避免 GameOver、SaveLoad 等画布被过滤。
+        /// RequestCanvasToggle 写入的外部请求，避免 GameOver、Dialog 等画布被过滤。
         /// </summary>
         private void HandleCanvasToggleRequest()
         {

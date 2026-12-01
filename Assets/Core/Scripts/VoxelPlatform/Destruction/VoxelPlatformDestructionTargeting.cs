@@ -13,7 +13,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down
         };
 
-        private readonly VoxelPlatformRenderer owner;
+        private readonly Transform platformRoot;
         private readonly VoxelPlatformBlockTable blocks;
         // 攻击只索引世界 XZ chunk 列，高度不限制候选块。
         private readonly Dictionary<Vector2Int, List<VoxelPlatformBlock>> horizontalColumns = new();
@@ -23,9 +23,9 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         private Matrix4x4 horizontalIndexTransform;
         private bool horizontalIndexInitialized;
 
-        public VoxelPlatformDestructionTargeting(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformDestructionTargeting(Transform platformRoot, VoxelPlatformBlockTable blocks)
         {
-            this.owner = owner;
+            this.platformRoot = platformRoot;
             this.blocks = blocks;
         }
 
@@ -36,7 +36,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         public void RebuildIndex()
         {
             horizontalColumns.Clear();
-            Matrix4x4 localToWorld = owner.transform.localToWorldMatrix;
+            Matrix4x4 localToWorld = platformRoot.localToWorldMatrix;
             blocks.ForEachBlock(block =>
             {
                 // 网格是方块表登记时保证非空的必填字段，索引直接按它取中心。
@@ -60,7 +60,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             if (blocks.ChunkCount == 0) return;
             if (float.IsNaN(worldRadius) || float.IsInfinity(worldRadius)) return;
 
-            Matrix4x4 localToWorld = owner.transform.localToWorldMatrix;
+            Matrix4x4 localToWorld = platformRoot.localToWorldMatrix;
             EnsureIndexCurrent(localToWorld);
             float radius = Mathf.Max(0f, worldRadius);
             float radiusSquared = radius * radius;

@@ -6,6 +6,15 @@
 
 跨知识域结构变更和根索引维护记录在此；业务证据记录到对应知识域的 `DeveloperLog.md`。
 
+## 2026-12-01：按工作区改动同步权威文档与注释
+
+- 变动性质：跨知识域文档维护，覆盖 Architecture、Character、Multiplayer、Scene、Project、Workflow 六个域与根入口文件。
+- 依据：工作区未提交改动，包含 `CameraService` 与 `AttackService` 的删除、`VoxelPlatformResources` 的引入与体素平台显式依赖改造、`PlayerCharacterController` 从 `Character/Control/` 迁到 `Character/`。
+- 根文档：`Router.md` 的功能域路由与核验日期、`Project_Overview.md` 的工程入口、代码模块地图与网络事实按当前代码、场景与资源更正；失效的 `NetworkManager.prefab` 与 `CharacterLocomotion.controller` 路径改为实际位置。
+- 业务证据：各域 `DeveloperLog.md` 同日条目。
+- 过时条目清理（经用户逐项确认）：删除 Architecture.Composition 2 条、Character 2 条、Scene 3 条、Multiplayer 9 条已被现实现推翻的历史记录，类型依据为全仓检索无 `AttackService`、`CameraService`、`GameplayServiceManager`、`PlatformDestructionService`、`NetworkBlastManager`、`CharactersForLocal`、`CharactersForSync`、`NetworkCharacterMovementSync`；删除 Scene 日志末尾的结构残留行；记录排列规则收敛为 `RULES.md` 单一来源，`Workflow_Guide.md`、`Workflow_Configuration_Guide.md` 与两个模板改为引用；权威文档中指向 `docs/` 旧文档的 6 处引用删除；`Character_Guide.md` 的角色渲染、角色轮廓光、学园之星裙摆三节与验证覆盖中的一次性测量记录删除，对应路由改指 `Project/Project_Guide.md`。
+- 维护计数：根结构未变化，纯文档维护不计数。
+
 ## 2026-11-16：新增 Architecture 知识域并落地空值处理规则
 
 - 变动性质：跨知识域结构变更，新增顶层分类 `Architecture` 与子域 `Architecture.Composition`。

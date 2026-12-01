@@ -2,7 +2,7 @@
 
 文档 ID：`ARCH-COMPOSITION-GUIDE`
 状态：`Active`
-最后更新：`2026-11-30`
+最后更新：`2026-12-01`
 
 ## 维护规则
 
@@ -17,7 +17,7 @@
   - [2.3 空值分类与判定](#23-空值分类与判定)
   - [2.4 允许暂缺的初始化期与生命周期路径](#24-允许暂缺的初始化期与生命周期路径)
   - [2.5 订阅、退订与就绪标记](#25-订阅退订与就绪标记)
-  - [2.6 组件服务的实例归属](#26-组件服务的实例归属)
+  - [2.6 组件状态与协作对象](#26-组件状态与协作对象)
 - [3. 约定与硬边界](#3-约定与硬边界)
   - [3.1 禁止 `Instance?.Method()`](#31-禁止-instancemethod)
   - [3.2 必填引用不在调用点判空](#32-必填引用不在调用点判空)
@@ -40,7 +40,7 @@
 | `空值`、可选引用、留空、运行时注入 | §2.3、§3.4 |
 | `初始化顺序`、`OnSingletonInitialized`、管理器尚未注册 | §2.4 |
 | `订阅`、`退订`、就绪标记、重复判空 | §2.5 |
-| 组件服务、私有状态、资源生命周期 | §2.6 |
+| 组件状态、协作对象、资源生命周期 | §2.6 |
 | `?.`、`Instance?.`、防御性兜底 | §3.1、§3.2 |
 
 ## 2. 当前实现
@@ -52,7 +52,7 @@
 两种访问语义：
 
 - `Instance`：允许为空。供初始化期、销毁期、未连接、批处理、组件测试隔离等允许暂缺的路径使用，调用点保留判空并写明原因。
-- `RequiredInstance`：必需依赖。未注册或已销毁时抛出带类型名的 `InvalidOperationException`，调用点不再判空。
+- `RequiredInstance`：必需依赖。未注册或已销毁时抛出带类型名的 `InvalidOperationException`，调用点直接使用。
 
 当前单例：`SceneChanger`、`UIManager`、`TimeManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`VoxelPlatformManager`、`InventoryManager`、`StatsManager`。
 
@@ -65,13 +65,13 @@ Debug.Assert(loadEventSO != null,
     $"{nameof(loadEventSO)} 未指定：场景切换请求无法广播。", this);
 ```
 
-消息由字段名与缺失后果组成；数组按下标逐个断言。校验后调用点直接解引用，不再判空。
+消息由字段名与缺失后果组成；数组按下标逐个断言。校验后调用点直接解引用，不在调用点判空。
 
 校验入口按组件类型划分：
 
-- 单例组件在 `OnSingletonInitialized` 校验：`UIManager`、`AudioPlayerManager`、`NetworkCharacterManager`、`VoxelPlatformDestruction`、`InventoryManager`、`StatsManager`。跨字段一致性同样在这里断言一次，例如 `VoxelPlatformDestruction` 的射线缓冲扩容上限不小于初始容量。
-- 普通组件在 `Awake` 校验：`SceneToggler`、`InitialLoad`、`VoxelPlatformRegister`、`VoxelPlatformDestructionTrigger`、`NetworkDestructionManager`、`NetworkAudioPlayer`、`CharacterMotionSync`、`AudioTriggerManager`、`Attack`，以及画布管理器与按钮组件。
-- 角色视觉在装配期由 `CharacterVisual.TryValidate` 校验。
+- 单例组件在 `OnSingletonInitialized` 中校验序列化引用与跨字段一致性，例如 `UIManager` 的画布事件表、`VoxelPlatformDestruction` 的射线缓冲扩容上限不小于初始容量。
+- 普通组件在 `Awake` 中校验，例如 `InitialLoad`、`Attack`、`VoxelPlatformRegister`、`CharacterMotionSync`、`AudioTriggerManager`、`ButtonSceneToggler`。
+- 角色视觉在装配期由 `CharacterVisual.TryValidate` 校验并返回缺失原因。
 
 ### 2.3 空值分类与判定
 
@@ -88,25 +88,26 @@ Debug.Assert(loadEventSO != null,
 
 ### 2.4 允许暂缺的初始化期与生命周期路径
 
-以下路径使用 `Instance` 并在调用点注释原因，不得改为 `RequiredInstance`：
+以下路径使用可空 `Instance` 并在调用点写明原因，不得改为 `RequiredInstance`：
 
-- `UIManager.Report`：单例尚未注册时静默跳过，面板在自身的 `Awake` 期间上报初始状态。
-- `ICanvasManager.RefreshCanvaOrder`：`UIManager` 未注册时退化为 `UIManager.DefaultOrder`。
+- `UIManager.Report`：单例尚未完成注册时跳过上报，画布状态仍照常设置。
+- `ICanvasManager.RefreshCanvaOrder`：`UIManager` 未注册时使用 `UIManager.DefaultOrder`。
 - `CharacterIdSync.OnStopClient`：停止流程可能先于常驻场景管理器销毁。
-- `AudioPlayerManager.ForwardAudioRequestToNetworkPlayer`：未连接或本地玩家尚未生成。
-- `PlayerCharacterController`：网络模型运行时挂载，运动驱动与动画驱动延迟初始化。
+- `HealthController.Dispose`：数值管理器可能先于视图销毁，已销毁时跳过退订。
+- `InventoryCanvasView` 的销毁与刷新路径：`InventoryManager` 可能先于视图销毁。
+- `InventoryManager.RevertAfter`：退出播放模式时 `StatsManager` 可能已先销毁。
 
 ### 2.5 订阅、退订与就绪标记
 
 事件订阅在 `OnEnable` 中无条件执行，前提是引用已在 `Awake` 或初始化钩子中断言，因此订阅点不写"非空才订阅"。
 
-退订与订阅成对出现在 `OnDisable` 或 `OnDestroy`。订阅是否发生由布尔就绪标记记录，不再对资产做第二次判空，示例为 `VoxelPlatformDestruction.subscribed`。
+退订与订阅成对出现在 `OnDisable` 或 `OnDestroy`。订阅是否发生由布尔就绪标记记录，关闭时按标记退订，不对资产做二次判空，示例为 `VoxelPlatformDestruction.subscribed`。
 
-### 2.6 组件服务的实例归属
+### 2.6 组件状态与协作对象
 
-`Attack` 与 `ThirdPersonCamera` 各自创建并持有独立的 `AttackService` 与 `CameraService`，Unity 回调直接调用对应服务。组件保存序列化配置与公开入口，服务的私有字段保存输入、运行状态与辅助对象。构造函数只保存所属组件并创建输入读取器与辅助对象，输入读取、光标处理和物理查询由相应组件回调驱动。
+`Attack` 与 `ThirdPersonCamera` 各自持有输入读取器与运行状态，Unity 回调在组件内直接处理输入、事件、光标与姿态更新。`AttackNetworkBridge` 负责网络身份判断与命令提交，`CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `CameraRotationMath` 分别承担相机的轨道状态、光标状态、障碍避让与旋转计算。
 
-服务负责活动资源的获取与释放。`AttackService` 管理开局、重试事件的订阅与退订，停用时释放输入，攻击拒绝状态随服务实例保留。`CameraService` 管理输入与光标资源，停用或目标失效时释放活动资源，相机启动标记按同一实例延续。组件销毁时调用自身服务的释放入口，直接播放单场景与隔离组件测试使用相同的组件服务关系。
+`VoxelPlatformRenderer` 提供平台生命周期、序列化数据与公开入口；`VoxelPlatformRuntime` 接收平台资源与烘焙数据，组合方块索引、网格构建与破坏结算。`VoxelPlatformResources` 持有平台 Transform 以及视觉、碰撞和碎块根节点，为协作对象提供资源引用，不持有平台组件。组件承担 Unity 序列化与回调边界，普通 C# 对象承载可独立复用或有明确职责的功能。
 
 ## 3. 约定与硬边界
 
@@ -116,7 +117,7 @@ Debug.Assert(loadEventSO != null,
 
 ### 3.2 必填引用不在调用点判空
 
-必填引用只在 §2.2 的校验点断言一次。调用点不写 `if (引用 != null)`、不写类型过滤、不写"为空就跳过"的分支。删除守卫后缺失会在首次使用处抛出空引用，缺失位置由断言消息指出。
+必填引用只在 §2.2 的校验点断言一次。调用点不写 `if (引用 != null)`、不写类型过滤、不写"为空就跳过"的分支。缺失时首次使用处抛出空引用，断言消息指出缺失位置。
 
 ### 3.3 断言只在编辑器与开发构建生效
 

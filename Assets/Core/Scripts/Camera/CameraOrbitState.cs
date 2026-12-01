@@ -33,14 +33,14 @@ namespace Core.Scripts.Camera
         }
 
         /// <summary>
-        /// 从目标焦点、轨道旋转和碰撞距离计算镜头最终世界变换。
+        /// 按期望距离与最低高度约束计算本帧候选偏移，并推进轨道世界旋转。
         /// </summary>
         public Vector3 Advance(float distance, float minimumOffsetY, float smoothSpeed, float deltaTime)
         {
             Quaternion desiredRotation = Quaternion.Euler(Pitch, Yaw, 0f);
 
-            // 先解决障碍距离，再应用最低高度，得到当前帧期望位置。
-            // 上一行保留旧版顺序说明；现在先约束高度并平滑，最终候选位置再交给避让器。
+            // 先按期望距离算出目标偏移并约束最低高度，再平滑当前偏移得到本帧候选；
+            // 候选位置随后交给避让器检测。
             Vector3 desiredOffset = -(desiredRotation * Vector3.forward) * distance;
             desiredOffset.y = Mathf.Max(desiredOffset.y, minimumOffsetY);
 

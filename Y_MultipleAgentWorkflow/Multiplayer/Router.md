@@ -3,7 +3,7 @@
 文档 ID：`BUS-MULTIPLAYER`
 状态：`Active`
 维护计数：`4/5`
-最后更新：`2026-11-19`
+最后更新：`2026-12-01`
 
 ## 维护规则
 
@@ -33,7 +33,7 @@
 
 - `Assets/Core/Scripts/Networking/`
 - `Assets/Core/Prefabs/NetworkPlayer.prefab`
-- `Assets/Core/Prefabs/NetworkManager.prefab`
+- `Assets/Core/Scenes/PersistentScene.unity`
 - `Assets/Core/Prefabs/Characters/`
 - `Assets/Plugins/Mirror/`
 - `Assets/Tests/PlayMode/Networking/`
@@ -43,7 +43,7 @@
 - `workflow:Multiplayer`
 - `path:Assets/Core/Scripts/Networking`
 - `path:Assets/Core/Prefabs/NetworkPlayer.prefab`
-- `path:Assets/Core/Prefabs/NetworkManager.prefab`
+- `path:Assets/Core/Scenes/PersistentScene.unity`
 - `path:Assets/Plugins/Mirror`
 
 ## 能力边界

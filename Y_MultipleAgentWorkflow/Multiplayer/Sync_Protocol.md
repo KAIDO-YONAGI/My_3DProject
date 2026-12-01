@@ -2,7 +2,7 @@
 
 文档 ID：`SYNC-PROTOCOL`
 状态：`Active`
-最后核验：`2026-10-16`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -77,7 +77,7 @@ OnStartLocalPlayer 上报本机默认编号 / SetLocalCharacter 提交角色选�
   → 各客户端重新装配对应表现
 ```
 
-Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色选择。服务器在 `OnStartServer` 写入的默认编号是客户端未上报时的兜底值，收到上报后按两套角色数组校验，拒收未通过校验的编号并记录警告。表现由 SyncVar hook 驱动，客户端装配状态按实例、编号、来源 Prefab 和本地身份判断复用与刷新。
+Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色选择。服务器在 `OnStartServer` 写入的默认编号是客户端未上报时的兜底值，收到上报后按角色 Prefab 数组校验，拒收未通过校验的编号并记录警告。表现由 SyncVar hook 驱动，客户端装配状态按实例、编号、来源 Prefab 和本地身份判断复用与刷新。
 
 ### 运动表现
 
@@ -89,14 +89,14 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 | 局部运动方向 | `Vector2`，两个 `float` | 有限数值，向量长度在单位圆容差内 |
 | 动画权重 | `float` | 有限数值，位于 `[0,1]` |
 
-- 采用可靠 `ClientToServer` 自定义序列化，组件挂在 `NetworkPlayer` 根节点末尾；传输 `CharacterMotionSnapshot` 的三个原始字段，即 `CharacterMotion` 中能够跨客户端复现的那部分，`IsGrounded`、`WantsSprint` 等派生属性与 Animator 对象、全部动画参数、物理速度均不上线。
-- 使用现有发送频率，静止时持续采样。服务器按拥有者 `remoteTimeline` 采样后转发，普通客户端按 `NetworkTime.unscaledTime` 采样，时间偏移与同根 `NetworkTransformReliable` 配置一致。
+- 采用可靠 `ClientToServer` 自定义序列化，组件挂在 `NetworkPlayer` 根节点；传输 `CharacterMotionSnapshot` 的三个原始字段，即 `CharacterMotion` 中能够跨客户端复现的那部分，`IsGrounded`、`WantsSprint` 等派生属性与 Animator 对象、全部动画参数、物理速度均不上线。
+- 拥有者每帧标记待发送，实际发送频率由 Mirror 与 `syncInterval` 控制，静止时持续发送。服务器校验后将组件标记为待转发，最近一份有效快照随下一次发送广播给其他观察者。
 - 离散状态按快照时间切换，同状态内的方向与权重插值。
-- 服务端校验枚举、有限数值和范围，限制缓冲容量；异常快照丢弃并保持最后有效状态，丢弃按 1 秒间隔限流输出警告并按失败项区分原因（状态编号超上限多属双端版本不一致）。服务端只做校验和转发，位置保持客户端权威。
-- 本地拥有者只运行本地状态机，不应用回传快照；回传快照的三个字段仍完整读取后丢弃，保证 `OnDeserialize` 读取字节数与 `OnSerialize` 写入一致，初始 Spawn 同样适用；Host 的远程角色使用服务器采样结果。
+- 接收端校验枚举、有限数值和范围；异常快照丢弃并保持最后有效状态，丢弃按 1 秒间隔限流输出警告并按失败项区分原因（状态编号超上限多属双端版本不一致）。服务端只做校验和转发，位置保持客户端权威。
+- 本地拥有者只运行本地状态机，不应用回传快照；回传快照的三个字段仍完整读取后丢弃，保证 `OnDeserialize` 读取字节数与 `OnSerialize` 写入一致，初始 Spawn 同样适用；Host 上的远程角色同样按收到的快照驱动。
 - 根控制器提供只读当前快照属性和远程快照接收入口。延迟装配和换角色保留根运动快照，首个快照到达前使用 Idle。
 
-验收覆盖首次加入、延迟装配、换角色、停止移动、异常快照和缓冲上限，以及同版本双客户端、Host、专用服务器与延迟条件下的位置和状态时序。
+验收覆盖首次加入、延迟装配、换角色、停止移动与异常快照，以及同版本双客户端、Host、专用服务器与延迟条件下的位置和状态时序。
 
 ### 音频事件
 
@@ -117,12 +117,12 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 ### 破坏事件
 
-`Attack` 在本地执行 `DestroyFromRay` 并取得有效破坏中心与正平台 ID 后，直接调用缓存的 `NetworkDestructionManager.CommandAttack` 提交网络请求。网络请求与表现事件共用 `AttackRequestPack`，字段包括攻击类型、相对目标平台根节点的真实命中点、相对目标平台根节点的命中方块中心、伤害值、世界水平半径和平台 ID。平台 ID 来自 `VoxelPlatformDestruction` 的运行时登记表，客户端与服务器的取值必须一致，远端据此确定平台，并按命中方块中心转换为世界坐标结算；真实命中点留给表现。`DestructionEventSO` 仍是表现通知管线，载荷复用该请求包，供粒子和音效订阅者使用。
+`Attack` 在本地执行 `DestroyFromAim` 并取得有效命中点、有效命中方块中心与正平台 ID 后，经 `AttackNetworkBridge` 提交 `CommandAttack` 网络请求。网络请求与表现事件共用 `AttackRequestPack`，字段包括攻击类型、相对目标平台根节点的真实命中点、相对目标平台根节点的命中方块中心、伤害值、世界水平半径和平台 ID。平台 ID 来自 `VoxelPlatformDestruction` 的运行时登记表，客户端与服务器的取值必须一致，远端据此确定平台，并按命中方块中心转换为世界坐标结算；真实命中点留给表现。`DestructionEventSO` 仍是表现通知管线，载荷复用该请求包，供粒子和音效订阅者使用。
 
 ```text
 本地攻击
   → 本地 VoxelPlatformDestruction.RequiredInstance 按射线命中立即结算
-  → 本地 Attack 直接调用缓存的 NetworkDestructionManager.CommandAttack
+  → 本地 Attack 经 AttackNetworkBridge 提交 CommandAttack
   → 本地 Attack 在回路末尾发布 DestructionEventSO
   → 服务器
   → RpcRequestAttack(includeOwner = false)
@@ -130,7 +130,7 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
   → 远端结算有效时发布 DestructionEventSO
 ```
 
-`NetworkDestructionManager` 位于 `NetworkPlayer` 根节点下的 `NetworkGamePlayModule` 子对象，网络身份由根节点提供。`Attack` 只在网络已连接、组件属于本地玩家且客户端 Ready 时调用 `CommandAttack`。RPC 排除拥有者，避免本地即时结算重复；RPC 接收端先按请求的平台 ID、命中方块中心与世界半径完成破坏，结算结果有有效中心时才将同一 `AttackRequestPack` 发布到 `DestructionEventSO`。该 SO 是表现通知管线，不承担网络请求路由。
+`NetworkDestructionManager` 位于 `NetworkPlayer` 根节点下的 `NetworkGamePlayModule` 子对象，网络身份由根节点提供。`AttackNetworkBridge` 只在网络已连接、组件属于本地玩家且客户端 Ready 时调用 `CommandAttack`。RPC 排除拥有者，避免本地即时结算重复；RPC 接收端先按请求的平台 ID、命中方块中心与世界半径完成破坏，结算结果有有效中心时才将同一 `AttackRequestPack` 发布到 `DestructionEventSO`。该 SO 是表现通知管线，不承担网络请求路由。
 
 ## 兼容性规则
 

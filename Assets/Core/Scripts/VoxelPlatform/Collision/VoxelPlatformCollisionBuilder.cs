@@ -13,7 +13,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         // 上限来自平台配置，构造时读一次，回收判断沿用同一取值。
         private readonly int poolCapacity;
 
-        private readonly VoxelPlatformRenderer owner;
+        private readonly VoxelPlatformResources resources;
         private readonly VoxelPlatformBlockTable blocks;
         // 分块到碰撞对象的映射，与表面表分开维护，两边生命周期互不依赖。
         public readonly Dictionary<Vector3Int, VoxelPlatformCollisionSurface> Surfaces = new ();
@@ -41,9 +41,9 @@ namespace Core.Scripts.VoxelPlatform.Collision
         }
 
         /// <summary>绑定平台与方块表。</summary>
-        public VoxelPlatformCollisionBuilder(VoxelPlatformRenderer owner, VoxelPlatformBlockTable blocks)
+        public VoxelPlatformCollisionBuilder(VoxelPlatformResources resources, VoxelPlatformBlockTable blocks)
         {
-            this.owner = owner;
+            this.resources = resources;
             this.blocks = blocks;
             poolCapacity = VoxelPlatformManager.ResolveSettings().CollisionPoolCapacity;
         }
@@ -52,8 +52,8 @@ namespace Core.Scripts.VoxelPlatform.Collision
         public void ActivateRoot()
         {
             // 碰撞根与表面根一样按需创建，平台之间互不干扰。
-            if (!owner.CollisionRoot) owner.CollisionRoot = owner.CreateRoot("CombinedCollision");
-            owner.CollisionRoot.gameObject.SetActive(true);
+            resources.EnsureCollisionRoot();
+            resources.CollisionRoot.gameObject.SetActive(true);
         }
 
         /// <summary>登记烘焙碰撞体，并为缺少碰撞资产的平台重建碰撞。</summary>
@@ -112,7 +112,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
             GameObject child = TakeObject(mesh.name);
             child.name = mesh.name;
             child.hideFlags = HideFlags.DontSave;
-            child.transform.SetParent(owner.CollisionRoot, false);
+            child.transform.SetParent(resources.CollisionRoot, false);
             // 图层跟着源方块走，平台层与世界层对物理查询的可见性因此一致。
             // 走到这里至少有一个方块进入合并，source 已由首个方块赋值。
             child.layer = source.Layer;
@@ -160,7 +160,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
             if (!target) return;
             if (objectPool.Count >= poolCapacity)
             {
-                VoxelPlatformRenderer.Release(target);
+                VoxelPlatformResources.Release(target);
                 return;
             }
             objectPool.Push(target);
@@ -172,7 +172,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
             if (!mesh) return;
             if (meshPool.Count >= poolCapacity)
             {
-                VoxelPlatformRenderer.Release(mesh);
+                VoxelPlatformResources.Release(mesh);
                 return;
             }
             meshPool.Push(mesh);
@@ -181,8 +181,8 @@ namespace Core.Scripts.VoxelPlatform.Collision
         /// <summary>销毁池里没有被复用的对象与网格。</summary>
         private void FlushPools()
         {
-            while (objectPool.Count > 0) VoxelPlatformRenderer.Release(objectPool.Pop());
-            while (meshPool.Count > 0) VoxelPlatformRenderer.Release(meshPool.Pop());
+            while (objectPool.Count > 0) VoxelPlatformResources.Release(objectPool.Pop());
+            while (meshPool.Count > 0) VoxelPlatformResources.Release(meshPool.Pop());
         }
 
         /// <summary>移除单个 chunk 的碰撞映射并回收非烘焙对象。</summary>
@@ -218,7 +218,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
             combineBuffer.Clear();
             FlushPools();
             // 根节点关闭，场景层级里不留空容器。
-            if (owner.CollisionRoot) owner.CollisionRoot.gameObject.SetActive(false);
+            if (resources.CollisionRoot) resources.CollisionRoot.gameObject.SetActive(false);
         }
 
 #if UNITY_EDITOR
@@ -236,7 +236,7 @@ namespace Core.Scripts.VoxelPlatform.Collision
         public void EndBake()
         {
             // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
-            while (bakePool.Count > 0) VoxelPlatformRenderer.Release(bakePool.Dequeue());
+            while (bakePool.Count > 0) VoxelPlatformResources.Release(bakePool.Dequeue());
             bakePool = null;
         }
 #endif

@@ -2,7 +2,7 @@
 
 文档 ID：`DEDICATED-SERVER`
 状态：`Active`
-最后核验：`2026-10-11`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -23,7 +23,7 @@
 
 ## 当前实现
 
-服务端能力由 `PersistentScene` 中的 NetworkManager 实例、`Assets/Core/Prefabs/NetworkManager.prefab`、`KcpTransport`、玩家 Prefab 和 Windows Server 构建共同承载。服务器以 `HeadlessStartMode=AutoStartServer` 启动，在 UDP 上监听，出生点选择模式为 `Random`。完整参数值见 `../Project/Mirror_KCP_Config.md`。
+服务端能力由 `PersistentScene` 中的 NetworkManager 实例、`KcpTransport`、玩家 Prefab 和 Windows Server 构建共同承载。服务器以 `headlessStartMode` 为 `AutoStartServer` 启动，在 UDP 上监听，出生点选择模式为 `Random`。完整参数值见 `../Project/Mirror_KCP_Config.md`。
 
 ## 启动流程
 

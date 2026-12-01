@@ -2,7 +2,7 @@
 
 文档 ID：`PROJECT-GUIDE`
 状态：`Active`
-最后核验：`2026-11-30`
+最后核验：`2026-12-01`
 
 ## 维护规则
 
@@ -28,7 +28,7 @@
 - [Addressables](#addressables)
 - [Lua 开发环境](#lua-开发环境)
 - [Player Settings 与输入](#player-settings-与输入)
-- [NetworkManager Prefab](#networkmanager-prefab)
+- [NetworkManager 对象](#networkmanager-对象)
 - [NetworkPlayer Prefab](#networkplayer-prefab)
 - [角色表现资源](#角色表现资源)
   - [角色动画 Controller](#角色动画-controller)
@@ -44,11 +44,11 @@
 工程使用 **URP 14.0.12**，并实装基于 `UnityURPToonLitShaderExample` 改造的三渲二着色器，上游许可为 MIT。
 
 - 管线依赖：`Packages/manifest.json` 声明 `com.unity.render-pipelines.universal`，并带入同版本的 `com.unity.render-pipelines.core`、`com.unity.shadergraph` 与 `com.unity.render-pipelines.universal-config`。
-- 编译隔离：编辑器工具放在 `Assets/ToonEditor/`，带程序集定义 `Core.Toon.Editor.asmdef`，用 `versionDefines` 探测 URP 版本并映射条件宏。URP 版本达标时宏自动定义，不需要手工步骤；URP 缺失或版本不够时宏不定义，`UrpAssetSetup.cs` 里引用 `UnityEngine.Rendering.Universal` 的代码被 `#if` 排除。
+- 编译隔离：编辑器工具放在 `Assets/Plugins/Toon/ToonEditor/`，带程序集定义 `Core.Toon.Editor.asmdef`，用 `versionDefines` 探测 URP 版本并映射条件宏。URP 版本达标时宏自动定义，不需要手工步骤；URP 缺失或版本不够时宏不定义，`UrpAssetSetup.cs` 里引用 `UnityEngine.Rendering.Universal` 的代码被 `#if` 排除。
 - 管线资产：`Assets/Rendering/URP_Toon_PC.asset` 与 `URP_Toon_Renderer.asset`，绑定到 `GraphicsSettings` 与全部质量档位。
-- 着色器：`Assets/Core/Shaders/Toon/ToonLit.shader`，着色器名 `My_3DProject/Toon/ToonLit (NiloCat URP)`，含 ForwardLit、Outline、ShadowCaster、DepthOnly、DepthNormalsOnly 五个 Pass。Editor 下 `Shader.passCount` 报告为 `1`，判定 Pass 数量以源码为准。
+- 着色器：`Assets/Plugins/Toon/ToonLit.shader`，着色器名 `My_3DProject/Toon/ToonLit (NiloCat URP)`，含 ForwardLit、Outline、ShadowCaster、DepthOnly、DepthNormalsOnly 五个 Pass。Editor 下 `Shader.passCount` 报告为 `1`，判定 Pass 数量以源码为准。
 - 编辑器工具菜单为 `My_3DProject/三渲二/`，含创建管线资产、批量材质转换、生成草地风动画材质三项。三个工具均幂等，可重复执行。
-- 调参说明见 `Assets/Core/Shaders/Toon/TOON_MIGRATION.md`；上游来源与 MIT 许可见同目录 `THIRD_PARTY_NOTICES.md`。
+- 调参说明见 `Assets/Plugins/Toon/TOON_MIGRATION.md`；上游来源与 MIT 许可见同目录 `THIRD_PARTY_NOTICES.md`。
 
 判定材质使用哪个着色器时，一律读 Unity 报告的 `shader.name`，不按材质文件里的 `fileID` 反查，两者对应关系容易记错。项目代码不使用 `OnRenderImage`、`Graphics.Blit`、`CommandBuffer` 这类管线相关 API。
 
@@ -73,30 +73,27 @@
 
 | 目录 | 内容 |
 |---|---|
-| `Core/` | 项目自有代码、场景、Prefab 与模型 |
-| `Art/` | 经典石材纹理、URP 材质、预切 Cube 模型与粒子资源 |
-| `Materials/` | 地形植被与地表贴图、音效与背景音乐等素材 |
-| `Plugins/` | 第三方插件 |
-| `XLua/` | xLua 运行库、编辑器代码生成器与 Lua 辅助资源 |
-| `Tests/` | EditMode 与 PlayMode 测试程序集 |
-| `ToonEditor/` | 三渲二管线与材质迁移编辑器工具 |
+| `Core/` | 项目自有场景、Prefab、脚本、动画、输入与事件资产 |
+| `Editor/` | 平台烘焙与角色视觉的编辑器工具 |
+| `Materials/` | 模型导入资源、地形数据、经典石材、道具、粒子与音效素材 |
+| `Plugins/` | 第三方插件与随插件分发的着色器、运行库 |
 | `Rendering/` | URP 管线与 Renderer 资产 |
-| `Terrain/` | 玩法地形数据 |
+| `Tests/` | EditMode 与 PlayMode 测试程序集 |
 
-- `Assets/Plugins/` 收纳 `Mirror/`、`ParrelSync/`、`TextMesh Pro/`、`AddressableAssetsData/`。Mirror 的脚本模板位于 `Assets/Plugins/Mirror/MirrorScriptTemplates/`。
-- 自写代码包括 `Assets/Core/Shaders/Toon/` 的三渲二着色器与说明，以及 `Assets/ToonEditor/` 的管线与材质迁移工具。
+- `Assets/Plugins/` 收纳 `Mirror/`、`ParrelSync/`、`TextMesh Pro/`、`AddressableAssetsData/`、`DynamicBone/`、`Toon/`、`XLua/` 与 `x86_64/`。Mirror 的脚本模板位于 `Assets/Plugins/Mirror/MirrorScriptTemplates/`。
+- 自写代码包括 `Assets/Plugins/Toon/` 的三渲二着色器、调参说明与 `ToonEditor/` 下的管线与材质迁移工具。
 - 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与场景数据类型位于 `SO/`，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
 - 物品栏与道具模块位于 `Assets/Core/Scripts/Inventory/`：`InventoryManager` 维护快捷栏槽位、堆叠、拾取、丢弃与使用；`Loot` 承担世界掉落物的拾取判定，并通过 `LootEventSO` 事件资产把拾取请求交给物品栏；`InventoryCanvasView` 与 `InventorySlot` 负责槽位显示与左键使用、右键丢弃。道具与槽位配置资产为 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格），拾取事件资产为 `Assets/Core/SO/Events/LootEvent.asset`；掉落物的道具与数量在预制体实例上配置。拾取只响应本地玩家，掉落物生成到当前玩法场景，道具效果结算到 `StatsManager`。
 - 物品栏资产位于 `Assets/Core/Prefabs/Inventory/`：`InventorySlot.prefab` 为快捷栏槽位，快捷栏画布内嵌在常驻场景的 `HUD` 下，不单独保存为预制件。槽位显示为空底占位：根 Image 为白色描边，内部 `Background` 为灰色半透明填充，物品无图标时不显示图标块。TMP 字体资产位于 `Assets/Core/UI/Fonts/`，`AmountFont` 的图集包含堆叠数量显示用的数字字形。
 - 掉落物预制体分为通用预制体与专用预制体：`Assets/Core/Prefabs/Inventory/Loot.prefab` 为通用掉落物，根节点挂 `Loot` 组件、kinematic 刚体与 isTrigger CapsuleCollider，子物体 `Sprite` 在生成时显示道具图标，`InventoryManager` 的 `lootPrefab` 引用它；`BarrelLoot.prefab` 为油桶专用掉落物，在同一根结构上装配油桶模型（`ExplosiveBarrel` 材质）并配置油桶道具与数量。常驻场景 `PersistentScene` 的 `Managers` 下挂 `InventoryManager`，`HUD` 下挂内嵌的快捷栏画布 `HotbarCanvas`，`VoxelArena` 出生点附近放置 3 个 `BarrelLoot` 实例。
-- 分层状态机框架位于 `Assets/Core/Scripts/Character/StateMachine/`，带运行时程序集 `Core.FrameWork.StateMachine`，纯 C#、不依赖 `UnityEngine`，`autoReferenced: true`。它是工程内唯一的运行时自建程序集：预定义程序集 `Assembly-CSharp` 自动引用它，业务代码可直接 `using Core.Scripts.StateMachine;`；测试程序集必须在自己配置的 `references` 中显式列出，`Core.EditorTests` 已加入该引用。
+- 分层状态机框架位于 `Assets/Core/Scripts/Character/StateMachine/`，带运行时程序集 `Core.FrameWork.StateMachine`，纯 C#、不依赖 `UnityEngine`，`autoReferenced: true`。它是工程内唯一的运行时自建程序集：预定义程序集 `Assembly-CSharp` 自动引用它，业务代码可直接引用其中的类型；测试程序集必须在自己配置的 `references` 中显式列出，`Core.EditorTests` 已加入该引用。
 - 程序集定义文件不能引用预定义程序集 `Assembly-CSharp`，`Assets/Tests/Editor/` 下多数测试因此通过 `Type.GetType("..., Assembly-CSharp")` 反射访问运行时代码。运行时代码需要被测试直接引用与继承时，把它从 `Assembly-CSharp` 移入自带 asmdef 的程序集。
 - 地形植被与地表贴图素材位于 `Assets/Materials/ForestMaterials/`。
 - `Assets/Materials/MinecraftClassic/` 保存经典石材与 Blender 预切模型，粒子资源位于 `Assets/Materials/Particles/`，方块 Prefab 位于 `Assets/Core/Prefabs/MinecraftClassic/`，结构见本文“经典石材与不规则预切资源”。
-- 角色脚本位于 `Assets/Core/Scripts/Character/` 下的 `Control/`、`Input/`、`Movement/`、`Movement/States/`、`Animation/`、`Presentation/`。`PlayerCharacterController` 位于 `Control/`，`CharacterMovementSettings` 位于 `Movement/`，动画驱动位于 `Animation/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
+- 角色脚本位于 `Assets/Core/Scripts/Character/` 下的 `Animation/`、`Input/`、`Interactions/`、`Movement/`、`Movement/States/`、`Presentation/`、`StateMachine/`、`Stats/`；`PlayerCharacterController`、`PlayerSpawnPointReceiver` 与 `GameplayModule` 直接位于 `Character/` 根层，`CharacterMovementSettings` 位于 `Movement/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
 - 网络管理与同步脚本位于 `Assets/Core/Scripts/Networking/`，按 `Connection/`、`Sync/`、`CharacterPresentation/` 分目录。
 - 全局音频由 `Assets/Core/Scripts/Audio/` 的 `AudioPlayerManager`、`AudioPlayer` 与 `AudioConfigSO` 组成，配置资产位于 `Assets/Core/SO/Audio/`，音效与背景音乐素材位于 `Assets/Materials/SFX/`。
-- 测试程序集位于 `Assets/Tests/`：`Editor/` 为 `Core.EditorTests`，`PlayMode/Camera/` 为 `Core.Camera.PlayModeTests`，`PlayMode/Networking/` 为 `Core.Networking.PlayModeTests`。移动或重命名测试脚本时必须连同 `.meta` 一起移动。
+- 测试程序集位于 `Assets/Tests/`：`Editor/` 为 `Core.EditorTests`，`PlayMode/Camera/` 为 `Core.Camera.PlayModeTests`，`PlayMode/Networking/` 为 `Core.Networking.PlayModeTests`，`PlayMode/Scene/` 为 `Core.Scene.PlayModeTests`。移动或重命名测试脚本时必须连同 `.meta` 一起移动。
 
 ## 经典石材与不规则预切资源
 
@@ -130,9 +127,9 @@ Cube_<材质名>
 
 `Assets/Core/Prefabs/MinecraftClassic/Platform_Circle_R25_Authoring.prefab` 保存编辑用平台，由四种 `Cube_` Prefab 随机混铺组成。根节点下的 `CenterDisk` 收纳中心圆盘内的方块，`OuterDisk` 收纳外围方块。`Cube_X_<x>_Z_<z>` 名称保存网格坐标，各 Cube 保留 `Intact`、`Fragments` 与 `Node_###` 层级和嵌套 Prefab 引用。
 
-`Platform_Circle_R25.prefab` 是运行用平台。根节点的 `VoxelPlatformRenderer` 组件保存方块位置、变换、材质、共享网格和纯碎块 Prefab 引用，`CombinedSurface` 承载烘焙外表面，`CombinedCollision` 承载分块非凸 MeshCollider。完整方块由轻量数据表示，运行版层级由合并视觉与合并碰撞组成，碎块在破坏时从实例池取得或扩容后置于 `FragmentsRuntime` 下。
+`Platform_Circle_R25.prefab` 是运行用平台。根节点的 `VoxelPlatformRenderer` 组件保存方块位置、变换、材质、共享网格和纯碎块 Prefab 引用，并保存 `CombinedSurface`、`CombinedCollision` 与 `FragmentsRuntime` 三个节点的引用；组件实现 `ISerializationCallbackReceiver`，序列化前把当前节点引用回写到这三个字段。`CombinedSurface` 承载烘焙外表面，`CombinedCollision` 承载分块非凸 MeshCollider，`FragmentsRuntime` 承载运行期碎块实例。完整方块由轻量数据表示，运行版层级由合并视觉与合并碰撞组成，碎块在破坏时从实例池取得，池空时实例化扩容。
 
-平台入口位于 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`，承担生命周期、序列化入口和公开接口。同目录的 `VoxelPlatformRuntime` 独立持有每个平台的运行状态与构建资源，直接完成命中方块解析和批量破坏。常驻 `VoxelPlatformManager` 提供运行期调优参数与碎块层解析；`Destruction/VoxelPlatformDestruction.cs` 持有本地攻击与射线缓冲配置，订阅注册与场景卸载事件，并持有跨场景平台注册表、同步执行查询与结算。常驻组件挂在 `PersistentScene` 的 `Managers` 节点下，运行期配置不写入烘焙记录。协作类采用普通类组合，按功能归入 `Assets/Core/Scripts/VoxelPlatform/` 的子目录：
+平台入口位于 `Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs`，承担生命周期、序列化回写和公开接口。同目录的 `VoxelPlatformResources` 持有平台根节点与视觉、碰撞、碎块三个生成节点，按需创建缺少的节点，并按播放状态销毁运行时对象，自身不持有平台组件。`VoxelPlatformRuntime` 接收资源对象与烘焙数据，持有方块表、网格构建器、碎块池与破坏筛选，直接完成命中方块解析和批量破坏。常驻 `VoxelPlatformManager` 提供运行期调优参数与碎块层解析；`Destruction/VoxelPlatformDestruction.cs` 持有本地攻击与射线缓冲配置，订阅注册与场景卸载事件，并持有跨场景平台注册表、同步执行查询与结算。常驻组件挂在 `PersistentScene` 的 `Managers` 节点下，运行期配置不写入烘焙记录。协作类采用普通类组合，接收显式依赖而不持有平台组件：网格构建器、碰撞构建器与碎块池接收资源对象，源同步与命中筛选接收平台根节点，烘焙入口接收运行状态与成功采集的源对象名单。协作类按功能归入 `Assets/Core/Scripts/VoxelPlatform/` 的子目录：
 
 | 子目录 | 职责 |
 |---|---|
@@ -143,9 +140,9 @@ Cube_<材质名>
 | `Baking/` | 源布局采集与启停同步、纯碎块 Prefab 解析、烘焙排除标记、烘焙记录生成与网格结果整理 |
 | `Destruction/` | 本地攻击配置、平台注册、射线与区域查询、破坏候选筛选及区域触发器 |
 
-`Assets/Editor/PlatformOptimization/VoxelPlatformRendererBaker.cs` 保存编辑器生成的分块网格与平台资源。邻接判断使用平台局部空间中的实际中心与朝向，对齐且紧邻的完整单位方块互相剔除接触面，高度差与方块间隙保留外露面。分块尺度与位置精度以 `VoxelPlatformGeometry` 源码为准，属于烘焙数据的组成部分，改动需要重烤。视觉按分块、按材质合并，碰撞按分块合并完整方块网格。烘焙网格保存在 `Assets/Materials/MinecraftClassic/Generated/`，启用平台时直接复用。
+`Assets/Editor/VoxelPlatformRendererBaker.cs` 保存编辑器生成的分块网格与平台资源。邻接判断使用平台局部空间中的实际中心与朝向，对齐且紧邻的完整单位方块互相剔除接触面，高度差与方块间隙保留外露面。分块尺度与位置精度以 `VoxelPlatformGeometry` 源码为准，属于烘焙数据的组成部分，改动需要重烤。视觉按分块、按材质合并，碰撞按分块合并完整方块网格。烘焙网格保存在 `Assets/Materials/MinecraftClassic/Generated/`，启用平台时直接复用。
 
-在平台组件的菜单中执行 `Bake Platform Surface`，由编辑用 Prefab 生成运行用 Prefab。场景内编辑完成的平台使用 `My_3DProject/Platform/Bake Active Scene Surfaces` 生成独立烘焙数据，平台外层 Prefab 实例在转换时解包，各层场景布局独立保存。参与烘焙的方块转换为方块数据、合并外表面与分块碰撞对象。
+在平台组件的菜单中执行 `Bake Platform Surface`，由编辑用 Prefab 生成运行用 Prefab。编辑入口通过 `BakeWithSources` 在一次烘焙中收集成功采集的源对象，剥离与清理只作用于该名单。场景内编辑完成的平台使用 `My_3DProject/Platform/Bake Active Scene Surfaces` 生成独立烘焙数据，平台外层 Prefab 实例在转换时解包，各层场景布局独立保存。参与烘焙的方块转换为方块数据、合并外表面与分块碰撞对象。
 
 `VoxelPlatform/Baking/VoxelPlatformBakeExclusion.cs` 提供区域标记，标记节点的全部子节点保留独立 Renderer、Collider 和源方块层级。源几何收集、邻面遮挡与烘焙清理共同跳过该区域。`HasBakeSources` 使用与采集相同的网格、材质、光照和排除条件；保留源对象全部不参与合并时，场景批量烘焙跳过平台，运行状态继续加载已有烘焙数据。烘焙清理以成功采集的源对象为范围，不符合网格、材质或光照约定的对象保留自身层级。共用容器包含其他几何、其他 Renderer 或排除节点时，容器保留，仅删除成功采集的源对象。独立区域的破坏和碰撞由各 Cube 的交互脚本负责，烘焙破坏接口管理参与合并的方块。
 
@@ -166,8 +163,6 @@ Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并�
 破坏从纯碎块 Prefab 取得碎块实例：实例按来源 Prefab 分池，池空时实例化扩容，按 Cube 容器变换放置后启用 `Fragments`；恢复方块、寿命结束与平台清理都归还实例，平台停用销毁整池。碎块保留封闭网格、独立渲染器与凸 MeshCollider。碎块实例整体位于碎块层，层名由常驻层的 `VoxelPlatformManager` 提供，破坏检测按解析出的层掩码排除这些碰撞体；工程里没有该层时碎块保持原有层。碎块表现脚本挂在碎块 Prefab 的 `Fragments` 节点，通过 `OnEnable` 接管已就位的碎块，负责刚体分组、受力和寿命；指定 `collisionDuration` 时碎块生成即有碰撞并在到期后关闭，未指定时按 `escapeTime` 先关闭再恢复；寿命结束通过平台绑定的回收入口交还实例，复用时按首次记录复位预切片姿态与刚体状态。组件停用时清理临时网格并销毁碎块池，再次启用时恢复烘焙状态。源对象编辑流程通过 `Rebuild()` 收集完整方块，运行时状态通过 `RefreshChangedBlocks()` 刷新显示状态与变换；运行用平台的 `Rebuild()` 复用烘焙数据。
 
 本地攻击距离、命中层、破坏半径与射线缓冲的初始容量和扩容上限集中序列化在常驻 `VoxelPlatformDestruction` 上。攻击配置由 `DestroyFromAim` 逐次读取；射线缓冲容量在破坏组件初始化时读取，首次查询时按初始容量分配、扩容不超过上限。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置，对象池与合并缓冲的容量在构建器创建时读取。这些配置不写入烘焙数据，调整不需要重烤。`Baking/VoxelPlatformSourceSync` 直接采集源对象并登记方块表，同时维护源启停同步与渲染状态恢复。源布局采集和平台命中反查直接使用所属平台的数据，编辑器烘焙与 EditMode 测试不加载常驻层时，资源配置使用默认参数。
-
-两种平台的编辑步骤、源布局保存、Prefab 与场景烘焙细节、算法说明和碎块表现脚本接法见 [平台合批、碰撞与碎块表现接入](../../docs/VoxelPlatformRenderer.md)。
 
 平台场景入口为 `Assets/Core/Scenes/VoxelArena.unity`，场景职责见 `../Scene/Scene_Guide.md`。平台范围与方块配置以 Prefab 为准。
 
@@ -206,11 +201,11 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 ## Lua 开发环境
 
-`Assets/XLua/Src/` 保存官方运行库与编辑器代码生成器，`Assets/XLua/Editor/XLuaUnityDefaultConfig.cs` 提供 Unity 类型过滤配置。`Resources/xlua/` 保存官方辅助模块。来源、目录职责与脚本加载入口见 `Assets/XLua/README.md`，许可见同目录 `LICENSE.TXT`。
+`Assets/Plugins/XLua/Src/` 保存官方运行库与编辑器代码生成器，`Assets/Plugins/XLua/Editor/XLuaUnityDefaultConfig.cs` 提供 Unity 类型过滤配置。`Assets/Plugins/XLua/Resources/xlua/` 保存官方辅助模块。来源、目录职责与脚本加载入口见 `Assets/Plugins/XLua/README.md`，许可见同目录 `LICENSE.TXT`。
 
-`Assets/Plugins/x86_64/xlua.dll` 供 Windows x64 编辑器与 Player 加载，平台范围由相邻 `.meta` 配置。`XLua/Generate Code` 将互调代码输出到 `Assets/XLua/Gen/`，运行库与生成代码同属 `Assembly-CSharp`。
+`Assets/Plugins/x86_64/xlua.dll` 供 Windows x64 编辑器与 Player 加载，平台范围由相邻 `.meta` 配置。`XLua/Generate Code` 将互调代码输出到 `Assets/Plugins/XLua/Gen/`，运行库与生成代码同属 `Assembly-CSharp`。
 
-`My_3DProject/Lua/验证 xLua 环境` 菜单由 `Assets/XLua/Editor/ProjectXLuaDependencyCheck.cs` 提供，检查原生库加载、Lua 运算、Lua 调用 C#、Unity API 访问和自定义模块加载。该入口也支持 Unity `-executeMethod ProjectXLuaDependencyCheck.Run`。
+`My_3DProject/Lua/验证 xLua 环境` 菜单由 `Assets/Plugins/XLua/Editor/ProjectXLuaDependencyCheck.cs` 提供，检查原生库加载、Lua 运算、Lua 调用 C#、Unity API 访问和自定义模块加载。该入口也支持 Unity `-executeMethod ProjectXLuaDependencyCheck.Run`。
 
 Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 2026.2 配置目录安装 EmmyLua2 `0.24.0.115-IDEA262` 与 LSP4IJ `0.21.0`。Lua 执行由 Unity 内的 xLua 提供，断点调试通过业务 Lua 启动入口连接插件调试器。
 
@@ -222,17 +217,15 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 - `PersistentScene` 的 `EventSystem` 使用 `InputSystemUIInputModule`，动作资产为包的 `DefaultInputActions`，`CursorLockBehavior` 为默认的 `OutsideScreen`。
 - `Assets/Plugins/Mirror/` 中有若干脚本使用旧 `Input` API，这些类型不在 `Assets/Core` 的场景、Prefab 或脚本引用内，也不在构建场景内。
 
-## NetworkManager Prefab
+## NetworkManager 对象
 
-路径：`Assets/Core/Prefabs/NetworkManager.prefab`
-
-承载 `Mirror.NetworkManager`、`Mirror.NetworkManagerHUD`、`kcp2k.KcpTransport` 与 `AutoStartClient`，是传输参数、连接地址、玩家 Prefab、出生点模式和自动连接的配置入口。参数值见 `Mirror_KCP_Config.md`。
+`PersistentScene` 中的 `NetworkManager` 常驻对象承载 `Mirror.NetworkManager`、`Mirror.NetworkManagerHUD`、`kcp2k.KcpTransport` 与 `AutoStartClient`，是传输参数、连接地址、玩家 Prefab、出生点模式和自动连接的配置入口。参数值见 `Mirror_KCP_Config.md`。
 
 ## NetworkPlayer Prefab
 
 路径：`Assets/Core/Prefabs/NetworkPlayer.prefab`
 
-根节点共 9 个组件，顺序如下：
+根节点共 8 个组件，顺序如下：
 
 1. `Transform`
 2. `Mirror.NetworkIdentity`
@@ -262,7 +255,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ### 角色动画 Controller
 
-`Assets/Core/Models/Resources/CharacterLocomotion.controller` 是共用逻辑资产，Animator 窗口维护 Grounded 内的 Direct 混合树、Run 与 Sprint 的方向混合树，以及 Grounded 与 Jump 之间的转换。参数、过渡时长和落地行为见 `../Character/Character_Guide.md` 的“编辑器动画配置”。
+`Assets/Materials/Models/Resources/CharacterLocomotion.controller` 是共用逻辑资产，Animator 窗口维护 Grounded 内的 Direct 混合树、Run 与 Sprint 的方向混合树，以及 Grounded 与 Jump 之间的转换。参数、过渡时长和落地行为见 `../Character/Character_Guide.md` 的“编辑器动画配置”。
 
 | 角色 | Animator Controller 引用 |
 |---|---|
@@ -275,7 +268,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ### 华丽飞踢模型与 Avatar 导入
 
-模型配置文件为 `Assets/Core/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`，角色视觉源和各用途 Variant 引用同一模型 Avatar。
+模型配置文件为 `Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`，角色视觉源和各用途 Variant 引用同一模型 Avatar。
 
 该文件的 Avatar 固化原 `humanDescription`，脸部控制根 `mouth` 不映射为 `Jaw`。导入类型为 Humanoid，人形映射保留，`autoGenerateAvatarMappingIfUnspecified` 关闭，导入后 Avatar 有效、为 Humanoid，Jaw 映射数为零。
 
@@ -285,17 +278,17 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 `Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab` 保存裙摆 DynamicBone 与碰撞器配置，模拟起点取裙骨链下段，每条裙链引用骨盆与两侧大腿的碰撞器。
 
-裙腰不产生模拟偏转，大幅抬腿存在局部穿模，骨端胶囊测试不覆盖整片裙面。参数与边界见 `../Character/Character_Guide.md` 的“学园之星裙摆”。
+裙腰不产生模拟偏转，大幅抬腿存在局部穿模，骨端胶囊测试不覆盖整片裙面。
 
 ## Inspector 配置提示
 
-`NetworkManager` Prefab 上的 `AutoStartClient` 字段显示中文 Tooltip，说明自动连接的运行环境、地址配置入口和重试间隔。连接地址统一填写在 Mirror `NetworkManager` 的 `Network Address`，使用 IP 或主机名。自动连接和 HUD 连接共用 `networkAddress`，端口由同一 Prefab 上的 `KcpTransport.Port` 提供。
+常驻 `NetworkManager` 对象上的 `AutoStartClient` 字段显示中文 Tooltip，说明自动连接的运行环境、地址配置入口和重试间隔。连接地址统一填写在 Mirror `NetworkManager` 的 `Network Address`，使用 IP 或主机名。自动连接和 HUD 连接共用 `networkAddress`，端口由同一对象上的 `KcpTransport.Port` 提供。
 
 `PersistentScene` 中 `NetworkCharacterManager` 的 `characters` 数组与默认编号显示中文 Tooltip。数组下标从 `0` 开始，每个位置配置一份完整角色 Prefab；单机、联机本地和远程身份共用该位置的 Prefab。
 
 `standalonePlayer` 引用常驻场景内的单机角色实例，通过该引用直接启停单机角色。单机相机、控制器和监听器的引用当前均绑定该角色内的 `Main Camera`。新加入的单机角色与相机需要手动配置引用。
 
-`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，每个组件独立创建并持有对应的普通 C# 服务。组件的 Unity 回调直接调用服务，服务读取当前组件配置，输入与运行状态保存在服务私有字段中；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
+`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，组件自行持有输入读取器与本实例的运行状态。`Attack` 通过 `AttackNetworkBridge` 判定网络身份并提交攻击请求，`ThirdPersonCamera` 通过轨道状态、光标控制与障碍避让对象更新镜头；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
 
 `VoxelPlatformManager` 的运行期调优字段按源对象刷新、碎块与分块资源池分组；`VoxelPlatformDestruction` 的字段按本地攻击检测与射线缓冲分组，带中文 Tooltip 与最小值限制。配置不写入烘焙数据，调整后不需要重烤平台；碎块层名允许工程里没有对应层，此时碎块保持原有层。射线缓冲的扩容上限不得小于初始容量，`VoxelPlatformDestruction` 初始化时以断言校验。
 

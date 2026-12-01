@@ -38,12 +38,11 @@ namespace Core.Scripts.Camera
 
         /// <summary>
         /// 存在移动输入时，让角色转向镜头的水平朝向。
-        /// 只同步 yaw，角色不继承镜头俯仰；单帧步长先按指数收敛算出、再用最大角速度夹住：
-        /// 大角差被限速，不会甩头；小角差按指数减速收尾，不会在最后一帧把剩余角差一次转完。
+        /// 只同步 yaw，角色不继承镜头俯仰；单帧步长在角差大于限速阈值时按最大角速度匀速前进，
+        /// 进入阈值后按指数收敛，一帧跨越阈值时分段积分，大角差不甩头，收尾不瞬移。
         /// </summary>
         public static Quaternion AlignTarget(Quaternion current, float yaw, float rate, float maxSpeed, float deltaTime)
         {
-            // 上述保留原有算法说明；限速与指数不再事后取最小值，而是对连续限速模型精确积分。
             Quaternion desired = Quaternion.Euler(0f, yaw, 0f);
             float step = BoundedExponentialStep(Quaternion.Angle(current, desired), rate, maxSpeed, deltaTime);
             return Quaternion.RotateTowards(current, desired, step);

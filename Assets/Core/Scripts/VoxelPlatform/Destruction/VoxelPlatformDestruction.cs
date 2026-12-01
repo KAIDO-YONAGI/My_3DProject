@@ -8,45 +8,6 @@ using UnityScene = UnityEngine.SceneManagement.Scene;
 
 namespace Core.Scripts.VoxelPlatform.Destruction
 {
-    /// <summary>一次攻击破坏的结算结果。</summary>
-    public readonly struct AttackResult
-    {
-        /// <summary>本次射线命中的世界坐标点，用作表现中心；射线未命中有效平台时为空。</summary>
-        public Vector3? HitPoint { get; }
-
-        /// <summary>本次破坏结算使用的命中方块世界中心；射线未解析到方块时为空。</summary>
-        public Vector3? BlockCenter { get; }
-
-        /// <summary>命中点相对目标平台根节点的位置。</summary>
-        public Vector3 PlatformLocalPosition { get; }
-
-        /// <summary>命中方块中心相对目标平台根节点的位置，远端据此复算破坏。</summary>
-        public Vector3 PlatformLocalBlockCenter { get; }
-
-        /// <summary>命中并结算的平台稳定标识。</summary>
-        public int PlatformId { get; }
-
-        /// <summary>本次结算实际破坏的方块数量。</summary>
-        public int DestroyedBlockCount { get; }
-
-        /// <summary>本次破坏使用的有效世界空间水平半径。</summary>
-        public float Radius { get; }
-
-        /// <summary>创建包含命中点、命中方块中心与结算数据的攻击结果。</summary>
-        public AttackResult(Vector3? hitPoint, Vector3? blockCenter,
-            Vector3 platformLocalPosition, Vector3 platformLocalBlockCenter,
-            int platformId, int destroyedBlockCount, float radius)
-        {
-            HitPoint = hitPoint;
-            BlockCenter = blockCenter;
-            PlatformLocalPosition = platformLocalPosition;
-            PlatformLocalBlockCenter = platformLocalBlockCenter;
-            PlatformId = platformId;
-            DestroyedBlockCount = destroyedBlockCount;
-            Radius = radius;
-        }
-    }
-
     /// <summary>订阅跨场景平台注册事件，持有平台注册表并同步执行单平台攻击与区域破坏结算。</summary>
     public class VoxelPlatformDestruction : YSingleton<VoxelPlatformDestruction>
     {
@@ -60,31 +21,31 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
         [SerializeField] private PlatformRegisterEventSO platformRegisterEvent;
 
-        [Header("本地准心攻击")]
-        [Tooltip("从角色位置起算的可破坏距离，超出后不再命中方块。")]
-        [SerializeField, Min(0.1f)] private float reachDistance = 5f;
+        [Header("本地准心攻击")] [Tooltip("从角色位置起算的可破坏距离，超出后不再命中方块。")] [SerializeField, Min(0.1f)]
+        private float reachDistance = 5f;
 
-        [Tooltip("参与破坏检测的层，未勾选的层不会被射线命中。")]
-        [SerializeField] private LayerMask hitLayers = ~0;
+        [Tooltip("参与破坏检测的层，未勾选的层不会被射线命中。")] [SerializeField]
+        private LayerMask hitLayers = ~0;
 
-        [Tooltip("命中位置的水平破坏半径，单位为世界单位。")]
-        [SerializeField, Min(0f)] private float destructionRadius = 0.45f;
+        [Tooltip("命中位置的水平破坏半径，单位为世界单位。")] [SerializeField, Min(0f)]
+        private float destructionRadius = 0.45f;
 
         /// <summary>射线查询的初始缓冲容量。</summary>
-        [Header("射线查询容量")]
-        [Tooltip("射线查询的初始缓冲容量。")]
-        [SerializeField, Min(1)] private int initialRayHitCapacity = 16;
+        [Header("射线查询容量")] [Tooltip("射线查询的初始缓冲容量。")] [SerializeField, Min(1)]
+        private int initialRayHitCapacity = 16;
 
         /// <summary>射线查询缓冲的扩容上限。</summary>
-        [Tooltip("射线查询缓冲的扩容上限，不得小于初始容量。")]
-        [SerializeField, Min(1)] private int maxRayHitCapacity = 256;
+        [Tooltip("射线查询缓冲的扩容上限，不得小于初始容量。")] [SerializeField, Min(1)]
+        private int maxRayHitCapacity = 256;
 
         // 注册事件是否已订阅：OnDestroy 据此退订，不再对资产做第二次判空。
         private bool subscribed;
 
         // 注册表、射线缓冲与区域查询缓冲都属于当前常驻实例，不经过第二层转发。
         private readonly List<RegisteredPlatform> platforms = new();
+
         private readonly List<VoxelPlatformDestructionVolume> volumes = new();
+
         // 查询缓冲容量在初始化时固定，运行中改 Inspector 不影响已经分配的缓冲上限。
         private int rayHitInitialCapacity;
         private int rayHitMaxCapacity;
@@ -300,13 +261,13 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             for (int index = 0; index < count; index++)
             {
                 RaycastHit candidate = candidates[index];
-                Collider collider = candidate.collider;
+                Collider candidateCollider = candidate.collider;
                 if ((ignoredRoot &&
-                     (collider.transform == ignoredRoot || collider.transform.IsChildOf(ignoredRoot))) ||
+                     (candidateCollider.transform == ignoredRoot || candidateCollider.transform.IsChildOf(ignoredRoot))) ||
                     candidate.distance >= nearestDistance)
                     continue;
 
-                VoxelPlatformRenderer platform = collider.GetComponentInParent<VoxelPlatformRenderer>();
+                VoxelPlatformRenderer platform = candidateCollider.GetComponentInParent<VoxelPlatformRenderer>();
                 if (!platform || !platform.isActiveAndEnabled ||
                     !TryGetRegisteredPlatformId(platform, out int platformId) ||
                     !platform.Runtime.TryGetBlockPosition(candidate, out Vector3 blockLocalPosition))
@@ -323,7 +284,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         }
 
         /// <summary>
-        /// 检查射线命中的平台是否已由场景服务显式登记。
+        /// 检查射线命中的平台是否已由场景中的平台注册组件显式登记。
         /// 返回显式注册的平台 ID；未登记时返回零。
         /// </summary>
         private bool TryGetRegisteredPlatformId(VoxelPlatformRenderer platform, out int platformId)
@@ -377,6 +338,45 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         private static bool IsFinite(float value)
         {
             return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+    }
+
+    /// <summary>一次攻击破坏的结算结果。</summary>
+    public readonly struct AttackResult
+    {
+        /// <summary>本次射线命中的世界坐标点，用作表现中心；射线未命中有效平台时为空。</summary>
+        public Vector3? HitPoint { get; }
+
+        /// <summary>本次破坏结算使用的命中方块世界中心；射线未解析到方块时为空。</summary>
+        public Vector3? BlockCenter { get; }
+
+        /// <summary>命中点相对目标平台根节点的位置。</summary>
+        public Vector3 PlatformLocalPosition { get; }
+
+        /// <summary>命中方块中心相对目标平台根节点的位置，远端据此复算破坏。</summary>
+        public Vector3 PlatformLocalBlockCenter { get; }
+
+        /// <summary>命中并结算的平台稳定标识。</summary>
+        public int PlatformId { get; }
+
+        /// <summary>本次结算实际破坏的方块数量。</summary>
+        public int DestroyedBlockCount { get; }
+
+        /// <summary>本次破坏使用的有效世界空间水平半径。</summary>
+        public float Radius { get; }
+
+        /// <summary>创建包含命中点、命中方块中心与结算数据的攻击结果。</summary>
+        public AttackResult(Vector3? hitPoint, Vector3? blockCenter,
+            Vector3 platformLocalPosition, Vector3 platformLocalBlockCenter,
+            int platformId, int destroyedBlockCount, float radius)
+        {
+            HitPoint = hitPoint;
+            BlockCenter = blockCenter;
+            PlatformLocalPosition = platformLocalPosition;
+            PlatformLocalBlockCenter = platformLocalBlockCenter;
+            PlatformId = platformId;
+            DestroyedBlockCount = destroyedBlockCount;
+            Radius = radius;
         }
     }
 }
