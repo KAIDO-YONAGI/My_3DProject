@@ -45,12 +45,13 @@ namespace Core.Scripts.Scene
         private class LoadedScene
         {
             public readonly GameSceneSO Asset;
-            public readonly UnityEngine.SceneManagement.Scene Instance;
+            public readonly UnityEngine.SceneManagement.Scene SceneInstance;
+            //这是运行时实例化后的场景对象的引用，用于卸载时直接取 SceneInstance 调 SceneManager.UnloadSceneAsync,而不是反查
 
             public LoadedScene(GameSceneSO asset, UnityEngine.SceneManagement.Scene instance)
             {
                 Asset = asset;
-                Instance = instance;
+                SceneInstance = instance;
             }
         }
 
@@ -222,7 +223,7 @@ namespace Core.Scripts.Scene
             for (int i = currentScenes.Count - 1; i >= 0; i--)
             {
                 LoadedScene scene = currentScenes[i];
-                UnityEngine.SceneManagement.Scene loaded = scene.Instance;
+                UnityEngine.SceneManagement.Scene loaded = scene.SceneInstance;
 
                 if (PersistentSceneRegistry.IsPersistent(scene.Asset) ||
                     PersistentSceneRegistry.IsPersistent(loaded.name))
@@ -259,7 +260,7 @@ namespace Core.Scripts.Scene
                 if (scene == null || string.IsNullOrEmpty(scene.sceneName))
                     continue;
 
-                UnityEngine.SceneManagement.Scene loaded = default;
+                UnityEngine.SceneManagement.Scene loaded = new();
                 UnityEngine.Events.UnityAction<UnityEngine.SceneManagement.Scene, LoadSceneMode> onSceneLoaded =
                     (instance, mode) =>
                     {

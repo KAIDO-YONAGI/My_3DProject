@@ -23,32 +23,7 @@ namespace Core.Scripts.SO
 
         public SceneType sceneType;
         public Vector3 initialPosition;
-
-        /// <summary>
-        /// 存档用的场景稳定标识：编辑器下取场景文件（.unity）的 GUID，随资产落盘，跨会话与打包一致，
-        /// 与旧 Addressables 方案 sceneReference.AssetGUID 的取值完全一致，旧存档仍可解析。
-        /// 存档 Data.sceneIDAndPlayerPos.sceneID 存的是它，读档时由 SceneDataForSave.gameScenes 反查回本资产。
-        /// </summary>
-        public string SaveKey
-        {
-            get
-            {
-#if UNITY_EDITOR
-                if (!string.IsNullOrEmpty(sceneName))
-                {
-                    string[] guids = AssetDatabase.FindAssets($"{sceneName} t:SceneAsset");
-                    foreach (string guid in guids)
-                    {
-                        string path = AssetDatabase.GUIDToAssetPath(guid);
-                        if (!string.IsNullOrEmpty(path) &&
-                            System.IO.Path.GetFileNameWithoutExtension(path) == sceneName)
-                            return guid;
-                    }
-                }
-#endif
-                return name;
-            }
-        }
+        
 
         void OnValidate()
         {
