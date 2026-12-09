@@ -1,3 +1,4 @@
+using Core.Scripts.SO;
 using UnityEngine;
 
 namespace Core.Scripts.Inventory
@@ -9,12 +10,17 @@ namespace Core.Scripts.Inventory
         [Tooltip("显示用槽位，顺序即管理器中的槽位顺序。")]
         [SerializeField] private InventorySlot[] slots;
 
+        [Tooltip("快捷栏内容变化事件资产；与 InventoryManager 引用同一个资产。")]
+        [SerializeField] private VoidEventSO inventoryChangedEvent;
+
         private bool subscribed;
 
         private void Awake()
         {
             Debug.Assert(slots != null,
                 $"{nameof(slots)} 未指定：快捷栏没有可显示的槽位。", this);
+            Debug.Assert(inventoryChangedEvent != null,
+                $"{nameof(inventoryChangedEvent)} 未指定：快捷栏不会随内容变化刷新。", this);
 
             for (int index = 0; index < slots.Length; index++)
             {
@@ -33,7 +39,7 @@ namespace Core.Scripts.Inventory
                 $"快捷栏槽位数量不一致：管理器 {manager.HotbarCount} 个，控件 {slots.Length} 个。", this);
 
             subscribed = true;
-            manager.InventoryChanged += Refresh;
+            inventoryChangedEvent.VoidEvent += Refresh;
             Refresh();
         }
 
@@ -44,9 +50,8 @@ namespace Core.Scripts.Inventory
 
         private void OnDestroy()
         {
-            // 允许暂缺：单例可能先于视图销毁，销毁阶段不再退订。
-            if (subscribed && InventoryManager.Instance != null)
-                InventoryManager.Instance.InventoryChanged -= Refresh;
+            if (subscribed)
+                inventoryChangedEvent.VoidEvent -= Refresh;
         }
 
         /// <summary>按管理器当前槽位状态刷新全部控件；管理器槽位少于控件时多余槽位清空。</summary>

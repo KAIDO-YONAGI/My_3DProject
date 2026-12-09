@@ -11,6 +11,8 @@ public class GameplayServiceLifecycleBehaviourTests
     private readonly List<Component> attacks = new List<Component>();
     private ScriptableObject gameStart;
     private ScriptableObject retry;
+    // 断言回调要访问的待销毁实例。
+    private Component lifecycleAttack;
 
     [SetUp]
     public void SetUp()
@@ -77,8 +79,9 @@ public class GameplayServiceLifecycleBehaviourTests
         Assert.That(Rejected(second), Is.False);
 
         // 隔离对象保持停用，按正常顺序显式触发退出回调。
-        Assert.DoesNotThrow(() => Invoke(first, "OnDisable"));
-        Assert.DoesNotThrow(() => Invoke(first, "OnDestroy"));
+        lifecycleAttack = first;
+        Assert.DoesNotThrow(DisableLifecycleAttack);
+        Assert.DoesNotThrow(DestroyLifecycleAttack);
         Assert.That(Field(firstInput, "controls"), Is.Null);
         Assert.That(Field(secondInput, "controls"), Is.SameAs(secondControls));
         Raise(retry);
@@ -102,6 +105,16 @@ public class GameplayServiceLifecycleBehaviourTests
         Invoke(attack, "OnEnable");
         attacks.Add(attack);
         return attack;
+    }
+
+    private void DisableLifecycleAttack()
+    {
+        Invoke(lifecycleAttack, "OnDisable");
+    }
+
+    private void DestroyLifecycleAttack()
+    {
+        Invoke(lifecycleAttack, "OnDestroy");
     }
 
     private GameObject CreateObject(string name)

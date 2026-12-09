@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using Core.Scripts.Character.Stats;
@@ -13,7 +12,7 @@ namespace Core.Scripts.Inventory
 {
     /// <summary>
     /// 快捷栏的运行时状态管理器：槽位内容、堆叠、拾取、丢弃与使用都从这里进入。
-    /// 界面通过 <see cref="InventoryChanged"/> 刷新显示，拾取请求经 <see cref="LootEventSO"/> 事件资产进入。
+    /// 界面通过事件资产刷新显示，拾取请求经 <see cref="LootEventSO"/> 事件资产进入。
     /// </summary>
     /// <remarks>
     /// 槽位在常驻场景初始化时从 <see cref="InventoryConfigSO"/> 复制成运行态，之后只改本类的列表。
@@ -35,13 +34,14 @@ namespace Core.Scripts.Inventory
         [Tooltip("掉落物生成位置相对本地玩家根节点的高度偏移。")]
         [SerializeField] private float dropHeight = 0.5f;
 
+        [Header("事件")]
+        [Tooltip("快捷栏内容变化后广播的事件资产；快捷栏界面引用同一个资产。")]
+        [SerializeField] private VoidEventSO inventoryChangedEvent;
+
         private readonly List<InventorySlotState> hotbar = new();
 
         // 非联网运行时的掉落原点缓存；联机时始终取本地玩家根节点。
         private Transform fallbackPlayerRoot;
-
-        /// <summary>任意槽位内容变化后触发，界面按整表刷新。</summary>
-        public event Action InventoryChanged;
 
         /// <summary>快捷栏槽位数量。</summary>
         public int HotbarCount => hotbar.Count;
@@ -55,6 +55,8 @@ namespace Core.Scripts.Inventory
                 $"{nameof(lootPrefab)} 未指定：丢弃的物品无法生成到世界中。", this);
             Debug.Assert(lootEvent != null,
                 $"{nameof(lootEvent)} 未指定：拾取请求不会进入快捷栏。", this);
+            Debug.Assert(inventoryChangedEvent != null,
+                $"{nameof(inventoryChangedEvent)} 未指定：快捷栏内容变化不会通知界面。", this);
             Debug.Assert(lootPrefab.PickupEvent == lootEvent,
                 "掉落物预制体与物品栏引用的拾取事件不一致：两端要指向同一个事件资产。", this);
 
@@ -85,7 +87,7 @@ namespace Core.Scripts.Inventory
 
             int remaining = AddToSlots(hotbar, item, quantity);
             if (remaining != quantity)
-                InventoryChanged?.Invoke();
+                inventoryChangedEvent.OnEventRaised();
             return remaining;
         }
 
@@ -157,7 +159,7 @@ namespace Core.Scripts.Inventory
                 slot = new InventorySlotState(null, 0);
             hotbar[index] = slot;
 
-            InventoryChanged?.Invoke();
+            inventoryChangedEvent.OnEventRaised();
             return removed;
         }
 

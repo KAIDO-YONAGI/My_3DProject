@@ -26,7 +26,7 @@ namespace Core.Scripts.Networking.Connection
         public override Transform GetStartPosition()
         {
             // 出生点随场景卸载被销毁，先剔除空引用，避免把玩家生成到已销毁的位置上。
-            startPositions.RemoveAll(point => point == null);
+            startPositions.RemoveAll(IsDestroyedStartPosition);
 
             // 按注册顺序取第一个空闲出生点。RegisterStartPosition 已按 sibling index 排过序，
             // 因此顺序与层级面板一致，调位置时可以直接对照。
@@ -41,6 +41,9 @@ namespace Core.Scripts.Networking.Connection
             // 玩家数多于出生点数：不拒绝生成，退回基类的随机/轮转，允许两人落在同一点。
             return startPositions.Count > 0 ? base.GetStartPosition() : null;
         }
+
+        // 出生点被销毁后引用变空，剔除判定用。
+        private static bool IsDestroyedStartPosition(Transform point) => point == null;
 
         /// <summary>
         /// 服务器生成玩家：沿用基类的实例化与 AddPlayerForConnection 流程，

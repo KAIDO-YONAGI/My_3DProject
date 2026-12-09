@@ -55,6 +55,26 @@ namespace Core.Scripts.Scene
             }
         }
 
+        /// <summary>接收一次 Additive 加载完成通知，按场景名挑出本次加载的实例。</summary>
+        private class AdditiveLoadCapture
+        {
+            private readonly string sceneName;
+
+            /// <summary>本次加载到的场景实例；没有收到通知时保持无效场景。</summary>
+            public UnityEngine.SceneManagement.Scene Loaded { get; private set; }
+
+            public AdditiveLoadCapture(string sceneName)
+            {
+                this.sceneName = sceneName;
+            }
+
+            public void OnSceneLoaded(UnityEngine.SceneManagement.Scene instance, LoadSceneMode mode)
+            {
+                if (mode == LoadSceneMode.Additive && instance.name == sceneName)
+                    Loaded = instance;
+            }
+        }
+
         /// <summary>最近一次整组加载完成后的首个内容场景，供 GetCurrentScene/GetCurrentGameScene 回读</summary>
         private GameSceneSO currentScene;
 
@@ -260,16 +280,11 @@ namespace Core.Scripts.Scene
                 if (scene == null || string.IsNullOrEmpty(scene.sceneName))
                     continue;
 
-                UnityEngine.SceneManagement.Scene loaded = new();
-                UnityEngine.Events.UnityAction<UnityEngine.SceneManagement.Scene, LoadSceneMode> onSceneLoaded =
-                    (instance, mode) =>
-                    {
-                        if (mode == LoadSceneMode.Additive && instance.name == scene.sceneName)
-                            loaded = instance;
-                    };
+                // 每次加载用一个捕获对象接收场景实例，两个加载协程重叠时互不影响。
+                AdditiveLoadCapture capture = new(scene.sceneName);
 
                 // 保存本次加载通知中的实际实例，避免同名的未加载条目干扰查找。
-                SceneManager.sceneLoaded += onSceneLoaded;
+                SceneManager.sceneLoaded += capture.OnSceneLoaded;
                 try
                 {
                     AsyncOperation loadOperation =
@@ -279,16 +294,16 @@ namespace Core.Scripts.Scene
                 }
                 finally
                 {
-                    SceneManager.sceneLoaded -= onSceneLoaded;
+                    SceneManager.sceneLoaded -= capture.OnSceneLoaded;
                 }
 
                 if (firstLoaded == null)
                 {
                     firstLoaded = scene;
-                    loadedScene = loaded;
+                    loadedScene = capture.Loaded;
                 }
 
-                currentScenes.Add(new LoadedScene(scene, loaded));
+                currentScenes.Add(new LoadedScene(scene, capture.Loaded));
             }
 
             OnLoadCompleted(firstLoaded, targetFade, targetPosition);

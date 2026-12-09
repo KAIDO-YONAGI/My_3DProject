@@ -1,3 +1,4 @@
+using Core.Scripts.SO;
 using TMPro;
 using UnityEngine;
 
@@ -11,18 +12,23 @@ namespace Core.Scripts.Character.Stats
     {
         [SerializeField] private TMP_Text healthText;
 
+        [Tooltip("生命值变化事件资产；与 StatsManager 引用同一个资产。")]
+        [SerializeField] private VoidEventSO healthChangedEvent;
+
         private HealthController controller;
 
         private void Awake()
         {
             Debug.Assert(healthText != null,
                 $"{nameof(healthText)} 未指定：血量文本不会更新。", this);
+            Debug.Assert(healthChangedEvent != null,
+                $"{nameof(healthChangedEvent)} 未指定：血量文本不会随数值变化刷新。", this);
         }
 
         private void Start()
         {
             // Start 在所有 Awake 之后：此时 StatsManager 必然就绪，控制器可以立即订阅。
-            controller = new HealthController(this);
+            controller = new HealthController(this, healthChangedEvent);
             controller.Refresh();
         }
 

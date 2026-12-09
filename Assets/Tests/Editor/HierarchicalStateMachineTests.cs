@@ -27,7 +27,7 @@ public class HierarchicalStateMachineTests
         machine.Start("start");
         tree.Log.Clear();
 
-        tree.Left.Transition = context => context == "next" ? tree.LeftB : null;
+        tree.Left.Transition = tree.LeftNextToLeftB;
         machine.Update("next");
 
         // Left 是最近公共祖先，既不被退出也不被重新进入，只切换差异部分。
@@ -51,7 +51,7 @@ public class HierarchicalStateMachineTests
         tree.Log.Clear();
 
         // 根状态直接给出另一棵子树的目标：当前叶子及其父状态都必须先收到退出。
-        tree.Root.Transition = context => context == "right" ? tree.RightA : null;
+        tree.Root.Transition = tree.RootRightToRightA;
         machine.Update("right");
 
         Assert.That(tree.Log, Is.EqualTo(new[]
@@ -74,7 +74,7 @@ public class HierarchicalStateMachineTests
         machine.Start("start");
         tree.Log.Clear();
 
-        tree.Root.Transition = context => context == "right" ? tree.RightB : null;
+        tree.Root.Transition = tree.RootRightToRightB;
         machine.Update("right");
 
         // 同一次更新内已经推进到新叶子，不出现既不退出也不更新的空转帧。
@@ -90,7 +90,7 @@ public class HierarchicalStateMachineTests
         machine.Start("start");
         tree.Log.Clear();
 
-        tree.Left.Transition = context => tree.LeftA;
+        tree.Left.Transition = tree.LeftAlwaysLeftA;
         machine.Update("stay");
 
         Assert.That(tree.Log, Is.EqualTo(new[] { "update:Root", "update:Left", "update:LeftA" }));
@@ -104,7 +104,7 @@ public class HierarchicalStateMachineTests
         machine.Start("start");
 
         // 先切到兄弟叶子，再让父状态把目标指回默认叶子。
-        tree.Left.Transition = context => context == "next" ? tree.LeftB : tree.LeftA;
+        tree.Left.Transition = tree.LeftNextToLeftBElseLeftA;
         machine.Update("next");
         tree.Log.Clear();
 
@@ -138,6 +138,20 @@ public class HierarchicalStateMachineTests
         public ProbeState RightA { get; set; }
 
         public ProbeState RightB { get; set; }
+
+        public HierarchicalState<string> LeftNextToLeftB(string context) =>
+            context == "next" ? LeftB : null;
+
+        public HierarchicalState<string> RootRightToRightA(string context) =>
+            context == "right" ? RightA : null;
+
+        public HierarchicalState<string> RootRightToRightB(string context) =>
+            context == "right" ? RightB : null;
+
+        public HierarchicalState<string> LeftAlwaysLeftA(string context) => LeftA;
+
+        public HierarchicalState<string> LeftNextToLeftBElseLeftA(string context) =>
+            context == "next" ? LeftB : LeftA;
     }
 
     // Root 下分 Left、Right 两棵子树，各自带两个叶子，用于观察跨子树与子树内的转换差异。

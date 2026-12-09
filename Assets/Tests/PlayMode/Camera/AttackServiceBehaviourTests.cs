@@ -22,6 +22,8 @@ public class AttackServiceBehaviourTests
     private bool hostStarted;
     private EventInfo diagnosticsEvent;
     private Delegate diagnosticsHandler;
+    // 日志回调收集的告警文本。
+    private List<string> attackWarnings;
 
     [SetUp]
     public void SetUp()
@@ -149,19 +151,15 @@ public class AttackServiceBehaviourTests
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.Locked));
-        var attackWarnings = new List<string>();
-        Application.LogCallback recordWarning = (message, trace, kind) =>
-        {
-            if (kind == LogType.Warning) attackWarnings.Add(message);
-        };
-        Application.logMessageReceived += recordWarning;
+        attackWarnings = new List<string>();
+        Application.logMessageReceived += RecordWarning;
         try
         {
             Invoke(attack, "Update");
         }
         finally
         {
-            Application.logMessageReceived -= recordWarning;
+            Application.logMessageReceived -= RecordWarning;
         }
 
         Assert.That(intact.activeSelf, Is.False);
@@ -295,6 +293,11 @@ public class AttackServiceBehaviourTests
             MirrorType("NetworkServer").GetField("listen").SetValue(null, previousServerListen);
             hostStarted = false;
         }
+    }
+
+    private void RecordWarning(string message, string stackTrace, LogType type)
+    {
+        if (type == LogType.Warning) attackWarnings.Add(message);
     }
 
     private T Packet<T>(string name) => (T)Field(counter.Last, name);

@@ -69,7 +69,7 @@ Debug.Assert(loadEventSO != null,
 
 校验入口按组件类型划分：
 
-- 单例组件在 `OnSingletonInitialized` 中校验序列化引用与跨字段一致性，例如 `UIManager` 的画布事件表、`VoxelPlatformDestruction` 的射线缓冲扩容上限不小于初始容量。
+- 单例组件在 `OnSingletonInitialized` 中校验序列化引用与跨字段一致性，例如 `UIManager` 的画布事件表、`InventoryManager` 的掉落 Prefab 拾取事件与物品栏事件一致。
 - 普通组件在 `Awake` 中校验，例如 `InitialLoad`、`Attack`、`VoxelPlatformRegister`、`CharacterMotionSync`、`AudioTriggerManager`、`ButtonSceneToggler`。
 - 角色视觉在装配期由 `CharacterVisual.TryValidate` 校验并返回缺失原因。
 

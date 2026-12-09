@@ -98,8 +98,7 @@ namespace Core.Scripts.Character.Interactions
 
             // 本地构造射线并同步提交破坏，返回结果用于构造远端复算载荷。
             AttackResult result = AttackFromCrosshair();
-            if (!result.HitPoint.HasValue || !result.BlockCenter.HasValue || result.PlatformId <= 0)
-                return;
+            if (result.PlatformId <= 0) return;
 
             // 真实命中点用于表现，命中方块中心用于结算，远端按同一份数据复现。
             AttackRequestPack request = new AttackRequestPack(

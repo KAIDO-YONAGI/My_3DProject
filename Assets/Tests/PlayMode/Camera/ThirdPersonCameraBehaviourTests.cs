@@ -159,7 +159,7 @@ public class ThirdPersonCameraBehaviourTests
         cameraObject.transform.SetParent(null, true);
         UnityEngine.Object.DestroyImmediate(targetObject);
         targetObject = null;
-        Assert.DoesNotThrow(() => Invoke("LateUpdate"), "目标失效时不能继续访问其 Transform。");
+        Assert.DoesNotThrow(InvokeLateUpdate, "目标失效时不能继续访问其 Transform。");
 
         targetObject = new GameObject("ReplacementCameraTarget");
         targetObject.transform.position = new Vector3(10010f, 10000f, 10000f);
@@ -356,6 +356,11 @@ public class ThirdPersonCameraBehaviourTests
     private object GetField(string name)
     {
         return cameraComponent.GetType().GetField(name, Members).GetValue(cameraComponent);
+    }
+
+    private void InvokeLateUpdate()
+    {
+        Invoke("LateUpdate");
     }
 
     private void Invoke(string name)

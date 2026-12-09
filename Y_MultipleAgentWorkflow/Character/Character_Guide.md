@@ -164,10 +164,10 @@ CharacterInputReader（PlayerControls.inputactions）
 ## 玩家数值与生命值
 
 - `StatsManager`（`Assets/Core/Scripts/Character/Stats/`）挂在常驻场景的 `PlayerStatsManager` 对象上，是 `YSingleton` 单例，持有本机玩家的运行时 `PlayerStatsModel`。初始值来自 `Assets/Core/SO/Stats/PlayerStats.asset`（`PlayerStatsSO`），运行时修改只经过 `StatsManager` 的写入口。
-- `PlayerStatsModel` 保存当前生命、生命上限、攻击伤害与移动速度，当前生命钳制在 `0` 到上限之间；生命值或上限变化触发 `HealthChanged`，伤害或速度变化触发 `StatsChanged`。
+- `PlayerStatsModel` 保存当前生命、生命上限、攻击伤害与移动速度，当前生命钳制在 `0` 到上限之间，自身不声明事件。`StatsManager` 在每个写入口广播事件资产：生命值与上限变化播 `Assets/Core/SO/Events/HealthChangedEvent.asset`，伤害或速度变化播 `StatsChangedEvent.asset`，两者都是 `VoidEventSO`。
 - `PlayerDamageController` 与 `StatsManager` 挂在同一常驻对象上。它订阅 `Assets/Core/SO/Events/PlayerDamagedEvent.asset`（`PlayerDamagedEventSO`）扣除生命，生命归零时打开常驻场景的 `GameOverCanvas` 并忽略后续伤害；收到重试请求时先回满血，再由 `SceneChanger` 重载当前场景组。
 - `GameOverCanvas`（`Assets/Core/Scripts/UI/GameOverCanvas.cs`）是死亡画布组：`Show` 打开界面、释放光标并暂停游戏，`Hide` 收起并恢复时间；`RETRY` 按钮复用 `RetryButton` 广播重试事件，`SceneLoadedEvent` 到达后画布自动收起。它不经过 `UIManager` 与 `ToggleCanvasEventSO`，显隐由组件直接控制。占位视觉由内置 UI Sprite 与 TMP 默认字体组成，不引用美术资源。
-- 伤害源只调用 `PlayerDamagedEventSO.OnPlayerDamaged(damage)` 上报数值，不感知数值系统。HUD 画布上的 `HealthView` 托管纯 C# 的 `HealthController`，订阅 `HealthChanged` 刷新 `HP:当前/上限` 文本。
+- 伤害源只调用 `PlayerDamagedEventSO.OnPlayerDamaged(damage)` 上报数值，不感知数值系统。HUD 画布上的 `HealthView` 托管纯 C# 的 `HealthController`，它订阅 `HealthChangedEvent.asset` 刷新 `HP:当前/上限` 文本。
 - 每个客户端只维护本机玩家的一份数值，远端代理不参与扣血与死亡判定，血量不做跨端同步。
 
 ## 目录约定

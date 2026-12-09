@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace Core.Scripts.Character.Stats
@@ -9,11 +8,6 @@ namespace Core.Scripts.Character.Stats
     /// </summary>
     public class PlayerStatsModel : IPlayerStatsReadOnly
     {
-        /// <summary>生命值或上限变化时触发。HealthController 订阅后推给 HealthView。</summary>
-        public event Action HealthChanged;
-        /// <summary>速度、伤害等属性变化时触发。</summary>
-        public event Action StatsChanged;
-
         // 运行时数值本体；构造时整体替换为拷贝，之后只由本类的写方法修改。
         private readonly PlayerStatsData data;
 
@@ -39,7 +33,6 @@ namespace Core.Scripts.Character.Stats
         {
             data.maxHealth += amount;
             if (data.maxHealth < 1) data.maxHealth = 1;
-            HealthChanged?.Invoke();
         }
 
         /// <summary>调整当前生命，结果钳制在 0 与生命上限之间。</summary>
@@ -47,7 +40,6 @@ namespace Core.Scripts.Character.Stats
         public void UpdateHealth(int amount)
         {
             data.currentHealth = Mathf.Clamp(data.currentHealth + amount, 0, data.maxHealth);
-            HealthChanged?.Invoke();
         }
 
         /// <summary>把当前生命设为指定值，结果钳制在 0 与生命上限之间。</summary>
@@ -55,7 +47,6 @@ namespace Core.Scripts.Character.Stats
         public void SetCurrentHealth(int value)
         {
             data.currentHealth = Mathf.Clamp(value, 0, data.maxHealth);
-            HealthChanged?.Invoke();
         }
 
         /// <summary>调整攻击伤害。</summary>
@@ -63,7 +54,6 @@ namespace Core.Scripts.Character.Stats
         public void UpdateDamage(int amount)
         {
             data.damage += amount;
-            StatsChanged?.Invoke();
         }
 
         /// <summary>调整移动速度。</summary>
@@ -71,7 +61,6 @@ namespace Core.Scripts.Character.Stats
         public void UpdateSpeed(float amount)
         {
             data.speed += amount;
-            StatsChanged?.Invoke();
         }
     }
 }

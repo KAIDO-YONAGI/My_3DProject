@@ -12,6 +12,8 @@ public class CharacterUpdateLoopTests
     private const string OverrideFolder = "Assets/Core/Animations/Characters/";
     private const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<UnityEngine.Object> objects = new List<UnityEngine.Object>();
+    // 缺控制器用例交给断言回调的驱动实例。
+    private object missingModelDriver;
 
     [TearDown]
     public void TearDown()
@@ -161,8 +163,9 @@ public class CharacterUpdateLoopTests
         object driver = Activator.CreateInstance(
             RuntimeType("Animation.CharacterAnimator"), new object[] { animator });
 
+        missingModelDriver = driver;
         Assert.That(Invoke(driver, "Initialize"), Is.EqualTo(false));
-        Assert.DoesNotThrow(() => Apply(driver, true, false, 1f));
+        Assert.DoesNotThrow(ApplyWithoutModel);
         Assert.That(animator.runtimeAnimatorController, Is.Null);
     }
 
@@ -237,6 +240,11 @@ public class CharacterUpdateLoopTests
             RuntimeType("Animation.CharacterAnimator"), new object[] { animator });
         Assert.That(Invoke(driver, "Initialize"), Is.EqualTo(true));
         return driver;
+    }
+
+    private void ApplyWithoutModel()
+    {
+        Apply(missingModelDriver, true, false, 1f);
     }
 
     private static void Apply(

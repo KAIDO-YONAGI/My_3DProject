@@ -6,11 +6,18 @@ namespace Core.Scripts.Character.Stats
 {
     /// <summary>
     /// 本地玩家的数值服务。持有运行时模型，初始值由 PlayerStatsSO 资产提供。
-    /// 每个客户端只维护本机玩家的一份数值；界面通过 Stats 订阅变化，修改走本类的写入口。
+    /// 每个客户端只维护本机玩家的一份数值；数值变化经事件资产广播，界面按同一资产接线订阅。
     /// </summary>
     public class StatsManager : YSingleton<StatsManager>
     {
         [SerializeField] private PlayerStatsSO statsConfig;
+
+        [Header("事件")]
+        [Tooltip("生命值与生命上限变化后广播的事件资产；血量界面引用同一个资产。")]
+        [SerializeField] private VoidEventSO healthChangedEvent;
+
+        [Tooltip("伤害、速度等属性变化后广播的事件资产；属性界面引用同一个资产。")]
+        [SerializeField] private VoidEventSO statsChangedEvent;
 
         // 运行时模型由本类持有，外部只能通过只读入口访问。
         private PlayerStatsModel model;
@@ -23,6 +30,10 @@ namespace Core.Scripts.Character.Stats
         {
             Debug.Assert(statsConfig != null,
                 $"{nameof(statsConfig)} 未指定：玩家数值没有初始值。", this);
+            Debug.Assert(healthChangedEvent != null,
+                $"{nameof(healthChangedEvent)} 未指定：生命值变化不会通知界面。", this);
+            Debug.Assert(statsChangedEvent != null,
+                $"{nameof(statsChangedEvent)} 未指定：属性变化不会通知界面。", this);
             model = new PlayerStatsModel(statsConfig.CreateInitialData());
         }
 
@@ -30,19 +41,38 @@ namespace Core.Scripts.Character.Stats
         public void Respawn()
         {
             if (model.CurrentHealth <= 0)
+            {
                 model.SetCurrentHealth(model.MaxHealth);
+                healthChangedEvent.OnEventRaised();
+            }
         }
 
         /// <summary>调整生命上限。</summary>
-        public void UpdateMaxHealth(int amount) => model.UpdateMaxHealth(amount);
+        public void UpdateMaxHealth(int amount)
+        {
+            model.UpdateMaxHealth(amount);
+            healthChangedEvent.OnEventRaised();
+        }
 
         /// <summary>调整当前生命。</summary>
-        public void UpdateHealth(int amount) => model.UpdateHealth(amount);
+        public void UpdateHealth(int amount)
+        {
+            model.UpdateHealth(amount);
+            healthChangedEvent.OnEventRaised();
+        }
 
         /// <summary>调整攻击伤害。</summary>
-        public void UpdateDamage(int amount) => model.UpdateDamage(amount);
+        public void UpdateDamage(int amount)
+        {
+            model.UpdateDamage(amount);
+            statsChangedEvent.OnEventRaised();
+        }
 
         /// <summary>调整移动速度。</summary>
-        public void UpdateSpeed(float amount) => model.UpdateSpeed(amount);
+        public void UpdateSpeed(float amount)
+        {
+            model.UpdateSpeed(amount);
+            statsChangedEvent.OnEventRaised();
+        }
     }
 }

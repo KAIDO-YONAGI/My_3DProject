@@ -441,6 +441,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   statsConfig: {fileID: 11400000, guid: fa3e3d2a21d84bd8a151ca3e53daefa7, type: 2}
+  healthChangedEvent: {fileID: 11400000, guid: cfbd29059ea944a28c4afdb2c919289b, type: 2}
+  statsChangedEvent: {fileID: 11400000, guid: 39db82dc34dc4b63a272877cc38fcfab, type: 2}
 --- !u!114 &434484770
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -604,6 +606,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   healthText: {fileID: 434484774}
+  healthChangedEvent: {fileID: 11400000, guid: cfbd29059ea944a28c4afdb2c919289b, type: 2}
 --- !u!1 &434484780
 GameObject:
   m_ObjectHideFlags: 0
@@ -1364,8 +1367,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   destructionRadius: 0.45
-  initialRayHitCapacity: 16
-  maxRayHitCapacity: 256
 --- !u!1001 &635484224
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3660,6 +3661,7 @@ MonoBehaviour:
   - {fileID: 7299999999967299840}
   - {fileID: 7299999999567743191}
   - {fileID: 7300000000288411900}
+  inventoryChangedEvent: {fileID: 11400000, guid: 97c6a94b83d8452fa7f91f774866e588, type: 2}
 --- !u!224 &7067235939237619303
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3776,6 +3778,7 @@ MonoBehaviour:
   lootPrefab: {fileID: 7300000000000000001, guid: ca2a14a41343405aab321b5c744a5221, type: 3}
   lootEvent: {fileID: 11400000, guid: a9554358d7654a9381260e950b35d5fd, type: 2}
   dropHeight: 0.5
+  inventoryChangedEvent: {fileID: 11400000, guid: 97c6a94b83d8452fa7f91f774866e588, type: 2}
 --- !u!114 &7300000000288411900 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6443514742528085800, guid: 1f48cb83fb6cda94d8c6960b89ac8c77, type: 3}
