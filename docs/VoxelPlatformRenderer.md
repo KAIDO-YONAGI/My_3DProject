@@ -101,7 +101,7 @@ private void OnEnable()
 
 ### 2.4 编辑器预计算与源层级剥离
 
-`VoxelPlatformBaking.Bake`（`VoxelPlatformBaking.cs:13-83`）在编辑器里完成采集、剔面与合并，把网格写成子资产；`VoxelPlatformRendererBaker.BakeAndStripSourceHierarchy`（`VoxelPlatformRendererBaker.cs:101`）保存后调用 `StripSourceHierarchy`（`:161`），用 `DestroyImmediate` 删掉参与合并的 Cube 容器（`:196`、`:202`）。
+`VoxelPlatformBaking.Bake`（`Baking/Editor/VoxelPlatformBaking.cs:20`）在编辑器里完成采集、剔面与合并，把网格写成子资产，并调用 `VoxelPlatformRenderer.CaptureResourceRoots`（`:89`）回写组件节点引用；`VoxelPlatformRendererBaker.BakeAndStripSourceHierarchy`（`Baking/Editor/VoxelPlatformRendererBaker.cs:103`）保存后调用 `StripSourceHierarchy`（`:166`），用 `DestroyImmediate` 删掉参与合并的 Cube 容器（`:201`、`:207`）。
 
 中间量有两项。第一项是场景对象数：`Platform_Circle_R25` 的 Prefab 从 1,976 个嵌套 Cube 实例、132,502 行，变成 164 个表面对象、44 个碰撞体、112,079 行；六个平台加载时不再创建 11,776 个 Cube 及其碎块层级。第二项是剔除与调度的输入规模：渲染对象从 11,776 个降到 984 个。
 
@@ -181,7 +181,7 @@ GameObject instance = Take(block.FragmentPrefab);
 
 每块有两份矩阵：`Matrix` 将 Intact 网格局部空间变换到平台局部空间；`FragmentMatrix` 将 Cube 容器变换到平台局部空间，供碎块摆位。位置键取变换后的网格包围盒中心，包含高度。键计算先按 `PositionPrecision` 量化局部中心，再按 `ChunkSize` 向下取整得到分块键；参数取值见源码。
 
-依据：[序列化字段](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L16)、[记录与矩阵](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L20)、[采集与落格](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L49)、[键计算](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L26)、[网格保存](../Assets/Editor/VoxelPlatformRendererBaker.cs#L108)。
+依据：[序列化字段](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L16)、[记录与矩阵](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L20)、[采集与落格](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L49)、[键计算](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L26)、[网格保存](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L108)。
 
 ### 3.2 加载后的运行记录与索引
 
@@ -309,11 +309,11 @@ GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配
 
 ### 4.4 单个平台的资源计数
 
-`RenderedTriangleCount` 是当前登记表面的三角形数之和，生成时按 `mesh.GetIndexCount(0) / 3` 记录（`VoxelPlatformMeshBuilder.cs:166`），加载烘焙数据时累加序列化的 `Triangles`（`:78`），移除分块时回减（`:259`）。六个平台当前合计 49,584。
+`RenderedTriangleCount` 是当前登记表面的三角形数之和，生成时按 `mesh.GetIndexCount(0) / 3` 记录（`VoxelPlatformMeshBuilder.cs:174`），加载烘焙数据时累加序列化的 `Triangles`（`:79`），移除分块时回减（`:255`）。六个平台当前合计 49,584。
 
-`SurfaceRendererCount` 是当前登记的材质表面数，生成时加一（`:174`），移除时减一（`:260`）。六个平台当前合计 984。
+`SurfaceRendererCount` 是当前登记的材质表面数，生成时加一（`:175`），移除时减一（`:256`）。六个平台当前合计 984。
 
-`CollisionColliderCount` 是当前登记的分块 MeshCollider 数（`VoxelPlatformCollisionBuilder.cs:130`）。六个平台当前合计 264。
+`CollisionColliderCount` 是当前登记的分块 MeshCollider 数（`VoxelPlatformCollisionBuilder.cs:30`）。六个平台当前合计 264。
 
 这三个计数覆盖平台全部登记分块，独立排除区、碎块和其他对象不在此列。它们不经过摄像机剔除，所以和每帧的 Batches、Tris 口径不同；平台的表面对象数要和 Statistics 的 Batches 对照，还要加上场景其他对象和可见性。
 
@@ -332,7 +332,7 @@ GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配
 
 移动或旋转平台根时，局部数据和生成子对象一同变换；修改单块布局、资源引用、分块尺度或位置精度时，通过完整源布局重新烘焙。`CombinedSurface` 和 `CombinedCollision` 的位置由生成流程维护。
 
-依据：[Prefab 与场景入口](../Assets/Editor/VoxelPlatformRendererBaker.cs#L17)、[编辑源读取](../Assets/Editor/VoxelPlatformRendererBaker.cs#L59)、[整体记录生成](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L29)。
+依据：[Prefab 与场景入口](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L15)、[编辑源读取](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L61)、[整体记录生成](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformBaking.cs#L20)。
 
 ### 5.2 输入与保存规则
 
@@ -342,7 +342,7 @@ GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配
 
 `Rebuild Platform Surface` 从源布局生成预览；无源的烘焙平台通过该入口重新加载初始烘焙状态。`Bake Platform Surface` 在编辑模式生成并保存成品，修改后以此入口更新运行资源。
 
-依据：[统一输入筛选](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[保存与剥离](../Assets/Editor/VoxelPlatformRendererBaker.cs#L101)、[重建分支](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L63)。
+依据：[统一输入筛选](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs)、[保存与剥离](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L103)、[重建分支](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L63)。
 
 ## 6. 破坏接口与碎块约定
 
