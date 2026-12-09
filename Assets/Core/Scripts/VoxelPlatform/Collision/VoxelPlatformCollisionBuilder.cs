@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
 using Core.Scripts.VoxelPlatform.Rendering;
@@ -25,12 +26,12 @@ namespace Core.Scripts.VoxelPlatform.Collision
         // 运行时生成的碰撞对象与网格回收后留在池里，下一次重建直接取用。
         private readonly Stack<GameObject> objectPool = new();
         private readonly Stack<Mesh> meshPool = new();
-#if UNITY_EDITOR
-        // 只在烘焙期间存在，用于复用上一轮烘焙的碰撞对象。
-        private Queue<GameObject> bakePool;
-#endif
 
         public int ColliderCount { get; private set; }
+
+        /// <summary>碰撞对象来源；为空时从运行时回收池取用。</summary>
+        /// <remarks>外层可用它替换对象的获取方式，取到的对象按新分块重新配置碰撞组件。</remarks>
+        public Func<string, GameObject> CollisionObjectSource { get; set; }
 
         /// <summary>根据合并碰撞体索引取得所属 chunk。</summary>
         public bool TryGetChunk(Collider collider, out Vector3Int chunk)
@@ -137,14 +138,10 @@ namespace Core.Scripts.VoxelPlatform.Collision
             if (collider) colliderChunks[collider] = chunk;
         }
 
-        // 烘焙时复用旧碰撞对象，避免每轮烘焙都新建一批子对象。
-        /// <summary>从复用池取碰撞对象，池空时新建对象。</summary>
+        /// <summary>从对象来源取碰撞对象，来源为空时从运行时回收池取用。</summary>
         private GameObject TakeObject(string name)
         {
-#if UNITY_EDITOR
-            // 烘焙复用池优先：烘焙要保持平台内的序列化引用，运行时池在这条路径上已清空。
-            if (bakePool != null && bakePool.Count > 0) return bakePool.Dequeue();
-#endif
+            if (CollisionObjectSource != null) return CollisionObjectSource(name);
             return objectPool.Count > 0 ? objectPool.Pop() : new GameObject(name);
         }
 
@@ -220,25 +217,5 @@ namespace Core.Scripts.VoxelPlatform.Collision
             // 根节点关闭，场景层级里不留空容器。
             if (resources.CollisionRoot) resources.CollisionRoot.gameObject.SetActive(false);
         }
-
-#if UNITY_EDITOR
-        /// <summary>收集本轮烘焙可复用的旧碰撞对象。</summary>
-        public void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
-        {
-            // 先收回旧碰撞对象供重建复用，平台内的碰撞引用因此保持不变。
-            bakePool = new Queue<GameObject>();
-            foreach (VoxelPlatformBakedChunk chunk in bakedChunks)
-                if (chunk.Collision != null && chunk.Collision.Object)
-                    bakePool.Enqueue(chunk.Collision.Object);
-        }
-
-        /// <summary>销毁未复用的旧对象并结束碰撞对象复用。</summary>
-        public void EndBake()
-        {
-            // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
-            while (bakePool.Count > 0) VoxelPlatformResources.Release(bakePool.Dequeue());
-            bakePool = null;
-        }
-#endif
     }
 }

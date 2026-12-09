@@ -22,8 +22,11 @@ namespace Core.Scripts.VoxelPlatform
         // 批量破坏的收集缓冲，避免每次破坏都分配临时列表。
         private readonly List<VoxelPlatformBlock> destroyedBlocks = new();
 
-        /// <summary>网格构建器，供烘焙与平台统计读取分块结果。</summary>
+        /// <summary>网格构建器，供平台统计读取分块结果。</summary>
         public VoxelPlatformMeshBuilder Meshes => meshes;
+
+        /// <summary>方块表，供烘焙导出读取运行方块记录。</summary>
+        public VoxelPlatformBlockTable Blocks => blocks;
 
         public VoxelPlatformResources Resources { get; }
         public List<VoxelPlatformBakedBlock> BakedBlocks { get; }
@@ -118,10 +121,6 @@ namespace Core.Scripts.VoxelPlatform
             }
 
             localPosition = default;
-            // 未生成合并碰撞根的平台不会有碰撞分块命中，collisionRoot 为空说明该平台没有可反查的表面。
-            // 其余碰撞体交给各自的逻辑。
-            if (!Resources.CollisionRoot || !hit.collider.transform.IsChildOf(Resources.CollisionRoot))
-                return false;
 
             // 命中点先换到平台局部空间，后续比较都在同一套坐标里进行。
             Vector3 platformPoint = Resources.PlatformRoot.InverseTransformPoint(hit.point);
@@ -153,12 +152,6 @@ namespace Core.Scripts.VoxelPlatform
             // 中心从位置键换回浮点，平台平移旋转后仍是同一方块的稳定标识。
             localPosition = (Vector3)result.Position / VoxelPlatformGeometry.PositionPrecision;
             return true;
-        }
-
-        /// <summary>将运行索引中的方块记录追加为烘焙数据。</summary>
-        public void CollectBakedBlocks(List<VoxelPlatformBakedBlock> results, List<GameObject> sourceObjects = null)
-        {
-            blocks.AppendBakedBlocks(results, sourceObjects);
         }
 
         /// <summary>按区域体积收集命中方块并执行一次批量破坏。</summary>
@@ -206,8 +199,6 @@ namespace Core.Scripts.VoxelPlatform
             for (int index = 0; index < targets.Count; index++)
             {
                 VoxelPlatformBlock block = targets[index];
-                // 同一帧多份体积可能覆盖同一块，已破坏的直接跳过。
-                if (!block.Active) continue;
                 block.Active = false;
                 if (block.Object) block.Object.SetActive(false);
                 fragments.Spawn(block, collisionDuration);

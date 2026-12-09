@@ -23,7 +23,7 @@
 | 攻击与相机组件的实例归属、输入生命周期与状态延续 | `Character_Guide.md`、`../Architecture/Composition/Composition_Guide.md`，并读取 `Assets/Core/Scripts/Character/Interactions/` 与 `Assets/Core/Scripts/Camera/` |
 | 玩家生命值、伤害、死亡与数值配置 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Character/Stats/`、`Assets/Core/SO/Stats/PlayerStats.asset` 与 `Assets/Core/SO/Events/PlayerDamagedEvent.asset` |
 | 相机组件、轨道状态、世界姿态、最终候选避让与转向积分 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Camera/` 与相机回归测试 |
-| 本地攻击距离、命中层、破坏半径与射线缓冲配置 | `Character_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scenes/PersistentScene.unity` 的 `VoxelPlatformDestruction` |
+| 本地攻击距离、命中层与破坏半径配置 | `Character_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scenes/PersistentScene.unity` 的 `VoxelPlatformDestruction` |
 | 角色模型、动画素材与相机 Prefab | `Character_Guide.md`，并读取 `Assets/Materials/Models/`、`Assets/Core/Animations/Characters/` 与 `Assets/Core/Prefabs/Characters/` |
 | 嘴部下移、面部蒙皮、Humanoid Jaw 与 Avatar 映射 | `Character_Guide.md`、`../Project/Project_Guide.md`，并核对模型导入配置与完整角色 Prefab |
 | 学园之星裙摆摆动、DynamicBone 与大腿穿模 | `../Project/Project_Guide.md`，并核对完整角色 Prefab 与 `Assets/Plugins/DynamicBone/` |

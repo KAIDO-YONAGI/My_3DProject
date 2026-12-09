@@ -97,7 +97,8 @@ Assets/Core/Scripts/
 ├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
 ├─ UI/                     ICanvasManager、UIManager 与画布管理器、按钮组件
 └─ VoxelPlatform/          VoxelPlatformRenderer、VoxelPlatformRuntime、VoxelPlatformResources、VoxelPlatformManager、VoxelPlatformRegister
-   ├─ Baking/              VoxelPlatformBaking、VoxelPlatformSourceSync、VoxelPlatformBakeExclusion
+   ├─ Baking/              VoxelPlatformSourceSync、VoxelPlatformBakeExclusion
+   │  └─ Editor/            VoxelPlatformBaking、VoxelPlatformBakeObjectPool、VoxelPlatformRendererBaker
    ├─ Collision/           VoxelPlatformCollisionBuilder
    ├─ Data/                VoxelPlatformBlockTable、VoxelPlatformData
    ├─ Destruction/         VoxelPlatformDestruction、VoxelPlatformDestructionTargeting、VoxelPlatformDestructionTrigger、VoxelPlatformDestructionVolume

@@ -27,6 +27,9 @@ namespace Core.Scripts.VoxelPlatform.Baking
         private readonly VoxelPlatformChunkUpdates chunkUpdates;
         // 启停同步复用同一缓冲，轮询不再分配临时列表。
         private readonly List<VoxelPlatformBlock> changedBlocks = new();
+        // 轮询期间的平台逆矩阵与移动标记，由回调逐块写回，避免每轮生成闭包。
+        private Matrix4x4 pollWorldToLocal;
+        private bool pollMoved;
 
         /// <summary>当前索引是否来自保留源组件的编辑布局。</summary>
         public bool HasSourceBlocks { get; private set; }
@@ -142,32 +145,12 @@ namespace Core.Scripts.VoxelPlatform.Baking
             chunkUpdates.Clear();
             changedBlocks.Clear();
             // 平台矩阵在循环外求一次逆，避免对每个方块重复计算。
-            Matrix4x4 worldToLocal = platformRoot.worldToLocalMatrix;
-            bool moved = false;
-            blocks.ForEachBlock(block =>
-            {
-                if (moved) return;
-                if (block.Transform && block.Transform.hasChanged)
-                {
-                    block.Transform.hasChanged = false;
-                    // 矩阵变化说明源方块被移动，记录里的落格已经失效，只能整体重建。
-                    if (worldToLocal * block.Transform.localToWorldMatrix != block.Matrix)
-                    {
-                        moved = true;
-                        return;
-                    }
-                }
-
-                // Inspector 中的启停和父级开关只能通过源组件读取，轮询后同步到运行记录。
-                bool active = IsSourceBlockActive(block);
-                if (active == block.Active) return;
-                block.Active = active;
-                changedBlocks.Add(block);
-                chunkUpdates.Mark(block);
-            });
+            pollWorldToLocal = platformRoot.worldToLocalMatrix;
+            pollMoved = false;
+            blocks.ForEachBlock(VisitBlockDuringPoll);
 
             // 整体重建会清空区块表，必须等遍历结束再交给调用方执行。
-            if (moved) return true;
+            if (pollMoved) return true;
 
             // 没有任何方块变化时跳过占据重建和分块刷新，轮询开销只剩一次遍历。
             if (changedBlocks.Count == 0) return false;
@@ -175,6 +158,29 @@ namespace Core.Scripts.VoxelPlatform.Baking
                 blocks.UpdateOccupancyForBlock(changedBlocks[index]);
             chunkUpdates.Flush();
             return false;
+        }
+
+        // 轮询单个方块：同步启停状态，矩阵变化时标记需要整体重建。
+        private void VisitBlockDuringPoll(VoxelPlatformBlock block)
+        {
+            if (pollMoved) return;
+            if (block.Transform && block.Transform.hasChanged)
+            {
+                block.Transform.hasChanged = false;
+                // 矩阵变化说明源方块被移动，记录里的落格已经失效，只能整体重建。
+                if (pollWorldToLocal * block.Transform.localToWorldMatrix != block.Matrix)
+                {
+                    pollMoved = true;
+                    return;
+                }
+            }
+
+            // Inspector 中的启停和父级开关只能通过源组件读取，轮询后同步到运行记录。
+            bool active = IsSourceBlockActive(block);
+            if (active == block.Active) return;
+            block.Active = active;
+            changedBlocks.Add(block);
+            chunkUpdates.Mark(block);
         }
 
         /// <summary>恢复源渲染状态并清除源布局标记。</summary>

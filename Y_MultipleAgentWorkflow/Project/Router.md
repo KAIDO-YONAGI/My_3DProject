@@ -2,8 +2,8 @@
 
 文档 ID：`BUS-PROJECT`
 状态：`Active`
-维护计数：`2/5`
-最后更新：`2026-12-01`
+维护计数：`0/5`
+最后更新：`2026-12-09`
 
 ## 维护规则
 
@@ -23,7 +23,7 @@
 | 经典石材、Blender、Cell Fracture、不规则预切 Cube 与粒子材质 | `Project_Guide.md`；资源预览同时读取 `../Scene/Scene_Guide.md` |
 | 圆形平台、编辑器烘焙、轻量方块、合并碰撞、相邻面剔除、纯碎块 Prefab 与碎块实例池 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
 | 平台职责目录、命中定位、源布局采集、烘焙剥离与碎块表现脚本接入 | `Project_Guide.md` |
-| 平台运行资源、本地攻击检测配置、射线容量与平台注册归属 | `Project_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
+| 平台运行状态、本地攻击检测配置与平台注册归属 | `Project_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
 | 攻击组件、相机组件与 Inspector 配置 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Character/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Prefabs/GamePlayModule.prefab` |
 | 按体积批量破坏、标记碰撞体与触发器结算 | `Project_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/Destruction/` |
 | 平台局部保留独立方块、排除烘焙与中央区域编辑 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
@@ -70,7 +70,7 @@
 - `Assets/Core/Scripts/Camera/`
 - `Assets/Core/Scripts/VoxelPlatform/`
 - `Assets/Core/Prefabs/GamePlayModule.prefab`
-- `Assets/Editor/VoxelPlatformRendererBaker.cs`
+- `Assets/Core/Scripts/VoxelPlatform/Baking/`
 - `Assets/Materials/MinecraftClassic/`
 - `Assets/Materials/Particles/`
 - `C:/Users/12248/.codex/tools/blender-platform-setup/`

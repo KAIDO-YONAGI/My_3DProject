@@ -4,6 +4,33 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-09：体素平台烘焙链路收编到 Baking/Editor
+
+- 烘焙链路整体移入编辑器程序集：`VoxelPlatformBaking` 从 `Baking/` 迁到 `Baking/Editor/`，入口改为 `VoxelPlatformBaking.Bake(renderer, sourceObjects)`，回写组件节点引用由 `VoxelPlatformRenderer.CaptureResourceRoots` 完成；新增 `VoxelPlatformBakeObjectPool` 承接上一轮烘焙子对象的复用与销毁；`Assets/Editor/VoxelPlatformRendererBaker.cs` 迁到同一目录，菜单、资产写入与源层级剥离继续由它承担。文件与 `.meta` 一并迁移。依据：`Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformBaking.cs:14`、`:20`、`:35`、`:85`，`Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs:125`，`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs:108`。
+- 运行程序集删除烘焙成员：`VoxelPlatformRenderer.Bake` 与 `BakeWithSources`、`VoxelPlatformMeshBuilder` 与 `VoxelPlatformCollisionBuilder` 的 `BeginBake`/`EndBake` 及烘焙复用池、`VoxelPlatformRuntime.CollectBakedBlocks`。构建器改为可替换的对象来源属性 `SurfaceObjectSource`、`CollisionObjectSource`，烘焙在编辑器中注入复用池；方块记录导出改由 `VoxelPlatformRuntime.Blocks` 读取。运行程序集只剩方块与分块记录、源同步和烘焙结果加载。依据：`Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs:41`，`Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs:34`，`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs:29`。
+- 组件身份不变：`VoxelPlatformRenderer` 与 `VoxelPlatformBakeExclusion` 留在运行程序集，命名空间、类名与 `.meta` GUID 不变，场景与 Prefab 无需重挂组件。核对结果：`VoxelArena` 的 6 个平台组件与 1 个排除标记、`Platform_Circle_R25.prefab` 的平台组件全部解析，缺失脚本为 0。
+- 测试同步：`VoxelPlatformRendererTests` 新增 `BakePlatform()`，12 处烘焙调用改走编辑器程序集入口。依据：`Assets/Tests/Editor/PlatformOptimization/VoxelPlatformRendererTests.cs:1380`。
+- 验证：Unity MCP `refresh_unity` 强制刷新后编译无错误，`read_console` 无 error 条目；编辑器内端到端烘焙两个相邻方块得到 2 个网格、2 条方块记录、1 个分块，加载烘焙结果后合并表面为 20 个三角形，重烤复用同一表面子对象，`StripSourceHierarchy` 后 `Intact` 归零；`BakePrefab` 在临时 Prefab 上生成运行用资源与 `_Authoring` 副本，剥离后 `Intact` 为 0，临时资产随后删除。EditMode `VoxelPlatformRendererTests` 运行 64 项、35 通过、29 失败，失败项均为 `Triangles()` 读取组件上不存在的 `RenderedTriangleCount` 造成的空引用；该统计属性在未提交改动中已从组件移除，不属于本次范围。
+- 文档同步：`Project_Guide.md` 的平台子目录职责与烘焙入口、`Project_Overview.md` 的模块树、`Router.md` 的证据路径。维护计数 `4/5 → 5/5`，复核后重置为 `0/5`。
+
+## 2026-12-09：平台破坏链路清理不可达与重复守卫
+
+- `VoxelPlatformDestruction`：注册入口删除场景有效性校验，唯一发布端 `VoxelPlatformRegister` 在发布前已判定同一场景有效且已加载；`DestroyAt` 删除半径的有限性判断与 0 下限夹取，半径由 `CollectAroundWorldCenter` 统一规范化；`FindRegisteredPlatform` 删除重复 Platform Id 的结算拒绝分支，注册入口已拒绝同 ID 异平台并对同一平台就地更新，注册表内不会出现同 ID 两条。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:65`、`:77`、`:86`、`:122`、`:124`，`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRegister.cs:74`、`:81`。
+- `VoxelPlatformDestructionTargeting`：删除出队列列与圆的相交复判，邻居列入队前已用同一函数判定，起始列包含圆心必然相交；半径的 NaN/Infinity 校验与 0 下限夹取保留在这一处，覆盖本地攻击与网络载荷两条链路。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs:53`、`:61`、`:65`、`:73`。
+- `VoxelPlatformRuntime`：命中反查删除 CollisionRoot 归属校验，`TryGetChunk` 只命中碰撞构建器登记并挂在根节点下的碰撞体；`DestroyBlocks` 删除非活动方块跳过，三个调用方在收集阶段已按活动状态过滤且结果不重复。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs:111`、`:113`、`:199`，`Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs:115`。
+- `VoxelPlatformDestructionTrigger`：删除 `regions` 判空与空区域提前返回，Unity 序列化不产生 null 数组，收到 `OnTriggerEnter` 说明层级内有碰撞体，`DestroyInRegions` 已有空集合返回。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs:46`、`:69`，`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:169`。
+- `Attack`：命中判定由平台 ID 单条表达，破坏失败时结果中的平台 ID 为零。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:101`，`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:155`。
+- 验证：`dotnet build Assembly-CSharp.csproj -t:Rebuild` 与 `dotnet build Core.EditorTests.csproj -t:Rebuild` 均为 0 错误，只保留既有警告；Unity EditMode 与 PlayMode 未运行，工程由已打开的编辑器实例占用。
+- 文档同步：`Project_Guide.md` 的注册与查询缓冲描述、`docs/VoxelPlatformRenderer.md` 的射线缓冲、批量结算与配置读取描述。维护计数 `3/5 → 4/5`。
+
+## 2026-12-09：收窄破坏射线查询与平台运行状态的创建时机
+
+- `DestroyFromRay` 只保留命中筛选。入口删除射线参数的有限性、方向零长度、检测距离与半径校验，删除负半径钳制与方向归一化，删除 `ignoredRoot` 判空；这些输入来自 `DestroyFromAim` 的 Transform 与 `[Min]` 序列化字段，唯一生产调用链不产生非法值。`DestroyAt` 仍按网络载荷校验参数与平台 ID。依据：`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:120`、`:132`、`:152`，`Assets/Core/Scripts/Character/Interactions/Attack.cs:126`。
+- 射线缓冲容量机制删除：`initialRayHitCapacity`、`maxRayHitCapacity`、可复用缓冲与扩容重查、缓冲填满后改走 `Physics.RaycastAll` 的分支一并移除，查询由单次 `Physics.RaycastAll` 完成；`PersistentScene` 上对应的两个序列化值同步删除。依据：`VoxelPlatformDestruction.cs:157`，`Assets/Core/Scenes/PersistentScene.unity:1366`。
+- `VoxelPlatformRenderer` 的运行状态与资源对象改为 `Awake` 单点创建，`SurfaceRoot`、`CollisionRoot`、`FragmentRoot` 直接读取序列化字段，`CaptureResourceRoots` 从 `runtime.Resources` 回写三个字段，`OnDisable` 直接清理运行状态。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs:27`、`:30`、`:41`、`:73`、`:128`。
+- 测试同步：射线容量用例改为不依赖容量的 `RayDestructionSkipsDenseNonPlatformHits`；`DestructionInspectorParametersSurviveEditorSerialization` 删除两条容量断言；`FragmentRootSurvivesRuntimeRecreationWithoutDuplication` 以重新执行 `Awake` 覆盖重建复用；`DestroyFromRay` 辅助方法增加四参重载，用破坏服务节点占位忽略根节点。依据：`Assets/Tests/Editor/PlatformOptimization/VoxelPlatformRendererTests.cs:1150`、`:1048`、`:899`、`:1425`。
+- 验证：`dotnet build Assembly-CSharp.csproj -t:Rebuild` 与 `dotnet build Core.EditorTests.csproj -t:Rebuild` 均为 0 错误。文档同步 `Project_Guide.md`、`Scene_Guide.md`、`Router.md` 与 `Architecture/Composition/Composition_Guide.md`。维护计数 `2/5 → 3/5`。
+
 ## 2026-12-01：Project 域文档与体素平台注释同步复核
 
 - 体素平台结构按当前实现校正：`VoxelPlatformRenderer` 实现 `ISerializationCallbackReceiver`，序列化前把资源对象当前的表面、碰撞与碎块根节点回写到序列化字段；`VoxelPlatformResources` 持有平台根节点与三个生成节点，按需创建缺少的节点，并按播放状态释放运行时对象，不持有平台组件。依据：`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs:13`、`:16`、`:126`、`:136`，`Assets/Core/Scripts/VoxelPlatform/VoxelPlatformResources.cs:8`、`:23`、`:54`。

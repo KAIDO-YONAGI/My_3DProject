@@ -22,6 +22,8 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         // 世界列索引按平台世界变换构建，变换未变化时直接复用。
         private Matrix4x4 horizontalIndexTransform;
         private bool horizontalIndexInitialized;
+        // 重建索引期间的世界矩阵，由回调逐块读取。
+        private Matrix4x4 indexLocalToWorld;
 
         public VoxelPlatformDestructionTargeting(Transform platformRoot, VoxelPlatformBlockTable blocks)
         {
@@ -36,17 +38,20 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         public void RebuildIndex()
         {
             horizontalColumns.Clear();
-            Matrix4x4 localToWorld = platformRoot.localToWorldMatrix;
-            blocks.ForEachBlock(block =>
-            {
-                // 网格是方块表登记时保证非空的必填字段，索引直接按它取中心。
-                Vector2Int column = HorizontalColumnOf(GetWorldBlockCenter(block, localToWorld));
-                if (!horizontalColumns.TryGetValue(column, out List<VoxelPlatformBlock> columnBlocks))
-                    horizontalColumns.Add(column, columnBlocks = new List<VoxelPlatformBlock>());
-                columnBlocks.Add(block);
-            });
-            horizontalIndexTransform = localToWorld;
+            indexLocalToWorld = platformRoot.localToWorldMatrix;
+            blocks.ForEachBlock(IndexBlock);
+            horizontalIndexTransform = indexLocalToWorld;
             horizontalIndexInitialized = true;
+        }
+
+        // 把一个方块归入它所在的世界水平 chunk 列。
+        private void IndexBlock(VoxelPlatformBlock block)
+        {
+            // 网格是方块表登记时保证非空的必填字段，索引直接按它取中心。
+            Vector2Int column = HorizontalColumnOf(GetWorldBlockCenter(block, indexLocalToWorld));
+            if (!horizontalColumns.TryGetValue(column, out List<VoxelPlatformBlock> columnBlocks))
+                horizontalColumns.Add(column, columnBlocks = new List<VoxelPlatformBlock>());
+            columnBlocks.Add(block);
         }
 
         /// <summary>从破坏中心向邻接水平 chunk 列扩展并精确筛选命中方块。</summary>
@@ -71,8 +76,6 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             for (int cursor = 0; cursor < pendingHorizontalColumns.Count; cursor++)
             {
                 Vector2Int column = pendingHorizontalColumns[cursor];
-                if (!HorizontalColumnIntersectsCircle(column, worldCenter, radiusSquared)) continue;
-
                 if (horizontalColumns.TryGetValue(column, out List<VoxelPlatformBlock> candidates))
                 {
                     LastCandidateColumnCount++;

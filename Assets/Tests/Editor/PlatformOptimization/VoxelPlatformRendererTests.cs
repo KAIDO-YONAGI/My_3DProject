@@ -20,6 +20,9 @@ public class VoxelPlatformRendererTests
     private readonly List<UnityEngine.Object> serviceObjects = new List<UnityEngine.Object>();
     private Component destruction;
     private ScriptableObject registerEvent;
+    // 重复清理断言取的运行时类型与方法。
+    private MethodInfo runtimeClearMethod;
+    private object runtimeClearTarget;
     private const int PlatformId = 73;
 
     [SetUp]
@@ -167,7 +170,7 @@ public class VoxelPlatformRendererTests
         Assert.That(prefab, Is.Not.Null);
         Assert.That(prefab.GetComponent(surfaceType), Is.Not.Null);
         var intact = prefab.GetComponentsInChildren<MeshFilter>(true)
-            .Where(filter => filter.name == "Intact").ToArray();
+            .Where(IsIntactFilter).ToArray();
         Assert.That(intact.Length, Is.EqualTo(0));
         Assert.That(prefab.transform.Find("CenterDisk"), Is.Null);
         Assert.That(prefab.transform.Find("OuterDisk"), Is.Null);
@@ -180,7 +183,7 @@ public class VoxelPlatformRendererTests
             "Assets/Core/Prefabs/MinecraftClassic/Platform_Circle_R25_Authoring.prefab");
         Assert.That(authoring, Is.Not.Null);
         var authoringIntact = authoring.GetComponentsInChildren<MeshFilter>(true)
-            .Where(filter => filter.name == "Intact").ToArray();
+            .Where(IsIntactFilter).ToArray();
         Assert.That(authoringIntact.Length, Is.GreaterThan(0));
         foreach (var filter in authoringIntact)
         {
@@ -190,7 +193,7 @@ public class VoxelPlatformRendererTests
             Assert.That(fragments, Is.Not.Null);
             Assert.That(fragments.gameObject.activeSelf, Is.False);
             Assert.That(fragments.GetComponentsInChildren<MeshCollider>(true)
-                .All(collider => collider.convex), Is.True);
+                .All(IsConvexCollider), Is.True);
         }
     }
 
@@ -199,20 +202,18 @@ public class VoxelPlatformRendererTests
     {
         AddCube(new Vector3(7, 0, 0));
         AddCube(new Vector3(8, 0, 0));
-        var bake = surfaceType.GetMethod("Bake", BindingFlags.Public | BindingFlags.Instance);
-        Assert.That(bake, Is.Not.Null, "外表面应支持编辑器预生成。");
-        bakedMeshes.AddRange((Mesh[])bake.Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         var group = root.transform.Find("CombinedSurface");
         Assert.That(group, Is.Not.Null);
         Assert.That(group.gameObject.activeSelf, Is.False);
         Assert.That(root.transform.Find("CombinedCollision"), Is.Not.Null);
         var original = group.GetComponentsInChildren<MeshFilter>(true)
-            .Select(filter => filter.sharedMesh).ToArray();
+            .Select(SharedMeshOf).ToArray();
 
         Invoke("UseBakedSurface");
         Assert.That(Triangles(), Is.EqualTo(20));
         CollectionAssert.AreEquivalent(original, group.GetComponentsInChildren<MeshFilter>()
-            .Select(filter => filter.sharedMesh).ToArray());
+            .Select(SharedMeshOf).ToArray());
         Assert.That((bool)surfaceType.GetMethod("SetBlockActive").Invoke(surface,
             new object[] { new Vector3(8, 0, 0), false }), Is.True);
         Assert.That(Triangles(), Is.EqualTo(12));
@@ -222,12 +223,12 @@ public class VoxelPlatformRendererTests
         Assert.That(Triangles(), Is.EqualTo(20));
         Assert.That((int)surfaceType.GetProperty("CollisionColliderCount").GetValue(surface), Is.EqualTo(2));
         ((Behaviour)surface).enabled = false;
-        Assert.That(original.All(mesh => mesh), Is.True);
+        Assert.That(original.All(IsMeshPresent), Is.True);
         Assert.That(group.gameObject.activeSelf, Is.False);
         Invoke("UseBakedSurface");
         Assert.That(Triangles(), Is.EqualTo(20));
         CollectionAssert.AreEquivalent(original, group.GetComponentsInChildren<MeshFilter>()
-            .Select(filter => filter.sharedMesh).ToArray());
+            .Select(SharedMeshOf).ToArray());
     }
 
     [Test]
@@ -237,7 +238,7 @@ public class VoxelPlatformRendererTests
             .FieldType.GetGenericArguments()[0];
         Assert.That(bakedBlockType, Is.Not.Null, "烘焙方块数据应使用独立的轻量类型。");
         Assert.That(bakedBlockType.GetFields(BindingFlags.Public | BindingFlags.Instance)
-            .Any(field => typeof(Component).IsAssignableFrom(field.FieldType)), Is.False);
+            .Any(IsComponentField), Is.False);
     }
 
     [Test]
@@ -245,8 +246,7 @@ public class VoxelPlatformRendererTests
     {
         AddCube(Vector3.zero);
         AddCube(Vector3.right);
-        var bake = surfaceType.GetMethod("Bake", BindingFlags.Public | BindingFlags.Instance);
-        bakedMeshes.AddRange((Mesh[])bake.Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
 
         var collisionRoot = root.transform.Find("CombinedCollision");
         Assert.That(collisionRoot, Is.Not.Null);
@@ -264,7 +264,7 @@ public class VoxelPlatformRendererTests
         Assert.That(Triangles(), Is.EqualTo(12));
         Assert.That(intact.forceRenderingOff, Is.False);
 
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Assert.That(BakedBlockCount(), Is.EqualTo(1));
         Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
         baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
@@ -291,7 +291,7 @@ public class VoxelPlatformRendererTests
         AddCube(Vector3.zero);
         var editable = AddEditableRegion(Vector3.right);
         editable.SetActive(false);
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Assert.That(BakedBlockCount(), Is.EqualTo(1));
         Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
         baker.GetMethod("StripSourceHierarchy").Invoke(null, new object[] { surface });
@@ -329,7 +329,7 @@ public class VoxelPlatformRendererTests
         Mesh sourceMesh = filter.sharedMesh;
         Material[] sourceMaterials = renderer.sharedMaterials;
 
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
 
         Assert.That(BakedBlockCount(), Is.EqualTo(1), "不合格源不进入烘焙数据。");
         Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
@@ -371,7 +371,7 @@ public class VoxelPlatformRendererTests
             retained.AddComponent(exclusionType);
         }
         else retainedRenderer.sharedMaterial = null;
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Assert.That(BakedBlockCount(), Is.EqualTo(1));
 
         Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
@@ -400,7 +400,7 @@ public class VoxelPlatformRendererTests
         lineRenderer.SetPosition(0, Vector3.zero);
         lineRenderer.SetPosition(1, Vector3.right);
 
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Assert.That(BakedBlockCount(), Is.EqualTo(1));
 
         Type baker = Type.GetType("VoxelPlatformRendererBaker, Assembly-CSharp-Editor");
@@ -418,8 +418,7 @@ public class VoxelPlatformRendererTests
     {
         AddEditableRegion(Vector3.zero);
         Assert.That((bool)surfaceType.GetProperty("HasBakeSources").GetValue(surface), Is.False);
-        var exception = Assert.Throws<TargetInvocationException>(() =>
-            surfaceType.GetMethod("Bake").Invoke(surface, null));
+        var exception = Assert.Throws<TargetInvocationException>(BakePlatformWithoutSource);
         Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
     }
 
@@ -427,14 +426,13 @@ public class VoxelPlatformRendererTests
     public void StrippedPlatformRebuildReusesBakedGeometryAndCannotOverwriteBake()
     {
         var cube = AddCube(Vector3.zero);
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         UnityEngine.Object.DestroyImmediate(cube);
         Invoke("Rebuild");
         Assert.That(Triangles(), Is.EqualTo(12));
         Assert.That((int)surfaceType.GetProperty("CollisionColliderCount").GetValue(surface), Is.EqualTo(1));
 
-        var exception = Assert.Throws<TargetInvocationException>(() =>
-            surfaceType.GetMethod("Bake").Invoke(surface, null));
+        var exception = Assert.Throws<TargetInvocationException>(BakePlatformWithoutSource);
         Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
         Assert.That(Triangles(), Is.EqualTo(12));
         Assert.That((bool)surfaceType.GetProperty("HasBakedSurface").GetValue(surface), Is.True);
@@ -460,7 +458,7 @@ public class VoxelPlatformRendererTests
             var wrapper = PrefabUtility.SaveAsPrefabAsset(root, wrapperPath);
             instance = (GameObject)PrefabUtility.InstantiatePrefab(wrapper);
             var instanceSurface = instance.GetComponent(surfaceType);
-            bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(instanceSurface, null));
+            bakedMeshes.AddRange(BakePlatform(instanceSurface));
             var saved = (System.Collections.IEnumerable)surfaceType.GetField("bakedBlocks",
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(instanceSurface);
             foreach (var block in saved)
@@ -505,8 +503,7 @@ public class VoxelPlatformRendererTests
     public void SetBlockActiveCreatesFragmentsOnlyWhenTheBlockIsDestroyed()
     {
         AddCubeWithFragments(Vector3.zero);
-        var bake = surfaceType.GetMethod("Bake", BindingFlags.Public | BindingFlags.Instance);
-        bakedMeshes.AddRange((Mesh[])bake.Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Invoke("UseBakedSurface");
 
         Assert.That(root.transform.Find("FragmentsRuntime"), Is.Null);
@@ -517,15 +514,14 @@ public class VoxelPlatformRendererTests
         var runtimeFragments = root.transform.Find("FragmentsRuntime");
         Assert.That(runtimeFragments, Is.Not.Null);
         Assert.That(runtimeFragments.GetComponentsInChildren<Transform>(true)
-            .Any(child => child.name == "Node_000"), Is.True);
+            .Any(IsFragmentsNode), Is.True);
     }
 
     [Test]
     public void FragmentPoolReusesInstanceAfterRestoreAndDestroy()
     {
         AddCubeWithFragments(Vector3.zero);
-        var bake = surfaceType.GetMethod("Bake", BindingFlags.Public | BindingFlags.Instance);
-        bakedMeshes.AddRange((Mesh[])bake.Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Invoke("UseBakedSurface");
         var setBlockActive = surfaceType.GetMethod("SetBlockActive", BindingFlags.Public | BindingFlags.Instance);
 
@@ -552,8 +548,7 @@ public class VoxelPlatformRendererTests
     public void PlatformClearFlushesFragmentPool()
     {
         AddCubeWithFragments(Vector3.zero);
-        var bake = surfaceType.GetMethod("Bake", BindingFlags.Public | BindingFlags.Instance);
-        bakedMeshes.AddRange((Mesh[])bake.Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         Invoke("UseBakedSurface");
         var setBlockActive = surfaceType.GetMethod("SetBlockActive", BindingFlags.Public | BindingFlags.Instance);
         Assert.That((bool)setBlockActive.Invoke(surface, new object[] { Vector3.zero, false }), Is.True);
@@ -583,7 +578,7 @@ public class VoxelPlatformRendererTests
             new object[] { new Vector3(3, 1.5f, 2), false }), Is.True);
 
         var runtimeNode = root.transform.Find("FragmentsRuntime").GetComponentsInChildren<Transform>(true)
-            .Single(child => child.name == "Node_000");
+            .Single(IsFragmentsNode);
         Assert.That(Vector3.Distance(runtimeNode.position, expected), Is.LessThan(0.0001f));
     }
 
@@ -595,12 +590,12 @@ public class VoxelPlatformRendererTests
         root.transform.localScale = new Vector3(2, 1.5f, 2);
         Vector3 center = new Vector3(x, 6.4f, -4.5f);
         var cube = AddCubeWithFragments(center);
-        bakedMeshes.AddRange((Mesh[])surfaceType.GetMethod("Bake").Invoke(surface, null));
+        bakedMeshes.AddRange(BakePlatform());
         cube.transform.parent.gameObject.SetActive(false);
         Invoke("UseBakedSurface");
         Physics.SyncTransforms();
         var ray = new Ray(root.transform.TransformPoint(center + Vector3.up * 3), -root.transform.up);
-        object result = DestroyFromRay(ray, 10, ~0, null, 0.45f);
+        object result = DestroyFromRay(ray, 10, ~0, 0.45f);
 
         Assert.That(Result<Vector3?>(result, "HitPoint").HasValue, Is.True);
         Assert.That(Vector3.Distance(Result<Vector3?>(result, "HitPoint").Value,
@@ -612,7 +607,7 @@ public class VoxelPlatformRendererTests
         Physics.SyncTransforms();
         Assert.That(root.transform.Find("CombinedCollision")
             .GetComponentsInChildren<MeshCollider>().Length, Is.EqualTo(0));
-        object miss = DestroyFromRay(ray, 10, ~0, null, 0.45f);
+        object miss = DestroyFromRay(ray, 10, ~0, 0.45f);
         Assert.That(Result<Vector3?>(miss, "HitPoint").HasValue, Is.False);
         Assert.That(Result<int>(miss, "DestroyedBlockCount"), Is.Zero);
         Assert.That(Result<float>(miss, "Radius"), Is.EqualTo(0.45f));
@@ -644,8 +639,7 @@ public class VoxelPlatformRendererTests
         Physics.SyncTransforms();
         var collider = root.transform.Find("CombinedCollision")
             .GetComponentsInChildren<MeshCollider>()
-            .Single(candidate => candidate.Raycast(
-                new Ray(new Vector3(0, 3, 0), Vector3.down), out _, 10));
+            .Single(HitsFromAbove);
         object[] arguments = { collider, Vector3Int.zero };
         Assert.That((bool)tryGetChunk.Invoke(collisions, arguments), Is.True);
         Assert.That((Vector3Int)arguments[1], Is.EqualTo(Vector3Int.zero));
@@ -718,7 +712,7 @@ public class VoxelPlatformRendererTests
         object result = DestroyAt(new Vector3(-8, 0, -8), 0.36f);
 
         Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(4));
-        Assert.That(blocks.All(block => !block.activeSelf), Is.True);
+        Assert.That(blocks.All(IsInactive), Is.True);
         Assert.That(outsideCorner.activeSelf, Is.True);
     }
 
@@ -853,7 +847,9 @@ public class VoxelPlatformRendererTests
             Assert.That((int)triangleCount.GetValue(meshes), Is.EqualTo(20));
 
             clear.Invoke(runtime, null);
-            Assert.DoesNotThrow(() => clear.Invoke(runtime, null));
+            runtimeClearMethod = clear;
+            runtimeClearTarget = runtime;
+            Assert.DoesNotThrow(ClearRuntimeState);
             Assert.That(first.GetComponent<MeshRenderer>().forceRenderingOff, Is.False);
             Assert.That((int)triangleCount.GetValue(meshes), Is.Zero);
             Assert.That(root.transform.Find("CombinedSurface").gameObject.activeSelf, Is.False);
@@ -886,7 +882,9 @@ public class VoxelPlatformRendererTests
         Assert.That(root.transform.Find("CombinedSurface").gameObject.activeSelf, Is.False);
 
         // 重复清理不抛异常，也不残留运行资源。
-        Assert.DoesNotThrow(() => clear.Invoke(runtime, null));
+        runtimeClearMethod = clear;
+        runtimeClearTarget = runtime;
+        Assert.DoesNotThrow(ClearRuntimeState);
         Assert.That(sourceRenderer.forceRenderingOff, Is.False);
         Assert.That(Triangles(), Is.Zero);
 
@@ -910,14 +908,12 @@ public class VoxelPlatformRendererTests
             BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(fragmentRootField.GetValue(surface), Is.EqualTo(fragmentRoot));
 
-        FieldInfo runtimeField = surfaceType.GetField("runtime", BindingFlags.NonPublic | BindingFlags.Instance);
-        FieldInfo resourcesField = surfaceType.GetField("resources", BindingFlags.NonPublic | BindingFlags.Instance);
-        runtimeField.SetValue(surface, null);
-        resourcesField.SetValue(surface, null);
+        // 重新执行 Awake 会重建运行状态，节点引用必须沿用同一批对象。
+        surfaceType.GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(surface, null);
         Invoke("Rebuild");
 
         Assert.That(root.transform.Find("FragmentsRuntime"), Is.SameAs(fragmentRoot));
-        Assert.That(root.transform.Cast<Transform>().Count(child => child.name == "FragmentsRuntime"), Is.EqualTo(1));
+        Assert.That(root.transform.Cast<Transform>().Count(IsFragmentsRuntime), Is.EqualTo(1));
         Assert.That((bool)surfaceType.GetMethod("SetBlockActive").Invoke(surface,
             new object[] { Vector3.zero, false }), Is.True);
         Assert.That(root.transform.Find("FragmentsRuntime"), Is.SameAs(fragmentRoot));
@@ -967,7 +963,7 @@ public class VoxelPlatformRendererTests
         Invoke("Rebuild");
 
         object result = DestroyFromRay(
-            new Ray(new Vector3(0, 3, 0), Vector3.up), 10, ~0, null, 0.45f);
+            new Ray(new Vector3(0, 3, 0), Vector3.up), 10, ~0, 0.45f);
 
         Assert.That(Result<Vector3?>(result, "HitPoint").HasValue, Is.False);
         Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.Zero);
@@ -1057,8 +1053,6 @@ public class VoxelPlatformRendererTests
         serialized.FindProperty("reachDistance").floatValue = 8f;
         serialized.FindProperty("hitLayers").intValue = 1 << 7;
         serialized.FindProperty("destructionRadius").floatValue = 1.25f;
-        serialized.FindProperty("initialRayHitCapacity").intValue = 3;
-        serialized.FindProperty("maxRayHitCapacity").intValue = 19;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         var restoredObject = new GameObject("SerializedDestructionRestored");
         restoredObject.SetActive(false);
@@ -1071,8 +1065,6 @@ public class VoxelPlatformRendererTests
         Assert.That(restoredFields.FindProperty("reachDistance").floatValue, Is.EqualTo(8f));
         Assert.That(restoredFields.FindProperty("hitLayers").intValue, Is.EqualTo(1 << 7));
         Assert.That(restoredFields.FindProperty("destructionRadius").floatValue, Is.EqualTo(1.25f));
-        Assert.That(restoredFields.FindProperty("initialRayHitCapacity").intValue, Is.EqualTo(3));
-        Assert.That(restoredFields.FindProperty("maxRayHitCapacity").intValue, Is.EqualTo(19));
     }
 
     [Test]
@@ -1144,7 +1136,7 @@ public class VoxelPlatformRendererTests
         SetField(destruction, "destructionRadius", 10f);
         Physics.SyncTransforms();
 
-        object result = DestroyFromRay(new Ray(Vector3.up * 3f, Vector3.down), 10f, ~0, null, 0.1f);
+        object result = DestroyFromRay(new Ray(Vector3.up * 3f, Vector3.down), 10f, ~0, 0.1f);
 
         Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
         Assert.That(Result<float>(result, "Radius"), Is.EqualTo(0.1f));
@@ -1153,11 +1145,11 @@ public class VoxelPlatformRendererTests
     }
 
     [Test]
-    public void RayCapacityLimitRetainsCompleteNearestPlatformQuery()
+    public void RayDestructionSkipsDenseNonPlatformHits()
     {
         var intact = AddCubeWithFragments(Vector3.zero);
         Invoke("Rebuild");
-        EnsureDestructionService(1, 2);
+        EnsureDestructionService();
         for (int index = 0; index < 5; index++)
         {
             var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1169,9 +1161,9 @@ public class VoxelPlatformRendererTests
         Physics.SyncTransforms();
         Ray ray = new Ray(Vector3.up * 8f, Vector3.down);
         Assert.That(Physics.RaycastAll(ray, 10f, ~0, QueryTriggerInteraction.Ignore).Length,
-            Is.GreaterThan(2), "场景需要实际超过查询容量。");
+            Is.GreaterThan(2), "射线需要实际穿过多个非平台碰撞体。");
 
-        object result = DestroyFromRay(ray, 10f, ~0, null, 0.1f);
+        object result = DestroyFromRay(ray, 10f, ~0, 0.1f);
 
         Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
         Assert.That(Result<int>(result, "PlatformId"), Is.EqualTo(PlatformId));
@@ -1260,7 +1252,7 @@ public class VoxelPlatformRendererTests
             baker.GetMethod("BakeContext", BindingFlags.NonPublic | BindingFlags.Static)
                 .Invoke(null, new object[] { new MenuCommand(stageSurface) });
             Assert.That(stage.prefabContentsRoot.GetComponentsInChildren<MeshFilter>(true)
-                .Count(filter => filter.name == "Intact"), Is.EqualTo(2));
+                .Count(IsIntactFilter), Is.EqualTo(2));
             var runtime = AssetDatabase.LoadAssetAtPath<GameObject>(runtimePath);
             Assert.That(runtime, Is.Not.Null);
             var savedSurface = runtime.GetComponent(surfaceType);
@@ -1277,7 +1269,7 @@ public class VoxelPlatformRendererTests
             Assert.That(surfaceType.GetProperty("RenderedTriangleCount").GetValue(instanceSurface), Is.EqualTo(12));
             Assert.That(surfaceType.GetProperty("CollisionColliderCount").GetValue(instanceSurface), Is.EqualTo(1));
             var retainedSources = runtime.GetComponentsInChildren<MeshFilter>(true)
-                .Where(filter => filter.name == "Intact").ToArray();
+                .Where(IsIntactFilter).ToArray();
             Assert.That(retainedSources.Length, Is.EqualTo(1), "运行资源仅剥离实际进入烘焙数据的源。");
             Assert.That(retainedSources[0].transform.localPosition, Is.EqualTo(Vector3.right * 2f));
             Assert.That(retainedSources[0].GetComponent<MeshRenderer>().sharedMaterial, Is.Null);
@@ -1291,10 +1283,13 @@ public class VoxelPlatformRendererTests
             AssetDatabase.DeleteAsset(runtimePath);
             AssetDatabase.DeleteAsset(
                 "Assets/Tests/Editor/PlatformOptimization/StageBakeMaterial.mat");
-            foreach (string path in AssetDatabase.FindAssets("t:Mesh",
-                new[] { "Assets/Materials/MinecraftClassic/Generated" }).Select(AssetDatabase.GUIDToAssetPath)
-                .Distinct().Where(path => !beforeAssets.Contains(path)).ToArray())
-                AssetDatabase.DeleteAsset(path);
+            var generatedPaths = new HashSet<string>();
+            foreach (string guid in AssetDatabase.FindAssets("t:Mesh",
+                         new[] { "Assets/Materials/MinecraftClassic/Generated" }))
+                generatedPaths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            foreach (string path in generatedPaths)
+                if (!beforeAssets.Contains(path))
+                    AssetDatabase.DeleteAsset(path);
         }
     }
 
@@ -1391,6 +1386,53 @@ public class VoxelPlatformRendererTests
         return group;
     }
 
+    private static bool IsIntactFilter(MeshFilter filter) => filter.name == "Intact";
+
+    private static bool IsConvexCollider(MeshCollider collider) => collider.convex;
+
+    private static Mesh SharedMeshOf(MeshFilter filter) => filter.sharedMesh;
+
+    private static bool IsMeshPresent(Mesh mesh) => mesh != null;
+
+    private static bool IsComponentField(FieldInfo field) =>
+        typeof(Component).IsAssignableFrom(field.FieldType);
+
+    private static bool IsFragmentsNode(Transform child) => child.name == "Node_000";
+
+    private static bool IsFragmentsRuntime(Transform child) => child.name == "FragmentsRuntime";
+
+    private static bool IsInactive(GameObject block) => !block.activeSelf;
+
+    private static bool HitsFromAbove(MeshCollider candidate) =>
+        candidate.Raycast(new Ray(new Vector3(0, 3, 0), Vector3.down), out _, 10);
+
+    private void BakePlatformWithoutSource()
+    {
+        BakePlatform();
+    }
+
+    private void ClearRuntimeState()
+    {
+        runtimeClearMethod.Invoke(runtimeClearTarget, null);
+    }
+
+    private Mesh[] BakePlatform()
+    {
+        return BakePlatform(surface);
+    }
+
+    // 烘焙入口位于编辑器程序集：运行程序集只负责加载烘焙数据。
+    private Mesh[] BakePlatform(Component platform)
+    {
+        Type baking = Type.GetType(
+            "Core.Scripts.VoxelPlatform.Baking.VoxelPlatformBaking, Assembly-CSharp-Editor");
+        Assert.That(baking, Is.Not.Null, "平台烘焙入口需要存在于编辑器程序集。");
+        MethodInfo method = baking.GetMethod("Bake", BindingFlags.Public | BindingFlags.Static,
+            null, new[] { surfaceType }, null);
+        Assert.That(method, Is.Not.Null, "外表面应支持编辑器预生成。");
+        return (Mesh[])method.Invoke(null, new object[] { platform });
+    }
+
     private int BakedBlockCount()
     {
         return ((System.Collections.ICollection)surfaceType.GetField("bakedBlocks",
@@ -1428,16 +1470,23 @@ public class VoxelPlatformRendererTests
         return method.Invoke(destruction, new object[] { platformLocalPosition, radius, platformId });
     }
 
+    private object DestroyFromRay(Ray ray, float maxDistance, int layerMask, float radius)
+    {
+        return DestroyFromRay(ray, maxDistance, layerMask, null, radius);
+    }
+
     private object DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)
     {
         EnsureDestructionService();
+        // 生产路径的忽略根节点来自角色根节点，恒非空；用例不关心该节点时用破坏服务自身的节点占位。
+        ignoredRoot ??= destruction.transform;
         MethodInfo method = destructionType.GetMethod("DestroyFromRay", BindingFlags.Public | BindingFlags.Instance,
             null, new[] { typeof(Ray), typeof(float), typeof(int), typeof(Transform), typeof(float) }, null);
         Assert.That(method, Is.Not.Null, "Ray 攻击入口应在接口内完成命中筛选。");
         return method.Invoke(destruction, new object[] { ray, maxDistance, layerMask, ignoredRoot, radius });
     }
 
-    private void EnsureDestructionService(int initialCapacity = 16, int maxCapacity = 256)
+    private void EnsureDestructionService()
     {
         if (!destruction)
         {
@@ -1455,8 +1504,6 @@ public class VoxelPlatformRendererTests
             serviceObjects.Add(destructionObject);
             destruction = destructionObject.AddComponent(destructionType);
             SetField(destruction, "platformRegisterEvent", registerEvent);
-            SetField(destruction, "initialRayHitCapacity", initialCapacity);
-            SetField(destruction, "maxRayHitCapacity", maxCapacity);
             destructionObject.SetActive(true);
             InitializeSingleton(destruction);
         }

@@ -42,12 +42,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             Debug.Assert(fence != null,
                 $"{nameof(fence)} 未指定：触发后无法开启围栏。", this);
 
-            // regions 允许留空并退到子物体碰撞体；配置后每一项都必须有效。
-            if (regions == null)
-            {
-                return;
-            }
-
+            // regions 留空时退到子物体碰撞体；配置后每一项都必须有效。
             for (int index = 0; index < regions.Length; index++)
             {
                 Debug.Assert(regions[index] != null,
@@ -76,7 +71,6 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             if (oneShot && fired) return;
             fired = true;
             CollectRegions(resolved);
-            if (resolved.Count == 0) return;
             VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(resolved, collisionDuration);
         }
 

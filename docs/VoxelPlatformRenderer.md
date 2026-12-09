@@ -31,48 +31,140 @@
 | `VoxelPlatformRuntime` | 每个平台独立持有的普通 C# 对象，组合方块表、查询索引、构建器、源同步与碎块池 |
 | `VoxelPlatformResources` | 持有平台根与视觉、碰撞、碎块节点，按需创建节点并释放运行生成物 |
 | `VoxelPlatformRegister` | 玩法场景中的平台引用与稳定 ID 数组，场景加载时发布注册事件 |
-| `VoxelPlatformDestruction` | 常驻破坏入口，持有平台注册表、攻击配置及射线与区域查询缓冲 |
+| `VoxelPlatformDestruction` | 常驻破坏入口，持有平台注册表、攻击配置及区域查询缓冲 |
 | `VoxelPlatformManager` | 常驻运行参数，提供刷新间隔、碎块层与池容量设置 |
 
 常驻组件位于 `PersistentScene/Managers`。注册表使用 `List<RegisteredPlatform>` 保存平台、ID 和所属 Scene，ID 查找与注册检查遍历该列表，场景卸载按 Scene.handle 移除记录；方块明细留在所属平台。
 
 依据：[Runtime 组合](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L35)、[资源管理](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformResources.cs)、[平台注册](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRegister.cs#L19)、[注册表维护](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L87)。
 
-## 2. 优化实现与对应收益
+## 2. 从实现到指标的推导
 
-```text
-完整源布局
-  → 采集方块变换、初始状态与资源引用
-  → 建立占据索引，生成可见面
-  → 按分块、材质合并视觉，按分块合并完整碰撞
-  → 保存记录与网格资产，剥离成功采集的源层级
-  → 启用时建立运行索引并复用烘焙几何
-  → 破坏时修改状态、取得碎块、重建受影响分块
+这一节逐项说明优化改了什么、改变了哪个中间量、中间量怎样换算到指标。每项给出当前代码位置，并用引入该改动的提交说明改动前的形态。实测数值来自六平台无破坏场景的两组采样：同视角 Game View Statistics 截图，以及两次各 300 帧的 Profiler 标记统计。原始数据与完整结果见[性能对比](performance/VoxelPlatformBakingBenchmark.md)。
+
+涉及的提交是：`45211f8` 引入分块可见面渲染的运行时版本；`d652ad8` 把合并移到编辑器烘焙并剥离源层级；`bf26a3f` 把命中反查限定到分块；`a9af5b0` 把碎块改为纯碎片模板并加实例池。查看某个提交的具体改动，用 `git show <提交> -- <文件路径>`。
+
+### 2.1 逐块对象改成分块按材质合并
+
+平台现在的视觉来自分块合并表面。`VoxelPlatformMeshBuilder.RebuildChunk` 遍历一个分块的活动方块，按 `Material` 分组，把同材质方块的可见面变体与矩阵装进 `CombineInstance`（`VoxelPlatformMeshBuilder.cs:102-119`），再对每组调用一次 `mesh.CombineMeshes`（`:125-139`），生成一个网格、一个表面对象和一个 `MeshRenderer`（`:141-174`）。
+
+改动前，同一件事发生在运行时。`45211f8` 的版本在 Play 时扫描全部子 `MeshFilter`，逐块建立运行记录，把源渲染器关掉，再在运行时合并：
+
+```csharp
+foreach (MeshFilter filter in GetComponentsInChildren<MeshFilter>(true))
+{
+    ...
+    renderer.forceRenderingOff = true;
+    ...
+}
+foreach (Vector3Int chunk in chunks.Keys) RebuildChunk(chunk);
 ```
 
-下表说明每项措施改变的工作及对应指标。第 4 节记录整体实测，单项收益按其执行条件解释。
+`d652ad8` 删掉这段采集与合并，`OnEnable` 改为加载烘焙结果：
 
-| 优化点 | 实现 | 对应指标与收益 |
-|---|---|---|
-| 分块、按材质合并视觉 | 每个分块内将同材质方块交给 `Mesh.CombineMeshes` | 降低合并区域的 Renderer 数、Batches 和 Draw Calls，减少 CPU 绘制准备与提交工作 |
-| 六邻域剔面 | 通过位置索引判断紧邻方块，过滤被遮挡面的三角形索引，跳过完全被遮挡的方块 | 降低 `RenderedTriangleCount` 与绘制 Tris，减少几何处理量 |
-| 分块碰撞 | 每个非空碰撞分块用一个非凸 MeshCollider 承载活动方块的完整网格 | 减少合并区域的 Collider 数，收益看物理模拟 CPU 耗时；碰撞几何仍保留完整方块三角形 |
-| 编辑器预计算 | 将初始采集、剔面、网格合并移到烘焙过程 | 完整烘焙平台启用时省去这些计算，收益看平台启动耗时 |
-| 剥离源层级 | 用记录替代参与合并的 Cube，移除其完整块与专属碎块对象 | 减少加载的 GameObject、Transform 和组件数，收益看初始化耗时与对象内存 |
-| 按需生成碎块 | 完整方块只保存碎块 Prefab 引用，破坏时取得实例 | 初始运行碎块实例数为 0，减少启动对象数与对象内存 |
-| 空间查询索引 | 圆形攻击查世界 XZ 分块列，体积查询查相交三维分块，命中反查限定到碰撞分块 | 限制候选遍历范围，收益看候选方块数与查询 CPU 耗时 |
-| 分块重建与批量去重 | 用 `HashSet` 归并变化方块及邻块所在分块，再统一重建 | 一次批量调用中每个受影响分块重建一次，减少重复遍历、合并及破坏帧 CPU 耗时 |
-| 可见面变体缓存 | 按源 Mesh 与可见面掩码缓存派生 Mesh | 命中时减少变体创建次数、生成 CPU 耗时与相关 `GC Alloc` |
-| 重建工作数据复用 | 复用材质分组容器、实例列表及按长度分桶的合并数组 | 减少重建期间的托管分配，收益看 `GC Alloc` 与分配次数 |
-| 分块生成物复用 | 视觉、碰撞构建器分别维护对象和 Mesh 池 | 池命中时减少 GameObject、组件和 Mesh 的创建与销毁次数，降低重建 CPU 开销 |
-| 碎块实例复用 | 按 Prefab 分池，复用切片姿态记录与刚体，超出闲置容量时销毁 | 减少重复破坏的实例化、销毁与 Rigidbody 创建次数，收益看破坏 CPU 耗时和分配量 |
-| 源对象按间隔同步 | 有源对象时轮询启停与变换，无源平台直接返回 | 降低源检查频率；无源烘焙平台逐块检查数为 0，节省轮询 CPU 工作 |
+```csharp
+private void OnEnable()
+{
+    if (HasBakedSurface) UseBakedSurface();
+}
+```
 
-分块大小同时影响合并数量、剔除粒度和单次重建规模。视觉使用轴对齐单位方块的六邻域剔面，其他几何保留完整表面；剔面变体保留源顶点属性，只修改索引。同材质组采用代表方块的渲染设置，组内阴影、层和探针等配置应一致。
+现在的加载路径是 `VoxelPlatformRuntime.UseBakedSurface`（`VoxelPlatformRuntime.cs:50-60`）：把方块记录转成运行记录、重建占据索引与查询索引，再登记烘焙表面。它不再遍历源对象，也不再生成初始几何。
 
-缓存和对象池保留资源，收益同时伴随内存占用。运行时重建仍执行网格合并和碰撞网格更新；首次创建、容量增长及表面记录列表仍产生分配。
+中间量是渲染对象的数量。改动前，`Platform_Circle_R25` 的 Prefab 里有 1,976 个 Cube 的嵌套实例，每个实例带一个 `MeshFilter` 和一个 `MeshRenderer`，文件 132,502 行；改动后同一个平台是 164 个表面对象、44 个碰撞体、0 个嵌套实例，文件 112,079 行。六个平台合计从 11,776 个方块对象变成 984 个表面对象、264 个碰撞体。
 
-依据：[合批与生成物池](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L91)、[剔面条件与变体](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L67)、[完整碰撞合并](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L78)、[烘焙](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBaking.cs#L13)、[空间筛选](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs)、[分块归并](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[碎块复用](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L128)、[源轮询](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L180)。
+观测到的 Batches 是 5,511 降到 989。换算过程如下：未烘焙时绘制单位是方块，5,511 次除以 11,776 个方块得到可见率约 46.8%，其余方块被视锥剔除；烘焙后绘制单位是表面，984 个表面几乎全部进入视野，实测 989 次，多出的 5 次来自场景其他对象。批次数从“可见方块数”变成“可见表面数”，与方块总数解耦。Shadow casters 从 2,886 降到 547 是同一件事在投影对象上的表现：投影单位也从每块一个变成每表面一个。
+
+### 2.2 六邻域剔面
+
+`VoxelPlatformGeometry.VisibleMask`（`VoxelPlatformGeometry.cs:85-101`）用占据索引查六个方向的邻居，把朝向空位的面记进六位掩码；`GetVariant`（`:103-135`）按三角形法线把面归到六个方向，丢掉掩码为 0 的面，只保留索引；`RebuildChunk` 对掩码为 0 的方块直接跳过（`VoxelPlatformMeshBuilder.cs:106-108`）。
+
+改动前，每个方块绘制完整立方体。源 Cube 网格是 24 个顶点、36 个索引，12 个三角形。
+
+中间量是平台自身的三角形数。按当前烘焙数据逐块计算掩码，11,776 个方块合计 49,584 个三角形；如果每块都绘制完整立方体，是 141,312 个，剔面后减少 64.9%。掩码实际只有 9 种，其中只有上下两面可见的掩码覆盖 92.9% 的方块，每块 4 个三角形。
+
+观测到的 Tris 是 296.9k 降到 271.8k，减少 8.5%。平台部分的换算：未烘焙时可见的 5,511 个方块按每块 12 个三角形算约 66,132 个，烘焙后是 49,584 个，差 16,548 个；实测总量减少 25,100 个，剩余约 8,550 个来自场景其他对象与两次采样的差异。总降幅小于平台自身降幅，因为平台只占场景绘制三角形的一部分。
+
+这组推导把“剔掉 64.9% 的方块三角形”和“总量只降 8.5%”对上了：后者是场景口径，前者是平台口径，两者不能直接比较。
+
+### 2.3 分块碰撞
+
+`VoxelPlatformCollisionBuilder.RebuildChunk`（`VoxelPlatformCollisionBuilder.cs:78-131`）把分块内活动方块的完整网格合并，`convex = false`（`:123`），每个非空分块生成一个 `MeshCollider`（`:120-130`）。视觉网格经过剔面，碰撞网格使用完整方块，两者分开生成。
+
+改动前，每个 Cube 对象带自己的 `BoxCollider`，一块一个。
+
+中间量是碰撞体数量。圆形平台从每块一个的 1,976 个降到 44 个，六个平台从 11,776 个降到 264 个。碰撞三角形的总量不变，因为合并的是完整方块网格。
+
+观测到的物理单次平均耗时：`Physics.Simulate` 从 0.1290 降到 0.1137 ms，减少 11.8%；粗筛 `broadPhase` 从 0.0180 降到 0.0091 ms，减少 49.1%；窄相 `rigidBodyNarrowPhase` 从 0.00225 升到 0.00235 ms，增加 4.3%。
+
+推导：粗筛按碰撞体的包围盒对做，数量降到分块数量级后，粗筛的单次成本接近减半。窄相处理实际三角形，碰撞网格保留完整方块，三角形总量没有减少，合并后的单个网格更大，单次耗时反而略升。整体 11.8% 的下降是这两部分的加权结果。这组数据同时说明碰撞体数量减少不等于碰撞三角形减少。
+
+### 2.4 编辑器预计算与源层级剥离
+
+`VoxelPlatformBaking.Bake`（`VoxelPlatformBaking.cs:13-83`）在编辑器里完成采集、剔面与合并，把网格写成子资产；`VoxelPlatformRendererBaker.BakeAndStripSourceHierarchy`（`VoxelPlatformRendererBaker.cs:101`）保存后调用 `StripSourceHierarchy`（`:161`），用 `DestroyImmediate` 删掉参与合并的 Cube 容器（`:196`、`:202`）。
+
+中间量有两项。第一项是场景对象数：`Platform_Circle_R25` 的 Prefab 从 1,976 个嵌套 Cube 实例、132,502 行，变成 164 个表面对象、44 个碰撞体、112,079 行；六个平台加载时不再创建 11,776 个 Cube 及其碎块层级。第二项是剔除与调度的输入规模：渲染对象从 11,776 个降到 984 个。
+
+观测到的标记耗时：`CullScriptable` 平均从 0.449 降到 0.188 ms，减少 58.1%；`SceneCulling` 从 0.175 降到 0.068 ms，减少 61.1%；`RenderLoop.ScheduleDraw` 从 1.897 降到 0.431 ms，减少 77.3%；`PlayerLoop` 从 5.077 降到 2.984 ms，减少 41.2%。
+
+推导：剔除和调度的成本随渲染对象数增长，对象数降到原来的 8.4%，这几个标记的降幅在 58% 到 77% 之间，方向和量级一致。每项还包含其他因素，`PlayerLoop` 的 41.2% 是整体观测值，性能文档没有把各项贡献拆开。
+
+### 2.5 破坏帧的更新范围
+
+`VoxelPlatformChunkUpdates.Mark`（`VoxelPlatformMeshBuilder.cs:339-349`）把方块自身所在分块和已占据邻居所在分块加入 `HashSet`，`Flush`（`:352-355`）对去重后的分块各重建一次。
+
+命中反查来自 `bf26a3f`。改动前，一次命中要遍历整个平台的方块表；改动后先由 Collider 定位分块，再只遍历该分块的候选。提交新增了两个入口：
+
+```csharp
+internal bool TryGetChunk(Collider collider, out Vector3Int chunk) { ... }
+internal bool TryGetBlocksForCollision(Collider collider, out List<VoxelPlatformBlock> blocks) { ... }
+```
+
+第二个入口在后续重构里改成了运行时的两段调用，当前实现是 `VoxelPlatformRuntime.TryGetBlockPosition`（`VoxelPlatformRuntime.cs:111-119`）：`Collisions.TryGetChunk` 取得分块，`blocks.TryGetChunkBlocks` 取得该分块的列表，后续只在这个列表里比较包围盒。`TryGetChunk` 现在是 `VoxelPlatformCollisionBuilder.cs:36-41`，`colliderChunks` 字典按 Collider 直接查分块（`:21`、`:129`）。
+
+中间量是候选数量与重建范围。命中候选从整个平台的 1,976 个方块降到单个分块的方块，单层布局下 8 格分块最多 64 块。一次破坏重建的分块数量从最多 7 个（自身加六向邻居）降到最多 5 个（平面布局没有上下邻居）。
+
+观测：破坏行为不在本次采样范围里，测试不涉及破坏，所以这里只有数量上限的推导，没有实测降幅。
+
+### 2.6 碎块实例池
+
+`a9af5b0` 把破坏时的实例化换成按来源 Prefab 取池实例。改动前：
+
+```csharp
+GameObject instance = UnityEngine.Object.Instantiate(block.FragmentPrefab);
+```
+
+改动后：
+
+```csharp
+GameObject instance = Take(block.FragmentPrefab);
+```
+
+当前实现是 `VoxelPlatformFragments.Spawn`（`VoxelPlatformFragments.cs:40-77`）取实例、摆位、绑定回收；`Take`（`:128-143`）在池空时才 `Instantiate`，`Return`（`:146-158`）把实例停用入池，池上限读取 `FragmentPoolCapacity`（`VoxelPlatformManager.cs:18`，默认 16）。
+
+中间量是实例化次数与实例上的渲染对象。每个碎块实例来自 `Fragments.prefab`，含 16 个带 `MeshRenderer` 与 `MeshCollider` 的切片。一次破坏 N 块，首次需要 N 次实例化，之后同材质的破坏从池里取。
+
+观测：破坏路径没有实测数据。`PlayerLoop` 的 GC 总分配减少 28.3% 同时包含网络与日志路径，不能单独归因到碎块池。
+
+### 2.7 变体缓存与构建缓冲
+
+`VoxelPlatformGeometry.GetVariant`（`VoxelPlatformGeometry.cs:103-135`）以源 Mesh 和掩码为键缓存派生网格，六面全可见时直接返回源 Mesh（`:106`）；`VoxelPlatformCombineBuffer` 按数组长度分桶复用 `CombineInstance[]`（`VoxelPlatformCombineBuffer.cs`）。
+
+中间量是变体生成次数。六个平台各有 1 个源网格、9 种掩码，也就是每个平台至多生成 9 个变体，与方块的 1,976 块数量无关。没有缓存时，每次分块重建都要为块内每个方块重新做一遍网格复制与三角形过滤。
+
+观测：变体生成的独立计时没查到。性能文档把变体缓存列为“本次没有量化收益”的机制，只记录它能复用相同结果。
+
+### 2.8 源对象轮询
+
+`VoxelPlatformRuntime.RefreshChangedBlocks`（`VoxelPlatformRuntime.cs:180-186`）在有源对象时按间隔检查启停与变换，无源平台直接返回。
+
+中间量是无源烘焙平台的逐块检查次数：0 次。观测：`VoxelPlatformRenderer.LateUpdate` 的标记中位数两侧都是 0.0015 ms，没有可量化下降。
+
+### 2.9 分块尺度的取舍
+
+分块大小同时影响三件事：合并后的对象数量、剔除粒度、单次重建规模。分块越小，剔除越细，但表面对象与碰撞体数量越多；分块越大，合并越彻底，单次重建要遍历的方块越多。当前取值是 8 格，圆形平台覆盖范围对应 44 个非空分块，六个平台 264 个，表面对象 984 个。这组数字全部由分块尺度决定，调整它等于同时改变 2.1 和 2.3 的中间量。
+
+视觉剔面只作用于轴对齐的单位方块，其他几何保留完整表面；变体保留源顶点属性，只替换索引。同材质组采用代表方块的渲染设置，组内阴影、层和探针等配置应保持一致。缓存和对象池保留资源，收益同时伴随内存占用；运行时重建仍执行网格合并与碰撞网格更新，首次创建、容量增长及表面记录列表仍产生分配。
 
 ## 3. 数据组织与读写流程
 
@@ -113,14 +205,14 @@
 |---|---|---|
 | 可见面变体 | 每个平台的 `meshVariants` 按源 Mesh → 掩码 → Mesh 缓存，六面全可见直接使用源 Mesh | 重建时按需生成；烘焙成品加载时直接使用，首次破坏仍可能生成变体；平台清理释放派生 Mesh |
 | 合并工作数据 | 构建器保留材质分组字典、分组列表与实例列表；`CombineInstance[]` 按精确长度分桶 | 容器清空后复用；数组归还前清除资源引用，缓存上限按数组个数计算 |
-| 查询与结算工作数据 | 常驻服务复用命中数组和区域体积列表，各平台复用目标列表、去重集合与待重建分块集合 | 每次请求填充工作容器；命中数组首次分配，填满时倍增重查，达到上限仍填满时使用 `RaycastAll` |
+| 查询与结算工作数据 | 常驻服务复用区域体积列表，各平台复用目标列表、去重集合与待重建分块集合 | 每次请求填充工作容器；射线查询由一次 `Physics.RaycastAll` 取得全部命中 |
 | 分块对象与 Mesh | 视觉、碰撞构建器分别维护对象栈与 Mesh 栈 | 运行生成物替换时归还，超出容量时释放；烘焙生成物只停用，保留初始资源供重载 |
 | 碎块实例 | Prefab → 闲置实例栈，位置 → 活动实例，实例 → 来源与位置 | 寿命结束或方块恢复时停用归还，闲置上限按 Prefab 计算，超额销毁 |
 | 碎块运动状态 | 每个 `FragmentBurst` 保存切片 Transform、初始局部姿态与 Rigidbody 引用 | 复用时恢复初始姿态、清零速度并重设计时；切片 Collider 列表每次启用重新收集 |
 
-上述几何缓存、构建缓冲和实例池均由各平台独立持有；射线与区域查询缓冲由常驻破坏服务持有。池与合并数组缓存的容量限制保留数量，实际内存还取决于网格、数组长度和 Prefab 复杂度。
+上述几何缓存、构建缓冲和实例池均由各平台独立持有；区域体积列表由常驻破坏服务持有。池与合并数组缓存的容量限制保留数量，实际内存还取决于网格、数组长度和 Prefab 复杂度。
 
-依据：[变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L103)、[构建器工作数据](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L25)、[数组缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformCombineBuffer.cs#L13)、[射线缓冲](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L174)、[碎块映射与池](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L16)、[姿态与刚体状态](../Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs#L101)。
+依据：[变体缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L103)、[构建器工作数据](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L25)、[数组缓存](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformCombineBuffer.cs#L13)、[碎块映射与池](../Assets/Core/Scripts/VoxelPlatform/Fragments/VoxelPlatformFragments.cs#L16)、[姿态与刚体状态](../Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs#L101)。
 
 ### 3.4 状态修改、重建与释放
 
@@ -133,7 +225,7 @@
   → 对去重后的分块同步重建视觉与碰撞
 ```
 
-重建遍历整个受影响分块的记录，跳过不活动项，再生成该分块的完整结果。邻块接触面随破坏暴露，因此跨分块邻居也参与重建。一次批量调用中，目标通过活动状态过滤重复，分块通过集合去重；连续调用多个单块接口仍分别重建。
+重建遍历整个受影响分块的记录，跳过不活动项，再生成该分块的完整结果。邻块接触面随破坏暴露，因此跨分块邻居也参与重建。一次批量调用中，目标在收集阶段按活动状态过滤且不重复，分块通过集合去重；连续调用多个单块接口仍分别重建。
 
 恢复通过 `SetBlockActive(localPosition, true)` 修改原记录，归还对应碎块，并更新占据项与受影响分块。碎块寿命结束只回收表现实例，方块状态由恢复接口控制。
 
@@ -148,13 +240,13 @@
 
 组件中的烘焙记录与资源引用保留，部分托管容器清空后仍保留容量。批量结算和分块重建在本次调用内同步完成，破坏帧承担查询、碎块装配、几何生成与碰撞更新成本。
 
-依据：[批量结算](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L203)、[单块恢复](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L84)、[邻块收集与重建](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[源状态同步](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L139)、[运行清理](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L189)、[场景注销](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L132)。
+依据：[批量结算](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L199)、[单块恢复](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L84)、[邻块收集与重建](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L339)、[源状态同步](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L139)、[运行清理](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L185)、[场景注销](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L132)。
 
 ### 3.5 配置读取时点
 
 `VoxelPlatformManager` 初始化时将序列化参数汇总为 `Settings` 值类型快照。构建器、缓冲和池创建时读取容量，源对象轮询读取刷新间隔；未加载管理器的编辑器与单场景路径使用默认设置。管理器按需解析碎块层并缓存有效索引，层不存在时碎块沿用原有层。
 
-`VoxelPlatformDestruction` 初始化时读取射线初始容量与上限，首次查询分配数组；`DestroyFromAim` 每次读取本地攻击参数，显式接口使用请求参数。这些参数独立于烘焙数据，调整不需要重新烘焙。
+`VoxelPlatformDestruction` 的 `DestroyFromAim` 每次读取本地攻击参数，显式接口使用请求参数。这些参数独立于烘焙数据，调整不需要重新烘焙。
 
 依据：[设置快照与默认值](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformManager.cs#L40)、[轮询读取](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L59)、[破坏服务配置](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L56)。
 
@@ -162,46 +254,68 @@
 
 ### 4.1 每帧渲染计数
 
-Game View Statistics 和 Profiler Rendering 的计数受视角、剔除、材质与 Pass 影响，包含场景其他对象。下表采用六平台同视角截图，测试行为依次为载入稳定、首层跑跳、边缘下落，过程中无破坏，Collider 与 Rigidbody 调试绘制关闭。k 表示千。
+Game View 的 Statistics 面板与 Profiler 的 Rendering 模块读同一组引擎计数器。计数器由引擎在提交绘制时累加、按帧归零，统计的是该帧实际提交的绘制，已经过视锥与遮挡剔除，并包含场景里的其他对象。同视角实测采用六平台截图，行为顺序是载入稳定、首层跑跳、边缘下落，过程中没有破坏，Collider 与 Rigidbody 调试绘制关闭。
 
-| 指标 | 含义与性能关联 | 同视角未烘焙 → 烘焙 |
-|---|---|---|
-| Batches / `Batches Count` | 每帧处理的绘制批次数；同一网格在多个 Pass 中绘制可产生多个批次。用于观察 CPU 绘制准备与提交规模 | 5,511 → 989，减少 82.1% |
-| `Draw Calls Count` | 每帧实际发出的绘制调用数，用于观察提交工作量 | 截图不含此项 |
-| SetPass calls / `SetPass Calls Count` | 每帧设置或切换着色器 Pass 的次数，一个 Pass 下可提交多个批次。用于观察渲染状态设置开销 | 65 → 39，减少 40.0% |
-| Tris / `Triangles Count` | 每帧处理的三角形数，用于观察几何工作量 | 296.9k → 271.8k，减少约 8.5% |
-| Verts / `Vertices Count` | 每帧处理的顶点数，配合顶点着色器复杂度分析顶点处理成本 | 293.8k → 279.7k，减少约 4.8% |
-| Shadow casters | Statistics 的投影物体数；Profiler 的 `Shadow Casters Count` 按物体与光源组合计数，用于观察阴影绘制对象规模 | 2,886 → 547，减少 81.0% |
-| Saved by batching | 引擎运行时合批节省的绘制调用数；预先调用 `Mesh.CombineMeshes` 的收益反映在 Batches 中 | 0 → 0 |
+Batches 是每帧处理的绘制批次总数，包含静态、动态与实例批次。一般算法是剔除后每个可见 Renderer 的每个子网格各产生一次绘制，静态、动态与实例合批把多次绘制并成一次。来源是 Statistics 的 Batches 行，对应 Profiler Rendering 模块的 `Batches Count` 计数器。项目里平台的绘制单位是材质表面，六个平台 984 个表面，实测 989 次，差 5 次是场景其他对象。实测从 5,511 降到 989，减少 82.1%，换算过程见 2.1。
 
-这组截图中批次数的降幅大于三角形数，结合分块合并实现，支持收益主要体现为减少绘制批次与对象管理工作。SetPass 和阴影计数是整体渲染结果，具体变化还受渲染设置影响；Verts 的降幅也包含场景绘制结果变化，剔面实现只保证过滤索引。
+Draw Calls Count 是每帧发出的绘制调用总数，包含未合批、动态合批与静态合批的调用。它只在 Profiler Rendering 模块的详情面板里，Statistics 面板没有这一行。项目没有运行时合批：动态合批在 URP 资产里关闭，静态合批没有使用，所以在本项目里它和 Batches 是同一个量，截图也不含这一项。
 
-SRP Batcher 减少渲染状态设置成本，手动网格合并减少需要提交的批次，两者分别影响提交成本与提交规模。指标定义及截图证据见[性能对比的同视角统计](performance/VoxelPlatformBakingBenchmark.md#34-同视角-game-view-stats-对比)，对应实现见[表面生成](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L91)。
+SetPass calls 是每帧切换着色器 Pass 的次数。算法按绘制顺序比较相邻绘制的 Pass，相同不计数，变化计一次。一个 Pass 下可以提交多个批次，所以它和批次数不是同一个量。项目的四个方块材质共用 URP Lit，关键字为空，属于同一个着色器变体；同变体材质之间在 SRP Batcher 下不产生切换，所以 984 个表面只对应几十次 SetPass，实测从 65 降到 39，减少 40.0%。这个降幅是整体渲染结果，具体来源没有单独测量。
 
-### 4.2 耗时、分配与内存
+Tris 是每帧处理的三角形数，算法是各绘制批次提交的索引数除以 3。项目的平台数据是 49,584 个三角形，与 2.2 的推导一致。截图从 296.9k 降到 271.8k，减少约 8.5%，这是场景总量，包含其他对象。
 
-| 指标 | 读取方式与用途 |
-|---|---|
-| CPU main / CPU render thread，ms | 分别观察主线程帧处理与 Game View 渲染线程处理时间；线程可并行，分别比较。编辑器 CPU main 包含编辑器工作 |
-| GPU 耗时，ms | 观察 GPU 执行渲染工作的时间；当前证据范围是 CPU 与渲染计数，GPU 加速比例没有测量依据 |
-| `GC Alloc`，B 或 KB | 观察指定帧或操作中新分配的托管内存；分配量、垃圾回收耗时和常驻内存分别统计 |
-| 对象数与内存，个、B 或 MB | 用 Memory Profiler 核对 GameObject、组件、Mesh 和托管容器数量及占用，区分源层级剥离与缓存保留 |
-| 平台启动耗时，ms | 统一起止点，统计从加载开始到方块数据、表面与碰撞可用的时间，评估烘焙与源对象剥离 |
-| 查询与破坏耗时，ms | 比较相同半径、目标与池状态下的 CPU 开销，同时记录候选数、重建分块数、创建次数与分配量 |
+Verts 是每帧处理的顶点数，算法是各绘制批次提交的顶点数。变体保留源网格的全部 24 个顶点，只替换索引，所以剔面不改变顶点数；平台的两种表示都按每块 24 个顶点计，总量相同。截图从 293.8k 降到 279.7k，减少约 4.8%，这是场景绘制结果，成因没有分离。
 
-同视角截图的 CPU main 为 18.5 → 9.3 ms，CPU render thread 为 4.9 → 3.1 ms；这些读数代表截图时刻。启动、对象内存和破坏操作的独立测量值没查到，现有无破坏测试只覆盖相应的运行表现。数据与范围见[性能对比](performance/VoxelPlatformBakingBenchmark.md#34-同视角-game-view-stats-对比)。
+Shadow casters 是每帧投射阴影的 GameObject 数。Statistics 面板按对象计数，Profiler 的 `Shadow Casters Count` 对同一个对象的每个光源各计一次。项目的表面对象继承源方块的投影设置，投影单位随合并从每块一个变成每表面一个，实测从 2,886 降到 547，减少 81.0%。
 
-### 4.3 单个平台的资源计数
+Saved by batching 是被合批合并掉的绘制调用数，算法是未合批时的调用数减去实际提交的批次数。项目两侧都是 0，因为合并由 `Mesh.CombineMeshes` 在生成阶段完成，不进入运行时的合批统计。
 
-| 属性 | 统计范围与用途 |
-|---|---|
-| `RenderedTriangleCount` | 当前登记合并表面的三角形数之和，生成时按索引数除以 3 记录；用于核对平台几何量 |
-| `SurfaceRendererCount` | 当前登记的材质表面数之和；用于核对合并对象规模，实际 Batches 仍受可见性和 Pass 影响 |
-| `CollisionColliderCount` | 当前登记的分块 MeshCollider 数；用于核对碰撞对象规模，碰撞三角形量单独统计 |
+这组计数的降幅顺序是 Batches 82.1%、Shadow casters 81.0%、SetPass 40.0%、Tris 8.5%、Verts 4.8%。批次和投影对象的降幅接近，说明收益主要在对象与提交管理；三角形和顶点的降幅小，说明几何量不是这次改动的主要部分。这些数值来自两组截图，不是同一次采样。
 
-这些计数覆盖平台全部登记分块，独立排除区、碎块及其他对象分别统计。加载或生成时累加，移除分块时回减，因此与每帧受摄像机剔除影响的渲染计数采用不同口径。
+### 4.2 标记耗时与聚合口径
 
-依据：[计数入口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L40)、[表面计数](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L165)、[碰撞计数](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L130)。
+标记由代码区间两端的打点记录。一帧内同一标记可以调用多次，帧内累计耗时是这些调用之和；Profiler 按帧保存样本，Profile Analyzer 把窗口内的样本汇总成表。平均标记耗时等于耗时总和除以出现该标记的帧数，单次平均耗时等于耗时总和除以调用总次数，两个分母不同。导出表的列名就是口径：`Total Time`、`Number of frames containing Marker`、`Count Total`、`Median Time`、`Time Lower Quartile`、`Time Upper Quartile`、`Max Time`、`GC Alloc Total (bytes)`、`GC Alloc Count`。
+
+以导出表的两行为例：`PlayerLoop` 在烘焙后的窗口 `Total Time` 是 895.2414 ms、出现于 300 帧，相除得 `Mean Time` 2.9841 ms；`Physics.Simulate` 在未烘焙窗口 `Total Time` 是 36.5129 ms、出现于 268 帧、调用 283 次，`Mean Time` 是 0.1362 ms，单次平均是 0.1290 ms。
+
+标记带层级深度，导出表记录 `Min Depth` 与 `Max Depth`。`PlayerLoop` 在深度 1，`Inl_UniversalRenderTotal` 与 `Physics.Simulate` 在深度 3，父子标记的耗时存在包含关系，不能相加。
+
+本次使用的标记与实测变化：
+
+- `PlayerLoop`：一帧主线程累计，从 5.077 降到 2.984 ms，减少 41.2%。
+- `Inl_UniversalRenderTotal`：URP 渲染总标记，从 3.450 降到 1.630 ms，减少 52.8%。
+- `Inl_ScriptableRenderContext.Submit`：渲染提交，从 2.366 降到 0.892 ms，减少 62.3%。
+- `RenderLoop.ScheduleDraw`：绘制调度，从 1.897 降到 0.431 ms，减少 77.3%。
+- `RenderLoop.DrawSRPBatcher`：SRP Batcher 普通绘制，从 0.921 降到 0.207 ms，减少 77.5%。
+- `CullScriptable`：剔除，从 0.449 降到 0.188 ms，减少 58.1%。
+- `SceneCulling`：场景剔除，从 0.175 降到 0.068 ms，减少 61.1%。
+- `MainLightShadow`：主光阴影，从 0.716 降到 0.346 ms，减少 51.7%；中位数反而从 0.288 升到 0.362 ms，增加 25.8%。
+- `SRPBatcher.Flush`：常量缓冲刷新，从 0.777 降到 0.268 ms，减少 65.6%。
+- `Physics.Simulate`：物理模拟，累计从 36.513 降到 17.742 ms，调用从 283 次降到 156 次，单次从 0.1290 降到 0.1137 ms，减少 11.8%。
+- `PhysX.ScScene.broadPhase`：粗筛，单次从 0.0180 降到 0.0091 ms，减少 49.1%。
+- `PhysX.ScScene.rigidBodyNarrowPhase`：窄相，单次从 0.00225 升到 0.00235 ms，增加 4.3%。
+
+这些降幅不能相加：渲染标记之间存在父子包含关系，多个标记的耗时覆盖同一段工作。均值与中位数也可能反向，主光阴影就是例子。
+
+### 4.3 CPU、分配与内存
+
+CPU main 是主线程一帧的处理时间，编辑器里包含编辑器工作；CPU render thread 是 Game View 渲染线程的处理时间。截图中 CPU main 从 18.5 降到 9.3 ms，CPU render thread 从 4.9 降到 3.1 ms，都是截图时刻的读数。
+
+GPU 耗时没有测量依据。截图里 `GPU Frame Time` 的时间列是零，这不代表 GPU 开销为零。
+
+GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配从 507,826 B 降到 364,023 B，减少 28.3%，分配次数从 4,182 降到 3,302。这个总量同时包含网络、日志和其他路径的分配，不能全部归因到平台。
+
+对象数和常驻内存用 Memory Profiler 核对，区分源层级剥离与缓存保留。平台启动耗时、查询与破坏操作的耗时、平台资产自身的显存占用都没有查到，现有测试不涉及这些范围。
+
+### 4.4 单个平台的资源计数
+
+`RenderedTriangleCount` 是当前登记表面的三角形数之和，生成时按 `mesh.GetIndexCount(0) / 3` 记录（`VoxelPlatformMeshBuilder.cs:166`），加载烘焙数据时累加序列化的 `Triangles`（`:78`），移除分块时回减（`:259`）。六个平台当前合计 49,584。
+
+`SurfaceRendererCount` 是当前登记的材质表面数，生成时加一（`:174`），移除时减一（`:260`）。六个平台当前合计 984。
+
+`CollisionColliderCount` 是当前登记的分块 MeshCollider 数（`VoxelPlatformCollisionBuilder.cs:130`）。六个平台当前合计 264。
+
+这三个计数覆盖平台全部登记分块，独立排除区、碎块和其他对象不在此列。它们不经过摄像机剔除，所以和每帧的 Batches、Tris 口径不同；平台的表面对象数要和 Statistics 的 Batches 对照，还要加上场景其他对象和可见性。
 
 ## 5. 编辑与烘焙
 

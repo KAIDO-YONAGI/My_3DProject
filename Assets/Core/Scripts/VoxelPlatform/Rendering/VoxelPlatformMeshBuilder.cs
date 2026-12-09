@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Collision;
 using Core.Scripts.VoxelPlatform.Data;
@@ -29,15 +30,15 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         // 运行时生成的表面对象与网格回收后留在池里，下一次重建直接取用。
         private readonly Stack<GameObject> surfacePool = new();
         private readonly Stack<Mesh> meshPool = new();
-#if UNITY_EDITOR
-        // 只在烘焙期间存在：先回收旧表面，再按分块重建，用完即销毁。
-        private Queue<GameObject> bakeSurfacePool;
-#endif
 
         // 两个计数随生成与释放同步增减，清空时归零，外部可以随时读取。
         public int RenderedTriangleCount { get; private set; }
         public int SurfaceRendererCount { get; private set; }
         public int CollisionColliderCount => Collisions.ColliderCount;
+
+        /// <summary>表面对象来源；为空时从运行时回收池取用。</summary>
+        /// <remarks>外层可用它替换对象的获取方式，取到的对象按新分块重新配置渲染组件。</remarks>
+        public Func<string, GameObject> SurfaceObjectSource { get; set; }
 
         /// <summary>绑定平台与方块表，并创建对应的碰撞构建器。</summary>
         public VoxelPlatformMeshBuilder(VoxelPlatformResources resources, VoxelPlatformBlockTable blocks)
@@ -179,15 +180,10 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             Collisions.RebuildChunk(chunk);
         }
 
-        // 烘焙时复用旧表面对象，避免每轮烘焙都新建一批子对象。
-        /// <summary>从复用池取表面对象，池空时创建对象。</summary>
+        /// <summary>从对象来源取表面对象，来源为空时从运行时回收池取用。</summary>
         private GameObject TakeSurfaceObject(string name)
         {
-#if UNITY_EDITOR
-            // 烘焙复用池优先：烘焙要保持平台内的序列化引用，运行时池在这条路径上已清空。
-            if (bakeSurfacePool != null && bakeSurfacePool.Count > 0)
-                return bakeSurfacePool.Dequeue();
-#endif
+            if (SurfaceObjectSource != null) return SurfaceObjectSource(name);
             return surfacePool.Count > 0 ? surfacePool.Pop() : new GameObject(name);
         }
 
@@ -289,30 +285,6 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             // 根节点关闭，场景层级里不留空容器。
             if (resources.SurfaceRoot) resources.SurfaceRoot.gameObject.SetActive(false);
         }
-
-#if UNITY_EDITOR
-        /// <summary>收集本轮烘焙可复用的旧表面对象并启动碰撞复用。</summary>
-        public void BeginBake(List<VoxelPlatformBakedChunk> bakedChunks)
-        {
-            // 烘焙会重建同一分块的表面，先收回旧对象供重建复用，平台内的序列化引用因此保持不变。
-            bakeSurfacePool = new Queue<GameObject>();
-            foreach (VoxelPlatformBakedChunk chunk in bakedChunks)
-            {
-                foreach (VoxelPlatformSurface surface in chunk.Surfaces)
-                    if (surface.Object) bakeSurfacePool.Enqueue(surface.Object);
-            }
-            Collisions.BeginBake(bakedChunks);
-        }
-
-        /// <summary>销毁未复用的旧表面对象并结束表面与碰撞复用。</summary>
-        public void EndBake()
-        {
-            // 池里剩余的旧对象这次没有被复用，烘焙结束后统一销毁。
-            while (bakeSurfacePool.Count > 0) VoxelPlatformResources.Release(bakeSurfacePool.Dequeue());
-            bakeSurfacePool = null;
-            Collisions.EndBake();
-        }
-#endif
     }
 
     /// <summary>归并一次变化波及的相邻分块，并保证每个分块只重建一次。</summary>
