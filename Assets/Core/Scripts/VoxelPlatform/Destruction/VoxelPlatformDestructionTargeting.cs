@@ -15,14 +15,18 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
         private readonly Transform platformRoot;
         private readonly VoxelPlatformBlockTable blocks;
-        // 攻击只索引世界 XZ chunk 列，高度不限制候选块。
+        // 世界水平列索引：键是世界 XZ 坐标按 ChunkSize 划出的列，值是这一列覆盖的全部方块。
+        // 攻击半径是不限高度的水平圆，按列组织后一次查询只访问圆覆盖的列，不必遍历平台全部方块。
         private readonly Dictionary<Vector2Int, List<VoxelPlatformBlock>> horizontalColumns = new();
+        // 扩展时的关闭表：四邻域会把同一列反复提出，用它保证每列只入队、只扫描一次。
         private readonly HashSet<Vector2Int> visitedHorizontalColumns = new();
+        // 待扫描列的队列。用 List 加游标代替 Queue，查询之间复用容量，稳态下查询不再分配。
         private readonly List<Vector2Int> pendingHorizontalColumns = new();
-        // 世界列索引按平台世界变换构建，变换未变化时直接复用。
+        // 建索引时记录的平台世界矩阵。列坐标在世界空间，平台移动或旋转后旧列失效，靠它判断是否重建。
         private Matrix4x4 horizontalIndexTransform;
+        // 索引是否已经建立过。没有这个标志就无法区分“从未建立”和“矩阵恰好为单位矩阵”。
         private bool horizontalIndexInitialized;
-        // 重建索引期间的世界矩阵，由回调逐块读取。
+        // 重建索引期间的世界矩阵，由回调逐块读取，避免每个方块重复取 localToWorld。
         private Matrix4x4 indexLocalToWorld;
 
         public VoxelPlatformDestructionTargeting(Transform platformRoot, VoxelPlatformBlockTable blocks)
@@ -55,35 +59,45 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         }
 
         /// <summary>从破坏中心向邻接水平 chunk 列扩展并精确筛选命中方块。</summary>
+        /// <remarks>以破坏中心所在列为起点向四邻域扩展，只进入与圆相交的列，列内按方块中心的水平距离筛选。</remarks>
         public void CollectAroundWorldCenter(Vector3 worldCenter, float worldRadius,
             List<VoxelPlatformBlock> results)
         {
+            // 结果与两张工作表都只清空、不释放容量，连续破坏时不再产生新的托管分配。
             results.Clear();
             LastCandidateColumnCount = 0;
             pendingHorizontalColumns.Clear();
             visitedHorizontalColumns.Clear();
             if (blocks.ChunkCount == 0) return;
+            // 半径来自攻击配置或网络请求，先挡掉 NaN 与无穷，避免后续平方比较全部失效。
             if (float.IsNaN(worldRadius) || float.IsInfinity(worldRadius)) return;
 
+            // 方块中心与列坐标都在世界空间；平台变换变化后先重建索引，再按本次矩阵查询。
             Matrix4x4 localToWorld = platformRoot.localToWorldMatrix;
             EnsureIndexCurrent(localToWorld);
             float radius = Mathf.Max(0f, worldRadius);
+            // 距离比较全程使用平方值，省掉开方，命中集合不变。
             float radiusSquared = radius * radius;
+            // 扩展从破坏中心所在的列开始；起点先入关闭表，循环中不会再回到它。
             Vector2Int start = HorizontalColumnOf(worldCenter);
             pendingHorizontalColumns.Add(start);
             visitedHorizontalColumns.Add(start);
 
+            // 宽度优先遍历：游标前进代替出队，表在循环中只增不减。
             for (int cursor = 0; cursor < pendingHorizontalColumns.Count; cursor++)
             {
                 Vector2Int column = pendingHorizontalColumns[cursor];
+                // 没有登记方块的列只参与扩展，不计入实际扫描的列数。
                 if (horizontalColumns.TryGetValue(column, out List<VoxelPlatformBlock> candidates))
                 {
                     LastCandidateColumnCount++;
                     for (int index = 0; index < candidates.Count; index++)
                     {
                         VoxelPlatformBlock block = candidates[index];
+                        // 已破坏的方块仍留在列里，查询时按活动状态过滤。
                         if (!block.Active) continue;
 
+                        // 只有水平距离参与判定：圆形攻击不限高度，同一列不同高度的方块一视同仁。
                         Vector3 blockCenter = GetWorldBlockCenter(block, localToWorld);
                         float dx = blockCenter.x - worldCenter.x;
                         float dz = blockCenter.z - worldCenter.z;
@@ -91,9 +105,11 @@ namespace Core.Scripts.VoxelPlatform.Destruction
                     }
                 }
 
+                // 四邻域扩展；列的 8×8 矩形与圆不相交时不再深入，边缘的列因此被裁掉。
                 for (int direction = 0; direction < HorizontalDirections.Length; direction++)
                 {
                     Vector2Int neighbor = column + HorizontalDirections[direction];
+                    // 先入关闭表再判断相交：访问过的列无论是否相交，之后都不再重复检查。
                     if (visitedHorizontalColumns.Add(neighbor) &&
                         HorizontalColumnIntersectsCircle(neighbor, worldCenter, radiusSquared))
                         pendingHorizontalColumns.Add(neighbor);
