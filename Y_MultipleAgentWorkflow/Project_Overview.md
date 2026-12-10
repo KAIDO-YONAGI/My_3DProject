@@ -58,11 +58,11 @@ InitialScene
 - `Assets/Core/Scripts/Networking/`：自动连接、角色编号同步和角色表现装配。
 - `Assets/Core/Scripts/Character/`：输入、移动、重力与动画数据流。
 - `Assets/Core/Scripts/Camera/`：第三人称相机轨道、光标、避让与转向数学。
-- `Assets/Core/Scripts/Scene/`：场景加载链路、常驻场景注册、时间管理、传送与漂浮标牌。
+- `Assets/Core/Scripts/Scene/`：场景加载链路、常驻场景注册与时间管理。
 - `Assets/Core/Scripts/VoxelPlatform/`：平台注册、平台运行状态、烘焙、碰撞、破坏、碎块与渲染。
 - `Assets/Core/Scripts/UI/`：画布管理器、焦点栈与按钮。
 - `Assets/Core/Scripts/Audio/`：音频配置资产类型、播放器对象池与触发器。
-- `Assets/Core/Scripts/Inventory/`：道具、背包槽位与拾取。
+- `Assets/Core/Scripts/Gameplay/`：准心攻击、传送、死亡触发、漂浮标牌与物品栏。
 - `Assets/Core/Scripts/SO/`：场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型。
 - `Assets/Core/Scripts/Common/`：单例基类与通用枚举。
 - `Assets/Plugins/Mirror/`：Mirror 96.11.2 与 KCP 源码。
@@ -87,14 +87,14 @@ Assets/Core/Scripts/
 │  ├─ StateMachine/        HierarchicalState、HierarchicalStateMachine
 │  └─ Stats/               StatsManager、HealthController、PlayerStatsModel
 ├─ Common/                 YSingleton、CommonEnums
-├─ Gameplay/
-│  └─ Interactions/        Attack
-├─ Inventory/              InventoryManager、InventorySlot、Loot
+├─ Gameplay/               Teleport、FloatingSignboard、DeathTrigger
+│  ├─ Interactions/        Attack
+│  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、Loot
 ├─ Networking/
 │  ├─ Connection/            AutoStartClient、NetworkSpawnManager
 │  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、DestructionSync、AttackSync
 │  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService
-├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager、Teleport、FloatingSignboard、DeathTrigger
+├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager
 ├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
 ├─ UI/                     ICanvasManager、UIManager 与画布管理器、按钮组件
 └─ VoxelPlatform/          VoxelPlatformRenderer、VoxelPlatformRuntime、VoxelPlatformResources、VoxelPlatformManager、VoxelPlatformRegister
