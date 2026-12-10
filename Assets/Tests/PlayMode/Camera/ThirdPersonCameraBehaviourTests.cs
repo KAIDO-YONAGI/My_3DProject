@@ -36,7 +36,6 @@ public class ThirdPersonCameraBehaviourTests
         cameraComponent = cameraObject.AddComponent(RuntimeType("ThirdPersonCamera"));
         SetField("target", targetObject.transform);
         SetField("targetOffset", Vector3.up * 2f);
-        SetField("minHeightY", 0f);
         SetField("lockCursor", false);
         SetField("collisionRadius", 0f);
         SetField("collisionLayers", (LayerMask)(1 << 30));
@@ -97,9 +96,11 @@ public class ThirdPersonCameraBehaviourTests
     [UnityTest]
     public IEnumerator RaisedCandidateUsesItsActualCollisionPath()
     {
-        // 先确定焦点与最低高度，使初始轨道已处于抬高路径，断言不依赖单帧平滑进度。
+        // 把玩家碰撞体底面放到焦点上方两米，使初始轨道已处于抬高路径，断言不依赖单帧平滑进度。
         SetField("targetOffset", Vector3.zero);
-        SetField("minHeightY", 2f);
+        BoxCollider body = targetObject.AddComponent<BoxCollider>();
+        body.center = new Vector3(0f, 2.5f, 0f);
+        body.size = new Vector3(1f, 1f, 1f);
         cameraObject.SetActive(true);
         yield return null;
         yield return null;
@@ -111,6 +112,34 @@ public class ThirdPersonCameraBehaviourTests
 
         Assert.That(cameraObject.transform.position.z - targetObject.transform.position.z,
             Is.GreaterThan(-1.9f), "抬高后的最终路径有障碍，不能只检测抬高前的水平射线。");
+    }
+
+    [UnityTest]
+    public IEnumerator UpwardLookRaisesCameraToColliderTop()
+    {
+        SetField("targetOffset", Vector3.up * 1.5f);
+        SetField("smoothSpeed", 1000f);
+        BoxCollider body = targetObject.AddComponent<BoxCollider>();
+        body.center = new Vector3(0f, 1f, 0f);
+        body.size = new Vector3(1f, 2f, 1f);
+        cameraObject.SetActive(true);
+        yield return null;
+        yield return null;
+
+        object orbit = GetField("orbit");
+        orbit.GetType().GetMethod("ApplyLook")
+            .Invoke(orbit, new object[] { new Vector2(0f, 500f), 1f, -90f, 80f });
+        for (int index = 0; index < 10; index++)
+        {
+            Invoke("LateUpdate");
+        }
+
+        Assert.That(cameraObject.transform.position.y,
+            Is.EqualTo(targetObject.transform.position.y + 2f).Within(0.02f), "仰视到竖直时镜头应升到玩家碰撞体顶部。");
+        Assert.That(cameraObject.transform.position.z,
+            Is.EqualTo(targetObject.transform.position.z).Within(0.05f), "仰视到竖直时镜头应落在头顶正上方。");
+        Assert.That(Vector3.Angle(cameraObject.transform.forward, Vector3.up), Is.LessThan(0.5f),
+            "仰视到竖直时镜头朝向正上方。");
     }
 
     [UnityTest]
@@ -279,6 +308,12 @@ public class ThirdPersonCameraBehaviourTests
         yield return null;
         yield return null;
         Assert.That((float)GetField("distance"), Is.EqualTo(10f));
+    }
+
+    [Test]
+    public void DefaultPitchRangeReachesVerticalUpwardLook()
+    {
+        Assert.That((float)GetField("minPitch"), Is.LessThanOrEqualTo(-90f), "相机默认必须能抬头到垂直正上方。");
     }
 
     [UnityTest]

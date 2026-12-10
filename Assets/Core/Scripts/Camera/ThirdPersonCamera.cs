@@ -5,7 +5,7 @@ namespace Core.Scripts.Camera
 {
     /// <summary>
     /// 独立处理第三人称镜头的环绕、缩放、角色朝向和障碍物避让。
-    /// 它只读取跟随目标的位置，不读取 CharacterMotor 的速度，因此角色加减速不会改变镜头距离。
+    /// 它只读取跟随目标的位置与碰撞体包围盒，不读取 CharacterMotor 的速度，因此角色加减速不会改变镜头距离。
     /// 可配置字段按作用分为目标、环绕、角色朝向与避让四组，Header 只写组名，Tooltip 描述字段作用与生效条件。
     /// </summary>
     public class ThirdPersonCamera : MonoBehaviour
@@ -39,10 +39,10 @@ namespace Core.Scripts.Camera
         [Tooltip("滚轮每格的缩放速度。")] [SerializeField]
         private float scrollSpeed = 2f;
 
-        [Tooltip("最低俯角，负值表示向下看；每帧夹取当前俯角。")] [SerializeField]
-        private float minPitch = -60f;
+        [Tooltip("俯仰角下限，负值为仰视，-90 表示镜头直指正上方；每帧夹取当前俯仰角。")] [SerializeField]
+        private float minPitch = -90f;
 
-        [Tooltip("最高仰角；每帧夹取当前俯角。")] [SerializeField]
+        [Tooltip("俯仰角上限，正值为俯视；每帧夹取当前俯仰角。")] [SerializeField]
         private float maxPitch = 80f;
 
         // smoothSpeed 同时控制位置偏移和旋转的追随速度。
@@ -68,11 +68,6 @@ namespace Core.Scripts.Camera
         private float targetRotateSpeed = 360f;
 
         [Header("避让")]
-        // minHeightY 防止低俯角时镜头落到角色脚下。
-        [Tooltip("镜头相对目标原点的期望最低高度，防止低俯角时镜头落到角色脚下；障碍避让优先，受阻时允许低于它。")]
-        [SerializeField]
-        private float minHeightY = 2f;
-
         // collisionRadius 大于零时使用 SphereCast，避免细小障碍穿过镜头中心射线。
         [Tooltip("镜头避让的检测半径，大于 0 时使用 SphereCast；设为 0 关闭避让。")] [SerializeField, Min(0f)]
         private float collisionRadius = 0.2f;
@@ -88,6 +83,11 @@ namespace Core.Scripts.Camera
         private readonly CameraCursorController cursor = new();
         /// <summary>本相机的障碍避让器及可复用命中缓冲。</summary>
         private readonly CameraCollisionResolver collision = new();
+        /// <summary>
+        /// 跟随目标根节点上的碰撞体，用作脚部水平面与头顶高度的基准。
+        /// 目标没有碰撞体时不做高度限位。
+        /// </summary>
+        private Collider bodyCollider;
         /// <summary>组件是否执行过 Start，用于控制重新启用时的初始化。</summary>
         private bool started;
         /// <summary>相机轨道与光标是否已初始化，暂停时清除。</summary>
@@ -124,6 +124,7 @@ namespace Core.Scripts.Camera
                 return;
             }
 
+            bodyCollider = target.GetComponent<Collider>();
             orbit.Initialize(transform.position, transform.rotation, target.position + targetOffset);
             cursor.Begin(lockCursor);
             initialized = true;
@@ -140,6 +141,7 @@ namespace Core.Scripts.Camera
             }
 
             target = newTarget;
+            bodyCollider = newTarget.GetComponent<Collider>();
         }
 
         /// <summary>在角色完成 Update 位移后同步处理输入、目标朝向、避让与镜头姿态。</summary>
@@ -211,7 +213,17 @@ namespace Core.Scripts.Camera
         private void UpdateTransform(float deltaTime)
         {
             Vector3 focus = target.position + targetOffset;
-            Vector3 candidate = orbit.Advance(distance, minHeightY - targetOffset.y, smoothSpeed, deltaTime);
+            float minOffsetY = float.NegativeInfinity;
+            float maxOffsetY = float.PositiveInfinity;
+            if (bodyCollider != null)
+            {
+                // 高度限位以玩家碰撞体为基准：底面是脚部水平面，顶面是仰视时镜头升高的上限。
+                Bounds body = bodyCollider.bounds;
+                minOffsetY = body.min.y - focus.y;
+                maxOffsetY = body.max.y - focus.y;
+            }
+
+            Vector3 candidate = orbit.Advance(distance, minOffsetY, maxOffsetY, smoothSpeed, deltaTime);
             Vector3 resolved = collision.Resolve(focus, candidate, target, collisionRadius, collisionLayers);
             orbit.CommitOffset(candidate, resolved);
             transform.SetPositionAndRotation(focus + resolved, orbit.WorldRotation);

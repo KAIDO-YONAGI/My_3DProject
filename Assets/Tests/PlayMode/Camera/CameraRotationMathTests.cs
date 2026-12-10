@@ -97,10 +97,39 @@ public class CameraRotationMathTests
         type.GetMethod("Initialize").Invoke(orbit,
             new object[] { Vector3.back * 4f, Quaternion.identity, Vector3.zero });
         MethodInfo advance = type.GetMethod("Advance");
-        Vector3 paused = (Vector3)advance.Invoke(orbit, new object[] { 4f, 0f, 10f, 0f });
+        Vector3 paused = (Vector3)advance.Invoke(orbit, new object[] { 4f, 0f, 0f, 10f, 0f });
         Assert.That(paused, Is.EqualTo(Vector3.back * 4f));
-        Vector3 resumed = (Vector3)advance.Invoke(orbit, new object[] { 4f, 0f, 10f, 1f / 60f });
+        Vector3 resumed = (Vector3)advance.Invoke(orbit, new object[] { 4f, 0f, 0f, 10f, 1f / 60f });
         Assert.That(float.IsNaN(resumed.sqrMagnitude) || float.IsInfinity(resumed.sqrMagnitude), Is.False);
+    }
+
+    [Test]
+    public void UpwardPitchRaisesTheEyeAndStopsAtTheColliderTop()
+    {
+        Type type = RuntimeType("CameraOrbitState");
+        object orbit = Activator.CreateInstance(type, true);
+        type.GetMethod("Initialize").Invoke(orbit,
+            new object[] { Vector3.back * 4f, Quaternion.identity, Vector3.zero });
+        type.GetMethod("ApplyLook").Invoke(orbit, new object[] { new Vector2(0f, 1000f), 1000f, -90f, 80f });
+
+        Vector3 offset = (Vector3)type.GetMethod("Advance").Invoke(orbit, new object[] { 4f, -1.5f, 0.5f, 1000f, 0.1f });
+        Assert.That(offset.y, Is.EqualTo(0.5f).Within(0.001f), "仰视到竖直时镜头应停在碰撞体顶部，不再降到焦点下方。");
+        Assert.That(offset.z, Is.EqualTo(0f).Within(0.01f), "仰视到竖直时水平偏移收拢到头顶正上方。");
+        Quaternion rotation = (Quaternion)type.GetProperty("WorldRotation").GetValue(orbit);
+        Assert.That(Vector3.Angle(rotation * Vector3.forward, Vector3.up), Is.LessThan(0.5f), "俯仰角必须能到垂直正上方。");
+    }
+
+    [Test]
+    public void FeetPlaneStillLiftsTheEyeWithoutUpwardPitch()
+    {
+        Type type = RuntimeType("CameraOrbitState");
+        object orbit = Activator.CreateInstance(type, true);
+        type.GetMethod("Initialize").Invoke(orbit,
+            new object[] { Vector3.back * 4f, Quaternion.identity, Vector3.zero });
+
+        Vector3 offset = (Vector3)type.GetMethod("Advance")
+            .Invoke(orbit, new object[] { 4f, 2f, float.PositiveInfinity, 1000f, 0.1f });
+        Assert.That(offset.y, Is.EqualTo(2f).Within(0.001f), "平视与俯视时脚部平面下限仍然抬高相对偏移。");
     }
 
     private float Step(float remaining, float rate, float speed, float deltaTime)

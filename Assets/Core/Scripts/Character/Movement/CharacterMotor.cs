@@ -161,6 +161,12 @@ namespace Core.Scripts.Character.Movement
             Vector3 forward = Vector3.ProjectOnPlane(inputSpace.forward, Vector3.up).normalized;
             Vector3 right = Vector3.ProjectOnPlane(inputSpace.right, Vector3.up).normalized;
 
+            // 镜头直指正上方或正下方时 forward 没有水平分量，用右方向与世界上方叉乘还原水平朝向。
+            if (forward.sqrMagnitude < 0.5f)
+            {
+                forward = Vector3.Cross(right, Vector3.up);
+            }
+
             // 斜向输入最大保持单位长度，避免斜走速度高于直走。
             Vector3 direction = forward * moveInput.y + right * moveInput.x;
             return direction.sqrMagnitude > 1f ? direction.normalized : direction;

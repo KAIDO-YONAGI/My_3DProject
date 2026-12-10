@@ -113,14 +113,13 @@ MonoBehaviour:
   maxDistance: 10
   sensitivity: 2
   scrollSpeed: 2
-  minPitch: -60
+  minPitch: -90
   maxPitch: 80
   smoothSpeed: 10
   lockCursor: 1
   rotateTarget: 1
   targetRotateSmooth: 15
   targetRotateSpeed: 360
-  minHeightY: 1.5
   collisionRadius: 0.01
   collisionLayers:
     serializedVersion: 2
