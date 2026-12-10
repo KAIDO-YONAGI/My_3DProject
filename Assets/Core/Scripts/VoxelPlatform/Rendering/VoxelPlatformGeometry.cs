@@ -83,7 +83,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
         }
 
         public static int VisibleMask(VoxelPlatformBlock block,
-            IReadOnlyDictionary<Vector3Int, VoxelPlatformBlock> occupied)
+            IReadOnlyDictionary<Vector3Int, VoxelPlatformBlockOccupancy> occupied)
         {
             int mask = 0;
             for (int index = 0; index < Directions.Length; index++)
@@ -93,7 +93,7 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 // 位为 1 表示该面朝向空位需要绘制，六个面刚好占满一个 int 的低六位。
                 if (!block.Occludes ||
                     !occupied.TryGetValue(block.Position + offset * PositionPrecision,
-                        out VoxelPlatformBlock neighbor) ||
+                        out VoxelPlatformBlockOccupancy neighbor) ||
                     !neighbor.Active)
                     mask |= 1 << index;
             }

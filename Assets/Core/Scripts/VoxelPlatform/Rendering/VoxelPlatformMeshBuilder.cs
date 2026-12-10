@@ -24,7 +24,6 @@ namespace Core.Scripts.VoxelPlatform.Rendering
 
         // 重建用的分组容器按轮复用，避免每次重建都分配字典与列表。
         private readonly Dictionary<Material, List<CombineInstance>> groups = new();
-        private readonly Dictionary<Material, VoxelPlatformBlock> sources = new();
         private readonly Stack<List<CombineInstance>> groupLists = new();
         private readonly VoxelPlatformCombineBuffer combineBuffer = new();
         // 运行时生成的表面对象与网格回收后留在池里，下一次重建直接取用。
@@ -110,7 +109,6 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 if (!groups.TryGetValue(block.Material, out List<CombineInstance> instances))
                 {
                     groups.Add(block.Material, instances = TakeGroupList());
-                    sources.Add(block.Material, block);
                 }
                 instances.Add(new CombineInstance
                 {
@@ -146,10 +144,11 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 child.transform.SetParent(resources.SurfaceRoot, false);
                 child.SetActive(true);
 
-                // 同材质组沿用代表方块的渲染配置，布局内应保持该配置一致。
+                // 同材质组沿用该材质的渲染配置，布局内应保持该配置一致。
                 // 烘焙把这份渲染配置连同网格一起存进资产，运行加载时直接还原。
-                VoxelPlatformBlock source = sources[group.Key];
-                child.layer = source.Layer;
+                bool hasSettings = blocks.TryGetRenderSettings(group.Key, out VoxelPlatformRenderSettings settings);
+                Debug.Assert(hasSettings, "材质缺少渲染配置：合并表面无法还原层与阴影设置。");
+                child.layer = settings.Layer;
                 // 复用的池对象可能已经带组件，缺哪个补哪个。
                 MeshFilter filter = child.GetComponent<MeshFilter>();
                 if (!filter) filter = child.AddComponent<MeshFilter>();
@@ -157,12 +156,12 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 MeshRenderer renderer = child.GetComponent<MeshRenderer>();
                 if (!renderer) renderer = child.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = group.Key;
-                renderer.shadowCastingMode = source.ShadowCastingMode;
-                renderer.receiveShadows = source.ReceiveShadows;
-                renderer.lightProbeUsage = source.LightProbeUsage;
-                renderer.reflectionProbeUsage = source.ReflectionProbeUsage;
-                renderer.renderingLayerMask = source.RenderingLayerMask;
-                renderer.allowOcclusionWhenDynamic = source.AllowOcclusionWhenDynamic;
+                renderer.shadowCastingMode = settings.ShadowCastingMode;
+                renderer.receiveShadows = settings.ReceiveShadows;
+                renderer.lightProbeUsage = settings.LightProbeUsage;
+                renderer.reflectionProbeUsage = settings.ReflectionProbeUsage;
+                renderer.renderingLayerMask = settings.RenderingLayerMask;
+                renderer.allowOcclusionWhenDynamic = settings.AllowOcclusionWhenDynamic;
                 // 三角形数在生成时算好，卸载时直接回减，不必再遍历网格。
                 int triangles = (int)mesh.GetIndexCount(0) / 3;
                 created.Add(new VoxelPlatformSurface
@@ -208,7 +207,6 @@ namespace Core.Scripts.VoxelPlatform.Rendering
                 groupLists.Push(list);
             }
             groups.Clear();
-            sources.Clear();
         }
 
         /// <summary>把运行时表面对象放回复用池，池满时销毁。</summary>
@@ -315,9 +313,10 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             foreach (Vector3Int direction in VoxelPlatformGeometry.Directions)
             {
                 if (blocks.Occupied.TryGetValue(block.Position + direction * VoxelPlatformGeometry.PositionPrecision,
-                        out VoxelPlatformBlock neighbor))
+                        out VoxelPlatformBlockOccupancy neighbor))
                     dirtyChunks.Add(neighbor.Chunk);
             }
+            //TODO:同步到States
         }
 
         /// <summary>对已登记的全部待重建分块各重建一次。</summary>

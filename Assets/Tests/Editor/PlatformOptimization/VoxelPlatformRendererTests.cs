@@ -459,11 +459,11 @@ public class VoxelPlatformRendererTests
             instance = (GameObject)PrefabUtility.InstantiatePrefab(wrapper);
             var instanceSurface = instance.GetComponent(surfaceType);
             bakedMeshes.AddRange(BakePlatform(instanceSurface));
-            var saved = (System.Collections.IEnumerable)surfaceType.GetField("bakedBlocks",
+            var saved = (System.Collections.IEnumerable)surfaceType.GetField("bakedFragments",
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).GetValue(instanceSurface);
-            foreach (var block in saved)
+            foreach (var fragment in saved)
             {
-                var storedPrefab = (GameObject)block.GetType().GetField("FragmentPrefab").GetValue(block);
+                var storedPrefab = (GameObject)fragment.GetType().GetField("FragmentPrefab").GetValue(fragment);
                 Assert.That(AssetDatabase.GetAssetPath(storedPrefab), Is.EqualTo(fragmentPath));
                 Assert.That(storedPrefab, Is.SameAs(fragmentPrefab));
             }
@@ -826,7 +826,12 @@ public class VoxelPlatformRendererTests
             BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
         object chunks = Activator.CreateInstance(surfaceType.GetField("bakedChunks",
             BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
-        object runtime = Activator.CreateInstance(runtimeType, new[] { resources, blocks, chunks });
+        object fragments = Activator.CreateInstance(surfaceType.GetField("bakedFragments",
+            BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
+        object renderSettings = Activator.CreateInstance(surfaceType.GetField("bakedRenderSettings",
+            BindingFlags.NonPublic | BindingFlags.Instance).FieldType);
+        object runtime = Activator.CreateInstance(runtimeType,
+            new[] { resources, blocks, chunks, fragments, renderSettings });
         object meshes = runtimeType.GetProperty("Meshes").GetValue(runtime);
         PropertyInfo triangleCount = meshes.GetType().GetProperty("RenderedTriangleCount");
         MethodInfo clear = runtimeType.GetMethod("Clear");

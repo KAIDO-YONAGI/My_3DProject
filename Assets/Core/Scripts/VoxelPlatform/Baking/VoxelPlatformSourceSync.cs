@@ -47,8 +47,8 @@ namespace Core.Scripts.VoxelPlatform.Baking
         }
 
         /// <summary>从保留源组件的编辑布局重新收集并登记方块。</summary>
-        /// <remarks>平台层级内每个通过统一条件的源方块登记一条记录，记录局部矩阵、落格、分块与渲染配置；
-        /// 采集同时关闭源渲染，避免源 Cube 与合并表面重复绘制。</remarks>
+        /// <remarks>平台层级内每个通过统一条件的源方块登记一条方块记录，记录局部矩阵、落格与分块，
+        /// 并把碎块来源、渲染配置与源引用登记到方块表的附属表；采集同时关闭源渲染，避免源 Cube 与合并表面重复绘制。</remarks>
         public void IndexSourceBlocks()
         {
             HasSourceBlocks = false;
@@ -64,25 +64,25 @@ namespace Core.Scripts.VoxelPlatform.Baking
                 // 格键取网格包围盒中心，源 Cube 的轴心不在几何中心时也能落进正确的格子。
                 Vector3 center = matrix.MultiplyPoint3x4(filter.sharedMesh.bounds.center);
                 Vector3Int position = VoxelPlatformGeometry.PositionKeyOf(center);
-                var block = new VoxelPlatformBlock
+                // 源对象引用只在编辑布局里有效，烘焙时会被丢掉。
+                var source = new VoxelPlatformSourceBinding
                 {
-                    // 源对象引用只在编辑布局里有效，烘焙时会被丢掉。
                     Renderer = renderer,
                     Transform = filter.transform,
                     Object = filter.gameObject,
+                    // 记下原始开关，退出预览时按原样恢复。
+                    OriginalForceOff = renderer.forceRenderingOff
+                };
+                // 碎块实例使用 Cube 容器变换，避免再次叠加 Intact 的局部偏移。
+                var fragment = new VoxelPlatformFragmentSpec
+                {
                     FragmentPrefab = FindPrefab(filter.transform),
-                    Mesh = filter.sharedMesh,
-                    Material = renderer.sharedMaterial,
-                    Matrix = matrix,
-                    // 碎块实例使用 Cube 容器变换，避免再次叠加 Intact 的局部偏移。
                     FragmentMatrix = fragmentContainer
                         ? worldToLocal * fragmentContainer.localToWorldMatrix
-                        : matrix,
-                    Position = position,
-                    Chunk = VoxelPlatformGeometry.ChunkOfPosition(position),
-                    Occludes = VoxelPlatformGeometry.IsUnitCube(filter.sharedMesh, matrix),
-                    // 记下原始开关，退出预览时按原样恢复。
-                    OriginalForceOff = renderer.forceRenderingOff,
+                        : matrix
+                };
+                var settings = new VoxelPlatformRenderSettings
+                {
                     Layer = filter.gameObject.layer,
                     ShadowCastingMode = renderer.shadowCastingMode,
                     ReceiveShadows = renderer.receiveShadows,
@@ -91,14 +91,26 @@ namespace Core.Scripts.VoxelPlatform.Baking
                     RenderingLayerMask = renderer.renderingLayerMask,
                     AllowOcclusionWhenDynamic = renderer.allowOcclusionWhenDynamic
                 };
+                var block = new VoxelPlatformBlock
+                {
+                    Position = position,
+                    Chunk = VoxelPlatformGeometry.ChunkOfPosition(position),
+                    Occludes = VoxelPlatformGeometry.IsUnitCube(filter.sharedMesh, matrix),
+                    Mesh = filter.sharedMesh,
+                    Material = renderer.sharedMaterial,
+                    Matrix = matrix
+                };
                 // 源组件的当前启停就是初始显示状态。
-                block.Active = IsSourceBlockActive(block);
+                block.Active = IsSourceBlockActive(source);
                 blocks.Index(block);
+                blocks.SetSource(position, source);
+                blocks.SetFragments(position, fragment);
+                blocks.SetRenderSettings(block.Material, settings);
                 HasSourceBlocks = true;
                 // 源 Cube 与合并表面同时绘制会重影，收集后立即关掉源渲染。
-                renderer.forceRenderingOff = true;
+                source.Renderer.forceRenderingOff = true;
                 // 清掉初始变更标记，避免下一次轮询把首次收集当成方块被移动。
-                block.Transform.hasChanged = false;
+                source.Transform.hasChanged = false;
             }
         }
 
@@ -164,11 +176,13 @@ namespace Core.Scripts.VoxelPlatform.Baking
         private void VisitBlockDuringPoll(VoxelPlatformBlock block)
         {
             if (pollMoved) return;
-            if (block.Transform && block.Transform.hasChanged)
+            // 轮询只处理采集阶段登记过源绑定的方块。
+            if (!blocks.TryGetSource(block.Position, out VoxelPlatformSourceBinding source)) return;
+            if (source.Transform && source.Transform.hasChanged)
             {
-                block.Transform.hasChanged = false;
+                source.Transform.hasChanged = false;
                 // 矩阵变化说明源方块被移动，记录里的落格已经失效，只能整体重建。
-                if (pollWorldToLocal * block.Transform.localToWorldMatrix != block.Matrix)
+                if (pollWorldToLocal * source.Transform.localToWorldMatrix != block.Matrix)
                 {
                     pollMoved = true;
                     return;
@@ -176,7 +190,7 @@ namespace Core.Scripts.VoxelPlatform.Baking
             }
 
             // Inspector 中的启停和父级开关只能通过源组件读取，轮询后同步到运行记录。
-            bool active = IsSourceBlockActive(block);
+            bool active = IsSourceBlockActive(source);
             if (active == block.Active) return;
             block.Active = active;
             changedBlocks.Add(block);
@@ -184,29 +198,30 @@ namespace Core.Scripts.VoxelPlatform.Baking
         }
 
         /// <summary>恢复源渲染状态并清除源布局标记。</summary>
-        /// <remarks>恢复依赖方块记录里的源组件引用，必须在方块表清空之前调用。</remarks>
+        /// <remarks>恢复依赖方块表里的源组件引用，必须在方块表清空之前调用。</remarks>
         public void Reset()
         {
             // 恢复源渲染状态，编辑视图才能重新显示被合并表面顶替的源 Cube。
-            // 恢复要用到方块记录，这一步必须排在区块表清空之前。
-            blocks.ForEachBlock(RestoreSourceRendering);
+            // 恢复要用到源引用，这一步必须排在区块表清空之前。
+            foreach (KeyValuePair<Vector3Int, VoxelPlatformSourceBinding> entry in blocks.Sources)
+                RestoreSourceRendering(entry.Value);
             HasSourceBlocks = false;
         }
 
         /// <summary>按采集前的原值恢复单个方块的源渲染开关。</summary>
-        /// <param name="block">方块记录；没有源组件引用时跳过。</param>
-        private static void RestoreSourceRendering(VoxelPlatformBlock block)
+        /// <param name="source">源绑定记录；没有渲染组件时跳过。</param>
+        private static void RestoreSourceRendering(VoxelPlatformSourceBinding source)
         {
-            if (block.Renderer) block.Renderer.forceRenderingOff = block.OriginalForceOff;
+            if (source.Renderer) source.Renderer.forceRenderingOff = source.OriginalForceOff;
         }
 
         /// <summary>编辑期以源组件的启停作为唯一真相；原本就关闭的渲染不参与显示。</summary>
-        /// <param name="block">已采集的方块记录，源组件引用可能为空。</param>
+        /// <param name="source">采集阶段登记的源绑定记录。</param>
         /// <returns>该方块在布局中处于显示状态时为 true。</returns>
-        private static bool IsSourceBlockActive(VoxelPlatformBlock block)
+        private static bool IsSourceBlockActive(VoxelPlatformSourceBinding source)
         {
-            return block.Object && block.Renderer && block.Object.activeInHierarchy &&
-                block.Renderer.enabled && !block.OriginalForceOff;
+            return source.Object && source.Renderer && source.Object.activeInHierarchy &&
+                source.Renderer.enabled && !source.OriginalForceOff;
         }
 
         /// <summary>取方块对应的碎块来源 Prefab。</summary>

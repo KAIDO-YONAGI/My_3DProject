@@ -31,16 +31,21 @@ namespace Core.Scripts.VoxelPlatform
         public VoxelPlatformResources Resources { get; }
         public List<VoxelPlatformBakedBlock> BakedBlocks { get; }
         public List<VoxelPlatformBakedChunk> BakedChunks { get; }
+        public List<VoxelPlatformBakedFragment> BakedFragments { get; }
+        public List<VoxelPlatformBakedRenderSettings> BakedRenderSettings { get; }
         public bool HasBakedSurface => Resources.SurfaceRoot && BakedBlocks.Count > 0 && BakedChunks.Count > 0;
         public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(Resources.PlatformRoot);
 
         /// <summary>创建平台运行状态，并连接方块表、破坏、源同步和网格构建器。</summary>
         public VoxelPlatformRuntime(VoxelPlatformResources resources, List<VoxelPlatformBakedBlock> bakedBlocks,
-            List<VoxelPlatformBakedChunk> bakedChunks)
+            List<VoxelPlatformBakedChunk> bakedChunks, List<VoxelPlatformBakedFragment> bakedFragments,
+            List<VoxelPlatformBakedRenderSettings> bakedRenderSettings)
         {
             Resources = resources;
             BakedBlocks = bakedBlocks;
             BakedChunks = bakedChunks;
+            BakedFragments = bakedFragments;
+            BakedRenderSettings = bakedRenderSettings;
             fragments = new VoxelPlatformFragments(resources);
             blocks = new VoxelPlatformBlockTable();
             meshes = new VoxelPlatformMeshBuilder(resources, blocks);
@@ -57,6 +62,31 @@ namespace Core.Scripts.VoxelPlatform
             if (!HasBakedSurface) return;
             List<VoxelPlatformBakedBlock> saved = BakedBlocks;
             for (int index = 0; index < saved.Count; index++) blocks.Index(saved[index].ToRuntimeBlock());
+            for (int index = 0; index < BakedRenderSettings.Count; index++)
+            {
+                VoxelPlatformBakedRenderSettings settings = BakedRenderSettings[index];
+                blocks.SetRenderSettings(settings.Material, new VoxelPlatformRenderSettings
+                {
+                    Layer = settings.Layer,
+                    ShadowCastingMode = settings.ShadowCastingMode,
+                    ReceiveShadows = settings.ReceiveShadows,
+                    LightProbeUsage = settings.LightProbeUsage,
+                    ReflectionProbeUsage = settings.ReflectionProbeUsage,
+                    RenderingLayerMask = settings.RenderingLayerMask,
+                    AllowOcclusionWhenDynamic = settings.AllowOcclusionWhenDynamic
+                });
+            }
+
+            for (int index = 0; index < BakedFragments.Count; index++)
+            {
+                VoxelPlatformBakedFragment fragment = BakedFragments[index];
+                blocks.SetFragments(fragment.Position, new VoxelPlatformFragmentSpec
+                {
+                    FragmentPrefab = fragment.FragmentPrefab,
+                    FragmentMatrix = fragment.FragmentMatrix
+                });
+            }
+
             blocks.RebuildOccupancy();
             destructionTargeting.RebuildIndex();
             meshes.UseBakedChunks(BakedChunks);
@@ -93,7 +123,9 @@ namespace Core.Scripts.VoxelPlatform
             if (active)
             {
                 block.Active = true;
-                if (block.Object) block.Object.SetActive(true);
+                // 源引用只在编辑布局中存在，烘焙加载的方块没有可恢复的源对象。
+                if (blocks.TryGetSource(block.Position, out VoxelPlatformSourceBinding source) && source.Object)
+                    source.Object.SetActive(true);
                 fragments.Remove(block.Position);
                 chunkUpdates.Clear();
                 // 先查询变化前的占据索引，确保跨分块的相邻表面也进入刷新范围。
@@ -200,8 +232,12 @@ namespace Core.Scripts.VoxelPlatform
             {
                 VoxelPlatformBlock block = targets[index];
                 block.Active = false;
-                if (block.Object) block.Object.SetActive(false);
-                fragments.Spawn(block, collisionDuration);
+                // 源引用只在编辑布局中存在，烘焙加载的方块没有可关闭的源对象。
+                if (blocks.TryGetSource(block.Position, out VoxelPlatformSourceBinding source) && source.Object)
+                    source.Object.SetActive(false);
+                // 未登记碎块来源表示该方块没有碎块表现，碎块池按空来源直接跳过。
+                blocks.TryGetFragments(block.Position, out VoxelPlatformFragmentSpec fragment);
+                fragments.Spawn(block, fragment, collisionDuration);
                 destroyedBlocks.Add(block);
             }
 

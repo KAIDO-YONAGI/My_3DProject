@@ -9,7 +9,7 @@ namespace Core.Scripts.VoxelPlatform
     /// 平台的生命周期和局部方块状态入口。ExecuteAlways 使编辑视图也维护合并表面；
     /// 世界破坏由 VoxelPlatformDestruction 统一结算。
     /// </summary>
-    [ExecuteAlways, DisallowMultipleComponent]
+    [ExecuteAlways]
     public class VoxelPlatformRenderer : MonoBehaviour, ISerializationCallbackReceiver
     {
         // 三个生成节点的序列化来源；运行状态创建时读取这里的引用，重建后回写。
@@ -19,6 +19,9 @@ namespace Core.Scripts.VoxelPlatform
         // 烘焙结果内联序列化在组件上，平台不依赖外部资产引用就能独立加载。
         [SerializeField, HideInInspector] private List<VoxelPlatformBakedBlock> bakedBlocks = new ();
         [SerializeField, HideInInspector] private List<VoxelPlatformBakedChunk> bakedChunks = new ();
+        // 碎块来源与材质渲染配置按块和材质分开保存，方块记录不再重复这部分数据。
+        [SerializeField, HideInInspector] private List<VoxelPlatformBakedFragment> bakedFragments = new ();
+        [SerializeField, HideInInspector] private List<VoxelPlatformBakedRenderSettings> bakedRenderSettings = new ();
 
         private VoxelPlatformRuntime runtime;
         private float nextRefresh;
@@ -32,6 +35,8 @@ namespace Core.Scripts.VoxelPlatform
         public Transform FragmentRoot => fragmentRoot;
         public List<VoxelPlatformBakedBlock> BakedBlocks => bakedBlocks;
         public List<VoxelPlatformBakedChunk> BakedChunks => bakedChunks;
+        public List<VoxelPlatformBakedFragment> BakedFragments => bakedFragments;
+        public List<VoxelPlatformBakedRenderSettings> BakedRenderSettings => bakedRenderSettings;
         
         // 三样缺任一项都不能算完整烘焙数据，此时只能退回从源几何重建。
         public bool HasBakedSurface => SurfaceRoot && bakedBlocks.Count > 0 && bakedChunks.Count > 0;
@@ -42,7 +47,7 @@ namespace Core.Scripts.VoxelPlatform
         {
             runtime = new VoxelPlatformRuntime(
                 new VoxelPlatformResources(transform, surfaceRoot, collisionRoot, fragmentRoot),
-                bakedBlocks, bakedChunks);
+                bakedBlocks, bakedChunks, bakedFragments, bakedRenderSettings);
         }
 
         /// <summary>启用平台，并在适用时加载烘焙表面。</summary>

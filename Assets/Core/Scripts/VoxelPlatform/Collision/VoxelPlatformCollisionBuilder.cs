@@ -114,9 +114,11 @@ namespace Core.Scripts.VoxelPlatform.Collision
             child.name = mesh.name;
             child.hideFlags = HideFlags.DontSave;
             child.transform.SetParent(resources.CollisionRoot, false);
-            // 图层跟着源方块走，平台层与世界层对物理查询的可见性因此一致。
+            // 图层跟着材质渲染配置走，平台层与世界层对物理查询的可见性因此一致。
             // 走到这里至少有一个方块进入合并，source 已由首个方块赋值。
-            child.layer = source.Layer;
+            bool hasSettings = blocks.TryGetRenderSettings(source.Material, out VoxelPlatformRenderSettings settings);
+            Debug.Assert(hasSettings, "材质缺少渲染配置：合并碰撞体无法还原层设置。");
+            child.layer = settings.Layer;
             child.SetActive(true);
             MeshCollider collider = child.GetComponent<MeshCollider>();
             if (!collider) collider = child.AddComponent<MeshCollider>();

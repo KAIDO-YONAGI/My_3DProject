@@ -137,7 +137,7 @@ GameObject instance = UnityEngine.Object.Instantiate(block.FragmentPrefab);
 改动后：
 
 ```csharp
-GameObject instance = Take(block.FragmentPrefab);
+GameObject instance = Take(fragment.FragmentPrefab);
 ```
 
 当前实现是 `VoxelPlatformFragments.Spawn`（`VoxelPlatformFragments.cs:40-77`）取实例、摆位、绑定回收；`Take`（`:128-143`）在池空时才 `Instantiate`，`Return`（`:146-158`）把实例停用入池，池上限读取 `FragmentPoolCapacity`（`VoxelPlatformManager.cs:18`，默认 16）。
@@ -164,7 +164,7 @@ GameObject instance = Take(block.FragmentPrefab);
 
 分块大小同时影响三件事：合并后的对象数量、剔除粒度、单次重建规模。分块越小，剔除越细，但表面对象与碰撞体数量越多；分块越大，合并越彻底，单次重建要遍历的方块越多。当前取值是 8 格，圆形平台覆盖范围对应 44 个非空分块，六个平台 264 个，表面对象 984 个。这组数字全部由分块尺度决定，调整它等于同时改变 2.1 和 2.3 的中间量。
 
-视觉剔面只作用于轴对齐的单位方块，其他几何保留完整表面；变体保留源顶点属性，只替换索引。同材质组采用代表方块的渲染设置，组内阴影、层和探针等配置应保持一致。缓存和对象池保留资源，收益同时伴随内存占用；运行时重建仍执行网格合并与碰撞网格更新，首次创建、容量增长及表面记录列表仍产生分配。
+视觉剔面只作用于轴对齐的单位方块，其他几何保留完整表面；变体保留源顶点属性，只替换索引。同材质组读取该材质的渲染配置，同一材质的阴影、层和探针等配置只有一份。缓存和对象池保留资源，收益同时伴随内存占用；运行时重建仍执行网格合并与碰撞网格更新，首次创建、容量增长及表面记录列表仍产生分配。
 
 ## 3. 数据组织与读写流程
 
@@ -172,32 +172,35 @@ GameObject instance = Take(block.FragmentPrefab);
 
 | 数据 | 源布局中的形式 | 烘焙结果的存储位置与形式 |
 |---|---|---|
-| 方块布局和初始状态 | Cube 层级中的 Transform、对象启停与组件设置 | 平台组件的 `bakedBlocks`，类型为 `List<VoxelPlatformBakedBlock>`，保存矩阵、位置键、分块键、初始状态和渲染配置 |
-| 网格、材质和碎块来源 | MeshFilter、MeshRenderer 与 Cube Prefab 引用 | 每条方块记录保存 Mesh、Material、FragmentPrefab 资源引用，共享资源内容 |
+| 方块布局和初始状态 | Cube 层级中的 Transform、对象启停与组件设置 | 平台组件的 `bakedBlocks`，类型为 `List<VoxelPlatformBakedBlock>`，保存位置键、分块键、遮挡资格、初始启停与几何 |
+| 网格、材质和碎块来源 | MeshFilter、MeshRenderer 与 Cube Prefab 引用 | 方块记录保存 Mesh、Material 与放置矩阵；`bakedFragments` 按方块位置保存碎块 Prefab 与碎块矩阵；`bakedRenderSettings` 按材质保存渲染配置，资源内容共享 |
 | 合并视觉与碰撞 | 从各块完整几何采集 | 组件的 `bakedChunks` 保存分块位置、材质表面列表与碰撞记录，引用生成对象及 Mesh |
 | 生成网格资产 | 烘焙时计算 | 作为子资产保存在 `Assets/Materials/MinecraftClassic/Generated/`；生成对象位于平台的视觉、碰撞节点下 |
 
-`bakedBlocks` 与 `bakedChunks` 随运行 Prefab 或场景组件序列化。烘焙方块记录舍弃源对象引用，保留源 Mesh 供局部重建，保留碎块 Prefab 供破坏表现。
+`bakedBlocks`、`bakedChunks`、`bakedFragments` 与 `bakedRenderSettings` 随运行 Prefab 或场景组件序列化。烘焙方块记录舍弃源对象引用，保留源 Mesh 供局部重建；碎块来源与渲染配置分开保存，同一材质只存一份配置。
 
-每块有两份矩阵：`Matrix` 将 Intact 网格局部空间变换到平台局部空间；`FragmentMatrix` 将 Cube 容器变换到平台局部空间，供碎块摆位。位置键取变换后的网格包围盒中心，包含高度。键计算先按 `PositionPrecision` 量化局部中心，再按 `ChunkSize` 向下取整得到分块键；参数取值见源码。
+每块有两份矩阵：`Matrix` 存在方块记录里，将 Intact 网格局部空间变换到平台局部空间；`FragmentMatrix` 存在碎块来源记录里，将 Cube 容器变换到平台局部空间，供碎块摆位。位置键取变换后的网格包围盒中心，包含高度。键计算先按 `PositionPrecision` 量化局部中心，再按 `ChunkSize` 向下取整得到分块键；参数取值见源码。
 
-依据：[序列化字段](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L16)、[记录与矩阵](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L20)、[采集与落格](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L49)、[键计算](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L26)、[网格保存](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L108)。
+依据：[序列化字段](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L16)、[方块与烘焙记录](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs#L78-L126)、[采集与落格](../Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformSourceSync.cs#L49)、[键计算](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformGeometry.cs#L26)、[网格保存](../Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs#L108)。
 
 ### 3.2 加载后的运行记录与索引
 
-`UseBakedSurface` 先清理运行状态，再把每条烘焙记录转换为新的 `VoxelPlatformBlock` 类对象，建立方块索引，最后接入现成表面与碰撞。运行记录复制状态、沿用资源引用；修改 `Active` 只作用于当前运行状态，烘焙记录提供重新加载时的初始值。源布局预览使用相同的运行记录，并额外保存源 Transform、Renderer 和 GameObject 引用。
+`UseBakedSurface` 先清理运行状态，再把每条烘焙记录转换为新的 `VoxelPlatformBlock` 类对象，登记按材质与按位置的附属表，最后接入现成表面与碰撞。修改 `Active` 只作用于当前运行状态，烘焙记录提供重新加载时的初始值。源布局预览使用相同的运行记录，源组件引用登记在方块表的源引用表里，烘焙加载时不登记。
 
 | 结构 | 保存的数据 | 读取与更新 |
 |---|---|---|
-| `chunks` | `Dictionary<Vector3Int, List<VoxelPlatformBlock>>`，运行方块的主集合 | 按分块取局部列表；破坏后保留原记录，用 `Active` 过滤，恢复时复用 |
-| `Occupied` | 位置键 → 活动且可遮挡邻面的方块 | 剔面直接查表；按位置查找未命中时，再扫描对应分块列表，覆盖已破坏和非遮挡记录 |
+| `chunks` | `Dictionary<Vector3Int, List<VoxelPlatformBlock>>`，运行方块的主集合，只含落格、启停与几何 | 按分块取局部列表；破坏后保留原记录，用 `Active` 过滤，恢复时复用 |
+| `occupied` | 位置键 → `VoxelPlatformBlockOccupancy`，保存所属分块与启停 | 剔面与分块刷新直接查表；按位置查找方块时先取分块，再回到分块列表取记录 |
+| `renderSettings` | 材质 → `VoxelPlatformRenderSettings` | 合并表面与碰撞体按材质取同一份配置 |
+| `fragments` | 位置键 → `VoxelPlatformFragmentSpec` | 破坏时按方块位置取碎块来源与装配矩阵 |
+| `sources` | 位置键 → `VoxelPlatformSourceBinding`，只在编辑布局登记 | 源布局轮询、恢复与烘焙剥离读取 |
 | `horizontalColumns` | 世界 XZ 分块列 → 方块引用列表 | 圆形攻击读取相交列；平台世界矩阵变化时在查询前重建 |
 | 表面、碰撞映射 | 分块键 → 表面列表或碰撞记录 | 重建时替换相应分块的生成结果；加载表面时复制列表容器，沿用对象及 Mesh 引用 |
 | `colliderChunks` | Collider → 分块键 | 命中先定位分块，再检查该分块活动方块的局部包围盒 |
 
-占据索引和列索引引用主集合中的同一批方块对象，状态变化直接可见。字典提供按键访问，列表组织局部候选；运行记录本身仍是分散的托管对象。查询读取这些内存结构，加载时的记录转换与索引建立也有 CPU 和内存成本。
+附属表与主集合按位置或材质关联，状态变化直接可见。字典提供按键访问，列表组织局部候选；方块记录本身仍是分散的托管对象。查询读取这些内存结构，加载时的记录转换与索引建立也有 CPU 和内存成本。
 
-依据：[加载与转换](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L50)、[分块表与占据索引](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L12)、[世界列索引](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs#L19)、[表面登记](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L62)、[碰撞反向映射](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L21)、[命中解析](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L111)。
+依据：[加载与转换](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L52)、[分块表与附属表](../Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs#L9)、[世界列索引](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTargeting.cs#L19)、[表面登记](../Assets/Core/Scripts/VoxelPlatform/Rendering/VoxelPlatformMeshBuilder.cs#L62)、[碰撞反向映射](../Assets/Core/Scripts/VoxelPlatform/Collision/VoxelPlatformCollisionBuilder.cs#L21)、[命中解析](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRuntime.cs#L111)。
 
 ### 3.3 缓存、缓冲与对象池
 
@@ -353,12 +356,13 @@ GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配
 | 入口 | 输入与结算 |
 |---|---|
 | `DestroyFromAim(aimSource, playerRoot)` | 使用本地配置，从相机位置沿朝向发射射线，检测长度为相机到角色距离加攻击距离 |
-| `DestroyFromRay(ray, maxDistance, layerMask, ignoredRoot, radius)` | 使用显式射线参数，过滤角色层级和碎块层，选择最近有效平台命中，按命中方块中心结算 |
-| `DestroyAt(platformLocalPosition, radius, platformId)` | 按 ID 找平台，将输入的平台局部位置变换为世界破坏中心 |
+| `DestroyFromRay(ray, maxDistance, layerMask, ignoredRoot, radius)` | 使用显式射线参数，过滤角色层级和碎块层，选择最近有效平台命中，按命中方块的位置键换算中心后结算 |
+| `DestroyAt(platformLocalPosition, radius, platformId)` | 按 ID 找平台，将输入的平台局部位置变换为世界破坏中心；结果里的位置键由该坐标量化得到 |
+| `DestroyAtKey(platformLocalBlockKey, radius, platformId)` | 按 ID 找平台，把位置键换算成平台局部中心再变换为世界破坏中心；网络请求使用这个入口 |
 | `DestroyInRegions(regions, collisionDuration)` | 将 Collider 标记转换为体积，对登记平台内与体积重叠的候选结算，返回实际破坏数 |
 | `platform.SetBlockActive(localPosition, active)` | 按平台局部方块中心执行单块破坏或恢复，返回是否找到目标 |
 
-三个攻击入口的半径均为世界 XZ 水平半径，跨高度筛选方块中心；区域入口使用标记体积范围。`AttackResult` 中的 `HitPoint` 与 `BlockCenter` 分别保存世界命中点与破坏中心，`PlatformLocalPosition` 与 `PlatformLocalBlockCenter` 保存对应的平台局部位置。`PlatformId`、`Radius` 和 `DestroyedBlockCount` 保存本次平台、有效半径与破坏数。射线无有效命中时，两个世界位置为空，平台 ID 与破坏数为零。
+三个攻击入口的半径均为世界 XZ 水平半径，跨高度筛选方块中心；区域入口使用标记体积范围。`AttackResult` 中的 `HitPoint` 与 `BlockCenter` 分别保存世界命中点与破坏中心，`PlatformLocalPosition` 保存命中点的平台局部位置，`PlatformLocalBlockKey` 保存命中方块的位置键。网络载荷只带位置键，远端用 `DestroyAtKey` 复算，不再传浮点中心。`PlatformId`、`Radius` 和 `DestroyedBlockCount` 保存本次平台、有效半径与破坏数。射线无有效命中时，两个世界位置为空，平台 ID 与破坏数为零。
 
 ```csharp
 using Core.Scripts.VoxelPlatform.Destruction;

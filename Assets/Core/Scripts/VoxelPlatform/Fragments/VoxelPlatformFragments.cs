@@ -37,21 +37,22 @@ namespace Core.Scripts.VoxelPlatform.Fragments
             poolCapacity = VoxelPlatformManager.ResolveSettings().FragmentPoolCapacity;
         }
 
-        public void Spawn(VoxelPlatformBlock block, float? collisionDuration = null)
+        public void Spawn(VoxelPlatformBlock block, VoxelPlatformFragmentSpec fragment,
+            float? collisionDuration = null)
         {
             // 同一方块重复破坏只保留一个实例，避免碎块叠加。
-            if (spawned.ContainsKey(block.Position) || !block.FragmentPrefab)
+            if (spawned.ContainsKey(block.Position) || !fragment.FragmentPrefab)
                 return;
             // 容器首次破坏时才创建，整片平台不破坏就不产生碎块节点。
             resources.EnsureFragmentRoot();
 
-            GameObject instance = Take(block.FragmentPrefab);
+            GameObject instance = Take(fragment.FragmentPrefab);
             instance.name = "Fragments_" + block.Position;
             // 碎块整体换到专属层，废墟里瞄准时射线不会被这些碰撞体占满。
             ApplyLayer(instance.transform, VoxelPlatformManager.ResolveFragmentLayer());
             // 先挂到容器再摆位，变换计算始终在平台局部空间里进行。
             instance.transform.SetParent(resources.FragmentRoot, false);
-            ApplyLocalMatrix(instance.transform, ResolveFragmentMatrix(block));
+            ApplyLocalMatrix(instance.transform, ResolveFragmentMatrix(block, fragment));
 
             // 碎块节点启用前写入本轮的碰撞时长与回收入口，OnEnable 才用得到。
             Transform intact = FindChild(instance.transform, "Intact");
@@ -73,7 +74,7 @@ namespace Core.Scripts.VoxelPlatform.Fragments
 
             resources.FragmentRoot.gameObject.SetActive(true);
             spawned.Add(block.Position, instance);
-            active.Add(instance, new ActiveFragment(block.Position, block.FragmentPrefab));
+            active.Add(instance, new ActiveFragment(block.Position, fragment.FragmentPrefab));
         }
 
         public void Remove(Vector3Int position)
@@ -194,9 +195,9 @@ namespace Core.Scripts.VoxelPlatform.Fragments
         }
 
         // 早期烘焙结果没有写入碎块矩阵，退回方块自身矩阵，碎块仍落在方块原来的位置与朝向上。
-        private static Matrix4x4 ResolveFragmentMatrix(VoxelPlatformBlock block)
+        private static Matrix4x4 ResolveFragmentMatrix(VoxelPlatformBlock block, VoxelPlatformFragmentSpec fragment)
         {
-            return IsDegenerate(block.FragmentMatrix) ? block.Matrix : block.FragmentMatrix;
+            return IsDegenerate(fragment.FragmentMatrix) ? block.Matrix : fragment.FragmentMatrix;
         }
 
         // 任一基向量为零的矩阵给不出可用的位置、朝向与缩放，实例会缩到零而看不见。

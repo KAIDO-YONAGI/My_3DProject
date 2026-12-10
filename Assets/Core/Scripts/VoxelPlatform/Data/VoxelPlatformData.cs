@@ -5,20 +5,9 @@ using UnityEngine.Rendering;
 
 namespace Core.Scripts.VoxelPlatform.Data
 {
-    /// <summary>保存单个方块的运行状态、几何索引、渲染设置和可选源对象引用。</summary>
+    /// <summary>保存方块的落格、遮挡资格、启停状态和几何。</summary>
     public class VoxelPlatformBlock
     {
-        // 源引用只在编辑布局里有效，烘焙时不会写进数据。
-        public MeshRenderer Renderer;
-        public Transform Transform;
-        public GameObject Object;
-        // 碎块 Prefab 要保留到烘焙数据里，运行时破坏后还要实例化；为空表示该方块没有碎块表现。
-        public GameObject FragmentPrefab;
-        // 网格与材质是合并表面、接触面剔除和破坏表现的前提，烘焙记录里必填。
-        public Mesh Mesh;
-        public Material Material;
-        public Matrix4x4 Matrix; // Intact 网格局部空间到平台局部空间。
-        public Matrix4x4 FragmentMatrix; // Cube 容器到平台局部空间，保留 Intact 自身偏移。
         // 位置键是放大后的整数，用于索引和掩码比较；对外接口仍使用局部中心坐标。
         public Vector3Int Position;
         // 分块由位置键换算而来，是重建和烘焙的单位。
@@ -26,9 +15,44 @@ namespace Core.Scripts.VoxelPlatform.Data
         // 只有标准单位 Cube 才遮挡邻居，其余几何始终保留全部表面。
         public bool Occludes;
         public bool Active;
-        // 源渲染的原始开关，退出预览时按它恢复。
-        public bool OriginalForceOff;
-        // 合并后的表面沿用源方块的渲染配置，这里逐项抄一份。
+        // 网格与材质是合并表面、接触面剔除、碰撞和命中反查的前提。
+        public Mesh Mesh;
+        public Material Material;
+        public Matrix4x4 Matrix; // Intact 网格局部空间到平台局部空间。
+
+        public VoxelPlatformBakedBlock ToBaked()
+        {
+            return new VoxelPlatformBakedBlock
+            {
+                Position = Position,
+                Chunk = Chunk,
+                Occludes = Occludes,
+                Active = Active,
+                Mesh = Mesh,
+                Material = Material,
+                Matrix = Matrix
+            };
+        }
+    }
+
+    /// <summary>保存占据索引中一个活动方块的所属分块与启停状态。</summary>
+    public struct VoxelPlatformBlockOccupancy
+    {
+        public Vector3Int Chunk;
+        public bool Active;
+    }
+
+    /// <summary>保存方块的碎块来源 Prefab 与碎块装配矩阵。</summary>
+    public struct VoxelPlatformFragmentSpec
+    {
+        // 碎块 Prefab 为空表示该方块没有碎块表现。
+        public GameObject FragmentPrefab;
+        public Matrix4x4 FragmentMatrix; // Cube 容器到平台局部空间，保留 Intact 自身偏移。
+    }
+
+    /// <summary>保存合并表面与碰撞体沿用的方块渲染配置。</summary>
+    public struct VoxelPlatformRenderSettings
+    {
         public int Layer;
         public ShadowCastingMode ShadowCastingMode;
         public bool ReceiveShadows;
@@ -36,46 +60,61 @@ namespace Core.Scripts.VoxelPlatform.Data
         public ReflectionProbeUsage ReflectionProbeUsage;
         public uint RenderingLayerMask;
         public bool AllowOcclusionWhenDynamic;
+    }
 
-        public VoxelPlatformBakedBlock ToBaked()
-        {
-            // 转烘焙记录时丢弃源引用，只保留可序列化的落格和渲染配置。
-            return new VoxelPlatformBakedBlock
-            {
-                FragmentPrefab = FragmentPrefab,
-                Mesh = Mesh,
-                Material = Material,
-                Matrix = Matrix,
-                FragmentMatrix = FragmentMatrix,
-                Position = Position,
-                Chunk = Chunk,
-                Occludes = Occludes,
-                Active = Active,
-                Layer = Layer,
-                ShadowCastingMode = ShadowCastingMode,
-                ReceiveShadows = ReceiveShadows,
-                LightProbeUsage = LightProbeUsage,
-                ReflectionProbeUsage = ReflectionProbeUsage,
-                RenderingLayerMask = RenderingLayerMask,
-                AllowOcclusionWhenDynamic = AllowOcclusionWhenDynamic
-            };
-        }
+    /// <summary>保存编辑布局中方块对应的源对象引用。</summary>
+    /// <remarks>只有从源布局采集的方块带有该对象，烘焙加载的方块为空。</remarks>
+    public class VoxelPlatformSourceBinding
+    {
+        public MeshRenderer Renderer;
+        public Transform Transform;
+        public GameObject Object;
+        // 源渲染的原始开关，退出预览时按它恢复。
+        public bool OriginalForceOff;
     }
 
     /// <summary>保存可内联序列化到平台组件的单块烘焙数据。</summary>
     [Serializable]
     public class VoxelPlatformBakedBlock
     {
-        // FragmentPrefab 为空表示该方块没有碎块表现；Mesh 与 Material 必填，加载时由方块表断言。
-        public GameObject FragmentPrefab;
-        public Mesh Mesh;
-        public Material Material;
-        public Matrix4x4 Matrix;
-        public Matrix4x4 FragmentMatrix;
         public Vector3Int Position;
         public Vector3Int Chunk;
         public bool Occludes;
         public bool Active;
+        public Mesh Mesh;
+        public Material Material;
+        public Matrix4x4 Matrix;
+
+        public VoxelPlatformBlock ToRuntimeBlock()
+        {
+            // 从烘焙数据还原运行记录，源对象引用保持为空。
+            return new VoxelPlatformBlock
+            {
+                Position = Position,
+                Chunk = Chunk,
+                Occludes = Occludes,
+                Active = Active,
+                Mesh = Mesh,
+                Material = Material,
+                Matrix = Matrix
+            };
+        }
+    }
+
+    /// <summary>保存一条可内联序列化到平台组件的碎块来源记录。</summary>
+    [Serializable]
+    public class VoxelPlatformBakedFragment
+    {
+        public Vector3Int Position;
+        public GameObject FragmentPrefab;
+        public Matrix4x4 FragmentMatrix;
+    }
+
+    /// <summary>保存一种材质可内联序列化到平台组件的渲染配置。</summary>
+    [Serializable]
+    public class VoxelPlatformBakedRenderSettings
+    {
+        public Material Material;
         public int Layer;
         public ShadowCastingMode ShadowCastingMode;
         public bool ReceiveShadows;
@@ -83,30 +122,6 @@ namespace Core.Scripts.VoxelPlatform.Data
         public ReflectionProbeUsage ReflectionProbeUsage;
         public uint RenderingLayerMask;
         public bool AllowOcclusionWhenDynamic;
-
-        public VoxelPlatformBlock ToRuntimeBlock()
-        {
-            // 从烘焙数据还原运行记录，源对象引用保持为空。
-            return new VoxelPlatformBlock
-            {
-                FragmentPrefab = FragmentPrefab,
-                Mesh = Mesh,
-                Material = Material,
-                Matrix = Matrix,
-                FragmentMatrix = FragmentMatrix,
-                Position = Position,
-                Chunk = Chunk,
-                Occludes = Occludes,
-                Active = Active,
-                Layer = Layer,
-                ShadowCastingMode = ShadowCastingMode,
-                ReceiveShadows = ReceiveShadows,
-                LightProbeUsage = LightProbeUsage,
-                ReflectionProbeUsage = ReflectionProbeUsage,
-                RenderingLayerMask = RenderingLayerMask,
-                AllowOcclusionWhenDynamic = AllowOcclusionWhenDynamic
-            };
-        }
     }
 
     /// <summary>记录一个分块表面对象及其网格、三角形统计和烘焙资产状态。</summary>

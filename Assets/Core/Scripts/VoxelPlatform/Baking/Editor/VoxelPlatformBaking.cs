@@ -37,6 +37,8 @@ namespace Core.Scripts.VoxelPlatform.Baking.Editor
             // 先清旧记录，本次烘焙只写当前源布局的结果。
             runtime.BakedBlocks.Clear();
             runtime.BakedChunks.Clear();
+            runtime.BakedFragments.Clear();
+            runtime.BakedRenderSettings.Clear();
             var meshes = new List<Mesh>();
             try
             {
@@ -46,7 +48,8 @@ namespace Core.Scripts.VoxelPlatform.Baking.Editor
                 runtime.Resources.CollisionRoot.gameObject.hideFlags = HideFlags.None;
                 // 存档只保留运行时需要的字段，源组件引用不写入烘焙数据。
                 // 可选名单与烘焙记录来自同一轮成功采集，剥离阶段据此保留跳过的源对象。
-                runtime.Blocks.AppendBakedBlocks(runtime.BakedBlocks, sourceObjects);
+                runtime.Blocks.AppendBakedBlocks(runtime.BakedBlocks, runtime.BakedFragments,
+                    runtime.BakedRenderSettings, sourceObjects);
 
                 foreach (KeyValuePair<Vector3Int, List<VoxelPlatformSurface>> chunk in builder.Surfaces)
                 {
