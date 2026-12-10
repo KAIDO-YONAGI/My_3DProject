@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：VoxelArena 范围拾取物
+
+- `VoxelArena` 的 `AttackRangeLoot` 根节点包含乘算与加算拾取物样本，实例引用 `Assets/Core/Prefabs/Inventory/AttackRange/` 的 Prefab。模型、触发器与效果参数由 Prefab 提供。依据：`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 的 `PlaceArenaSamples`。
+- 立体字朝向本地相机并轻微浮动，拾取后直接修改本地玩家的水平攻击范围倍率。依据：`Assets/Core/Scripts/Gameplay/Inventory/LootPresentation.cs:6`、`AttackRangeLoot.cs:23`。
+- 验证记录为 `Tools/RangeLoot/validation.json`，场景样本数为 4。
+- 维护计数：`3/5 → 4/5`。
+
 ## 2026-12-01：Scene 文档按当前场景与脚本复核
 
 - 场景列表按 `ProjectSettings/EditorBuildSettings.asset` 补入 `Assets/Core/Scenes/VoxelArena.unity`，启用顺序为 InitialScene、PersistentScene、VoxelArena、MultiplayerSampleScene、MultiplayerSampleScene 1。依据：`ProjectSettings/EditorBuildSettings.asset:9`、`:12`、`:15`、`:18`、`:21`。

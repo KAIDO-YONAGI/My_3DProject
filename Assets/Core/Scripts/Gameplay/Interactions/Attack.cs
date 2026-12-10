@@ -1,4 +1,5 @@
 using Core.Scripts.Character.Input;
+using Core.Scripts.Character.Stats;
 using Core.Scripts.Common;
 using Core.Scripts.Networking.Sync;
 using Core.Scripts.SO;
@@ -122,6 +123,7 @@ namespace Core.Scripts.Gameplay.Interactions
         /// 返回前同步完成本地破坏；网络发送与表现事件由输入流程发布。
         /// </summary>
         public AttackResult AttackFromCrosshair() =>
-            VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot);
+            VoxelPlatformDestruction.RequiredInstance.DestroyFromAimWithRangeMultiplier(
+                aimSource, playerRoot, StatsManager.RequiredInstance.Stats.AttackRangeMultiplier);
     }
 }

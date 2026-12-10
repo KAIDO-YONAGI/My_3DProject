@@ -4,6 +4,15 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：范围倍率掉落物与 Blender 模型
+
+- `Tools/RangeLoot/build_range_loot.py` 在 Blender 中生成乘算、加算立体字和红色三角形，源文件为 `Tools/RangeLoot/RangeLoot.blend`，模型清单为 `Tools/RangeLoot/models.json`，Unity 预览为 `Tools/RangeLoot/preview.png`。
+- `LootBase` 统一触发器、本地身份、生成锁定与回收，`Loot` 和 `AttackRangeLoot` 继承该基类。依据：`Assets/Core/Scripts/Gameplay/Inventory/LootBase.cs:7`、`AttackRangeLoot.cs:13`。
+- `RangeLootAssetBuilder` 装配 `Assets/Core/Prefabs/Inventory/AttackRange/` 的 20 个 Prefab、`NetworkPlayer` 脚底箭头与 `VoxelArena` 的 4 个拾取物样本。依据：`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs:21`。
+- 验证记录为 `Tools/RangeLoot/validation.json`：编辑模式专项 15 项通过，运行模式专项 12 项通过；模型正面与厚度由 Unity 预览确认。
+- 扩展平台回归 39 项失败，包含旧烘焙类型与网格测试接口引用不匹配，证据为 `Assets/Tests/Editor/PlatformOptimization/VoxelPlatformRendererTests.cs:1445`、`:1579` 与 `Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformBaking.cs:7`。
+- 维护计数：`4/5 → 0/5`。资产目录、掉落物职责、Blender 制作入口、准心半径和网络玩家 Prefab 说明按当前实现复核。
+
 ## 2026-12-10：开局条件进入 ArenaStartTrigger
 
 - `VoxelPlatformDestructionTrigger` 改名为 `ArenaStartTrigger`，仍是 `YSingleton`（`Assets/Core/Scripts/VoxelPlatform/Destruction/ArenaStartTrigger.cs:16`）。

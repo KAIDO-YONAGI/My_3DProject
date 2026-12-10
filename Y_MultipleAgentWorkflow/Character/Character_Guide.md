@@ -154,7 +154,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 `Attack` 的攻击拒绝状态初值为 `true`。组件在 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅并释放输入；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `ArenaStartTrigger` 广播：进入触发器的玩家数达到 `NetworkManager.singleton.numPlayers` 时广播，随后放开平台刚体、开启围栏并按 `oneShot` 结算区域破坏。组件停用期间不接收事件，重新启用后保留原有拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
 
-`Attack.AttackFromCrosshair()` 调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与破坏半径，以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上攻击距离，相机在角色身后的那段不占用攻击范围。入口内部执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
+`Attack.AttackFromCrosshair()` 读取 `StatsManager.RequiredInstance.Stats.AttackRangeMultiplier`，调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAimWithRangeMultiplier`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与基础破坏半径，实际水平破坏半径等于基础半径乘以玩家倍率。射线以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上配置的攻击距离。入口内部执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
 
 射线命中最近的有效合并平台后，`AttackResult` 返回世界空间 `HitPoint`、世界空间 `BlockCenter`、命中点的平台局部位置 `PlatformLocalPosition`、命中方块的位置键 `PlatformLocalBlockKey`、平台登记 ID、实际半径与破坏数量；射线未命中平台时两个世界位置为空。破坏以命中方块中心为圆心，按世界 XZ 平面圆形筛选方块中心，Y 高度不设上限。从圆心所在的世界 chunk 列向邻接列扩展，只检查与圆相交的候选列，再按中心水平距离精确判断。显式接口 `DestroyAt`、`DestroyAtKey` 与 `DestroyFromRay` 使用调用方传入的世界半径，网络请求的半径按载荷结算。
 
@@ -164,7 +164,7 @@ CharacterInputReader（PlayerControls.inputactions）
 ## 玩家数值与生命值
 
 - `StatsManager`（`Assets/Core/Scripts/Character/Stats/`）挂在常驻场景的 `PlayerStatsManager` 对象上，是 `YSingleton` 单例，持有本机玩家的运行时 `PlayerStatsModel`。初始值来自 `Assets/Core/SO/Stats/PlayerStats.asset`（`PlayerStatsSO`），运行时修改只经过 `StatsManager` 的写入口。
-- `PlayerStatsModel` 保存当前生命、生命上限、攻击伤害与移动速度，当前生命钳制在 `0` 到上限之间，自身不声明事件。`StatsManager` 在每个写入口广播事件资产：生命值与上限变化播 `Assets/Core/SO/Events/HealthChangedEvent.asset`，伤害或速度变化播 `StatsChangedEvent.asset`，两者都是 `VoidEventSO`。
+- `PlayerStatsModel` 保存当前生命、生命上限、攻击伤害、移动速度与攻击范围倍率，当前生命钳制在 `0` 到上限之间，自身不声明事件。攻击范围倍率由 `PlayerStatsSO` 提供初始值，`MultiplyAttackRange` 乘算当前倍率，`AddAttackRange` 增加当前倍率，结果最低为 `0.1`。`StatsManager` 在每个写入口广播事件资产：生命值与上限变化播 `Assets/Core/SO/Events/HealthChangedEvent.asset`，伤害、速度或范围倍率变化播 `StatsChangedEvent.asset`，两者都是 `VoidEventSO`。
 - `PlayerDamageController` 与 `StatsManager` 挂在同一常驻对象上。它订阅 `Assets/Core/SO/Events/PlayerDamagedEvent.asset`（`PlayerDamagedEventSO`）扣除生命，生命归零时打开常驻场景的 `GameOverCanvas` 并忽略后续伤害；收到重试请求时先回满血，再由 `SceneChanger` 重载当前场景组。
 - `GameOverCanvas`（`Assets/Core/Scripts/UI/GameOverCanvas.cs`）是死亡画布组：`Show` 打开界面、释放光标并暂停游戏，`Hide` 收起并恢复时间；`RETRY` 按钮复用 `RetryButton` 广播重试事件，`SceneLoadedEvent` 到达后画布自动收起。它不经过 `UIManager` 与 `ToggleCanvasEventSO`，显隐由组件直接控制。占位视觉由内置 UI Sprite 与 TMP 默认字体组成，不引用美术资源。
 - 伤害源只调用 `PlayerDamagedEventSO.OnPlayerDamaged(damage)` 上报数值，不感知数值系统。HUD 画布上的 `HealthView` 托管纯 C# 的 `HealthController`，它订阅 `HealthChangedEvent.asset` 刷新 `HP:当前/上限` 文本。

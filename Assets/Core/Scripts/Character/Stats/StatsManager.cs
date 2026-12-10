@@ -74,5 +74,19 @@ namespace Core.Scripts.Character.Stats
             model.UpdateSpeed(amount);
             statsChangedEvent.OnEventRaised();
         }
+
+        /// <summary>乘算本机玩家的攻击范围倍率并广播属性事件。</summary>
+        public void MultiplyAttackRange(float multiplier)
+        {
+            model.MultiplyAttackRange(multiplier);
+            statsChangedEvent.OnEventRaised();
+        }
+
+        /// <summary>为本机玩家的攻击范围倍率增加数值并广播属性事件。</summary>
+        public void AddAttackRange(float amount)
+        {
+            model.AddAttackRange(amount);
+            statsChangedEvent.OnEventRaised();
+        }
     }
 }

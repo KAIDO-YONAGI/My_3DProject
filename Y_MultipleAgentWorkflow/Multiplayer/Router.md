@@ -2,7 +2,7 @@
 
 文档 ID：`BUS-MULTIPLAYER`
 状态：`Active`
-维护计数：`0/5`
+维护计数：`1/5`
 最后更新：`2026-12-10`
 
 ## 维护规则
@@ -20,6 +20,7 @@
 | KCP 参数、NetworkManager、玩家 Prefab 与构建 | `../Project/Mirror_KCP_Config.md` |
 | 客户端输入和角色移动 | `../Character/Character_Guide.md` |
 | 角色模型装配与相机归属 | `../Scene/Scene_Guide.md` |
+| 自下向上观察敌方、红色三角形与脚底示踪 | `Multiplayer_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Scripts/Networking/CharacterPresentation/EnemyFootTracker.cs` |
 | 场景列表与 Build Settings | `../Scene/Scene_Guide.md` |
 | 网络组件的必填引用校验、Awake 断言与必需单例访问 | `../Architecture/Composition/Composition_Guide.md` |
 

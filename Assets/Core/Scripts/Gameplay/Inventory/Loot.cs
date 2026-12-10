@@ -1,6 +1,4 @@
-using System.Collections;
 using Core.Scripts.SO;
-using Mirror;
 using UnityEngine;
 
 namespace Core.Scripts.Inventory
@@ -13,11 +11,8 @@ namespace Core.Scripts.Inventory
     /// 预制体需要带 isTrigger 的 Collider 与 Rigidbody（isKinematic），才能与玩家根节点的
     /// CharacterController 产生触发事件。
     /// </remarks>
-    public class Loot : MonoBehaviour
+    public class Loot : LootBase
     {
-        /// <summary>掉落物生成后不可立即拾取的秒数，避免在玩家脚下生成后被立刻捡回。</summary>
-        private const float PickupLockSeconds = 0.5f;
-
         /// <summary>
         /// 掉落物承载的道具，可在预制体实例上单独配置。
         /// 留空时该掉落物不可拾取，也不会覆盖预制体自带的外观。
@@ -33,17 +28,14 @@ namespace Core.Scripts.Inventory
         /// <summary>掉落物承载的剩余数量，可在预制体实例上单独配置。</summary>
         public int quantity = 1;
 
-        private bool canBePick = true;
-        private Coroutine unlockRoutine;
+        protected override bool CanCollect => item != null && quantity > 0;
 
         /// <summary>本掉落物使用的拾取事件资产；管理器用它校验两端引用一致。</summary>
         public LootEventSO PickupEvent => lootEvent;
 
-        private void Awake()
+        protected override void Awake()
         {
-            Collider pickupCollider = GetComponentInChildren<Collider>();
-            Debug.Assert(pickupCollider != null && pickupCollider.isTrigger,
-                "掉落物缺少触发器碰撞体，玩家无法拾取。", this);
+            base.Awake();
             Debug.Assert(lootEvent != null,
                 $"{nameof(lootEvent)} 未指定：拾取请求不会交给物品栏。", this);
             ApplyVisual();
@@ -57,16 +49,13 @@ namespace Core.Scripts.Inventory
         /// <summary>用道具与数量初始化掉落物，并短暂禁止拾取。</summary>
         public void Initialize(ItemSO item, int quantity)
         {
-            canBePick = false;
+            LockPickup();
             this.item = item;
             this.quantity = quantity;
             gameObject.SetActive(true);
             ApplyVisual();
             if (!string.IsNullOrEmpty(item.itemName))
                 gameObject.name = item.itemName;
-
-            if (unlockRoutine != null) StopCoroutine(unlockRoutine);
-            unlockRoutine = StartCoroutine(UnlockPickup());
         }
 
         /// <summary>拾取请求发出后更新剩余数量；由物品栏在放不下时调用。</summary>
@@ -75,26 +64,10 @@ namespace Core.Scripts.Inventory
             quantity = Mathf.Max(0, remaining);
         }
 
-        /// <summary>拾取完成后移除掉落物。</summary>
-        public void Collect()
+        protected override void OnPickedUp()
         {
-            Destroy(gameObject);
-        }
-
-        private void OnTriggerEnter(Collider other)
-        {
-            if (!canBePick || item == null || quantity <= 0) return;
-            if (!IsLocalPlayer(other)) return;
-
             // 拾取期间保持锁定，物品栏放不下时等到离开触发器再允许重试。
-            canBePick = false;
             lootEvent.RaiseLootEvent(item, quantity, this);
-        }
-
-        private void OnTriggerExit(Collider other)
-        {
-            if (IsLocalPlayer(other))
-                canBePick = true;
         }
 
         /// <summary>把道具图标写到图标渲染器上；没有配置图标渲染器的专用掉落物保留自带外观。</summary>
@@ -103,22 +76,6 @@ namespace Core.Scripts.Inventory
             if (item == null || sr == null) return;
             sr.sprite = item.icon;
             sr.enabled = item.icon != null;
-        }
-
-        private IEnumerator UnlockPickup()
-        {
-            yield return new WaitForSeconds(PickupLockSeconds);
-            canBePick = true;
-            unlockRoutine = null;
-        }
-
-        /// <summary>
-        /// 是否本机玩家：联机时只认本地拥有者，单机场景没有网络身份时按 Player 标签判断。
-        /// </summary>
-        private static bool IsLocalPlayer(Collider other)
-        {
-            NetworkIdentity identity = other.GetComponentInParent<NetworkIdentity>();
-            return identity != null ? identity.isLocalPlayer : other.CompareTag("Player");
         }
     }
 }

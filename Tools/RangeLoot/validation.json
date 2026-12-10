@@ -1,0 +1,43 @@
+{
+  "日期": "2026-12-10",
+  "模型": {
+    "立体字": 20,
+    "红色箭头": 1,
+    "掉落物Prefab": 20,
+    "场景样本": 4,
+    "源文件": "Tools/RangeLoot/RangeLoot.blend",
+    "预览": "Tools/RangeLoot/preview.png"
+  },
+  "范围规则": "初始倍率为1；x将当前倍率乘以数值；+为当前倍率增加数值；水平破坏半径等于基础半径乘以当前倍率。",
+  "箭头规则": "本地玩家低于远程角色且脚底位于相机视口内时显示，箭头尖端指向脚底，遮挡平台时保持可见。",
+  "编辑模式专项": {
+    "作业": "0e30aa90d0bb44b9999cb921afae350a",
+    "状态": "succeeded",
+    "结果": {
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.5750728,
+      "resultState": "Passed"
+    }
+  },
+  "运行模式专项": {
+    "作业": "4b4a5563d9e24630940ade87be7a1125",
+    "状态": "succeeded",
+    "结果": {
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 0.3171603,
+      "resultState": "Passed"
+    }
+  },
+  "扩展平台回归": {
+    "作业": "015363c3b009400cb5906d509f9478d4",
+    "状态": "failed",
+    "说明": "39项平台回归失败，包含旧烘焙类型和网格测试接口引用不匹配；证据为 VoxelPlatformRendererTests.cs:1445、VoxelPlatformRendererTests.cs:1579 与 VoxelPlatformBaking.cs:7。"
+  },
+  "Unity控制台错误条目": 0
+}

@@ -17,3 +17,4 @@ MonoBehaviour:
     currentHealth: 100
     damage: 1
     speed: 6.8
+    attackRangeMultiplier: 1

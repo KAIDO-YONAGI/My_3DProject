@@ -52,7 +52,7 @@ InitialScene
 - `Assets/Core/Scenes/PersistentScene.unity`：常驻管理层，包含场景切换、网络管理、角色表现管理与单机角色。
 - `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`：玩法环境，提供地形、碰撞、光照和两个网络出生点。
 - `Assets/Core/Prefabs/NetworkPlayer.prefab`：玩家网络根，承载网络身份、同步、物理控制器和角色编号同步。
-- `Assets/Core/Prefabs/Characters/`：每个角色一份完整 Prefab，包含模型、动画、相机和角色组件。
+- `Assets/Core/Prefabs/Characters/`：每个角色一份完整 Prefab，包含模型、动画、相机和角色组件。`n- `Assets/Core/Prefabs/Inventory/AttackRange/`：20 个范围倍率拾取物 Prefab，乘算与加算各 10 个。
 - `Assets/Core/Animations/Characters/`：每个角色一份 `AnimatorOverrideController`，替换共用动画逻辑中的片段。
 - `Assets/Materials/Models/Resources/CharacterLocomotion.controller`：共用 Animator 混合树、参数和跳跃转换。
 - `Assets/Core/Scripts/Networking/`：自动连接、角色编号同步和角色表现装配。
@@ -89,11 +89,11 @@ Assets/Core/Scripts/
 ├─ Common/                 YSingleton、CommonEnums
 ├─ Gameplay/               Teleport、FloatingSignboard、DeathTrigger
 │  ├─ Interactions/        Attack
-│  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、Loot
+│  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、Loot、LootBase、AttackRangeLoot、LootPresentation
 ├─ Networking/
 │  ├─ Connection/            AutoStartClient、NetworkSpawnManager
 │  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、DestructionSync、AttackSync
-│  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService
+│  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService、EnemyFootTracker
 ├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager
 ├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
 ├─ UI/                     ICanvasManager、UIManager 与画布管理器、按钮组件

@@ -14,5 +14,8 @@ namespace Core.Scripts.Character.Stats
         int Damage { get; }
         /// <summary>移动速度，单位米每秒。</summary>
         float Speed { get; }
+
+        /// <summary>水平攻击破坏半径倍率。</summary>
+        float AttackRangeMultiplier { get; }
     }
 }

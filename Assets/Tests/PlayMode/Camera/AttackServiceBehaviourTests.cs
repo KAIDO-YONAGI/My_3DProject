@@ -29,6 +29,14 @@ public class AttackServiceBehaviourTests
     public void SetUp()
     {
         mouse = InputSystem.AddDevice<Mouse>();
+        GameObject statsObject = CreateObject("AttackTestStats");
+        Component stats = statsObject.AddComponent(RuntimeType("Core.Scripts.Character.Stats.StatsManager"));
+        ScriptableObject statsConfig = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO.PlayerStatsSO"));
+        objects.Add(statsConfig);
+        SetField(stats, "statsConfig", statsConfig);
+        SetField(stats, "healthChangedEvent", CreateEvent("VoidEventSO"));
+        SetField(stats, "statsChangedEvent", CreateEvent("VoidEventSO"));
+        statsObject.SetActive(true);
         GameObject managerObject = CreateObject("AttackTestPlatformManager");
         managerObject.AddComponent(RuntimeType("Core.Scripts.VoxelPlatform.VoxelPlatformManager"));
         managerObject.SetActive(true);
@@ -117,6 +125,23 @@ public class AttackServiceBehaviourTests
         Assert.That(Packet<Vector3Int>("PlatformLocalBlockKey"), Is.EqualTo(Vector3Int.zero));
         Assert.That(Packet<Vector3>("PlatformLocalPosition").y, Is.EqualTo(0.5f).Within(0.0001f));
         Assert.That(Field(counter.Last, "AttackType").ToString(), Is.EqualTo("Explosion"));
+    }
+
+    [Test]
+    public void RangeMultiplierFlowsIntoDestructionAndThePresentationPacket()
+    {
+        object stats = RuntimeType("Core.Scripts.Character.Stats.StatsManager").BaseType.GetProperty("RequiredInstance").GetValue(null);
+        Invoke(stats, "MultiplyAttackRange", 1.5f);
+        Invoke(stats, "AddAttackRange", 0.5f);
+        Invoke(Field(attack, "input"), "HasMoveInput");
+        InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
+        InputSystem.Update();
+        Invoke(gameStart, "OnEventRaised");
+        Cursor.lockState = CursorLockMode.Locked;
+        Invoke(attack, "Update");
+        Assert.That(intact.activeSelf, Is.False);
+        Assert.That(counter.Count, Is.EqualTo(1));
+        Assert.That(Packet<float>("Radius"), Is.EqualTo(0.4f).Within(0.0001f));
     }
 
     [Test]
@@ -231,6 +256,62 @@ public class AttackServiceBehaviourTests
         Assert.That(messages.RpcCount, Is.EqualTo(1));
         Assert.That(messages.CommandCount, Is.Zero);
         Assert.That(counter.Count, Is.Zero, "网络桥接器不发布本地表现事件。");
+    }
+
+    [Test]
+    public void EnemyArrowTracksFeetFromBelowAndHidesAboveOrBehindTheCamera()
+    {
+        CharacterController localController = attack.gameObject.AddComponent<CharacterController>();
+        localController.center = Vector3.up;
+        localController.height = 2f;
+        StartHostWithAttackPlayer();
+        GameObject enemy = CreateObject("TrackedEnemy");
+        enemy.transform.position = attack.transform.position + Vector3.up * 5f;
+        enemy.AddComponent(MirrorType("NetworkIdentity"));
+        CharacterController enemyController = enemy.AddComponent<CharacterController>();
+        enemyController.center = Vector3.up;
+        enemyController.height = 2f;
+        GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        visual.transform.SetParent(enemy.transform, false);
+        Renderer renderer = visual.GetComponent<Renderer>();
+        Component tracker = enemy.AddComponent(RuntimeType(
+            "Core.Scripts.Networking.CharacterPresentation.EnemyFootTracker"));
+        SetField(tracker, "targetController", enemyController);
+        SetField(tracker, "arrowVisual", visual.transform);
+        SetField(tracker, "arrowRenderer", renderer);
+        GameObject cameraObject = CreateObject("TrackingCamera");
+        cameraObject.tag = "MainCamera";
+        UnityEngine.Camera camera = cameraObject.AddComponent<UnityEngine.Camera>();
+        camera.transform.position = attack.transform.position + new Vector3(0f, 1f, -8f);
+        camera.transform.LookAt(enemy.transform.position);
+        cameraObject.SetActive(true);
+        enemy.SetActive(true);
+        Physics.SyncTransforms();
+
+        Invoke(tracker, "LateUpdate");
+
+        Assert.That(renderer.enabled, Is.True);
+        Vector3 feet = (Vector3)tracker.GetType().GetMethod("FeetPosition").Invoke(null,
+            new object[] { enemyController });
+        Vector3 tip = camera.WorldToViewportPoint(visual.transform.position);
+        Vector3 projectedFeet = camera.WorldToViewportPoint(feet);
+        Assert.That(tip.x, Is.EqualTo(projectedFeet.x).Within(0.001f));
+        Assert.That(tip.y, Is.LessThan(projectedFeet.y));
+
+        enemyController.enabled = false;
+        enemy.transform.position = attack.transform.position - Vector3.up * 3f;
+        enemyController.enabled = true;
+        Physics.SyncTransforms();
+        Invoke(tracker, "LateUpdate");
+        Assert.That(renderer.enabled, Is.False);
+
+        enemyController.enabled = false;
+        enemy.transform.position = attack.transform.position + Vector3.up * 5f;
+        enemyController.enabled = true;
+        camera.transform.rotation = Quaternion.LookRotation(camera.transform.position - enemy.transform.position);
+        Physics.SyncTransforms();
+        Invoke(tracker, "LateUpdate");
+        Assert.That(renderer.enabled, Is.False);
     }
 
     private NetworkMessageCounter ObserveNetworkMessages()

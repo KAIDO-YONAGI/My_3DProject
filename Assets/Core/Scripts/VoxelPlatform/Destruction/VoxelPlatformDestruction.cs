@@ -112,11 +112,19 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>按本地攻击参数从准心提交射线，检测距离从角色位置起算。</summary>
         public AttackResult DestroyFromAim(Transform aimSource, Transform playerRoot)
         {
+            return DestroyFromAimWithRangeMultiplier(aimSource, playerRoot, 1f);
+        }
+
+        /// <summary>按玩家当前倍率缩放水平破坏半径，射线距离使用本地攻击配置。</summary>
+        public AttackResult DestroyFromAimWithRangeMultiplier(Transform aimSource, Transform playerRoot,
+            float rangeMultiplier)
+        {
             // 光标锁定时鼠标坐标恒定在屏幕中心，射线方向因此取相机朝向。
             Ray ray = new Ray(aimSource.position, aimSource.forward);
             // 相机位于角色身后，检测距离从角色位置起算，reachDistance 才是玩家感知到的攻击范围。
             float originDistance = Vector3.Distance(aimSource.position, playerRoot.position);
-            return DestroyFromRay(ray, originDistance + reachDistance, hitLayers.value, playerRoot, destructionRadius);
+            return DestroyFromRay(ray, originDistance + reachDistance, hitLayers.value, playerRoot,
+                destructionRadius * rangeMultiplier);
         }
 
         /// <summary>按平台根节点局部破坏中心、世界水平半径和平台注册 ID 结算破坏。</summary>

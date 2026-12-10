@@ -73,7 +73,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `Core/` | 项目自有场景、Prefab、脚本、动画、输入与事件资产 |
+| `Core/` | 项目自有场景、Prefab、脚本、动画、输入、事件资产与道具模型材质 |
 | `Editor/` | 平台烘焙与角色视觉的编辑器工具 |
 | `Materials/` | 模型导入资源、地形数据、经典石材、道具、粒子与音效素材 |
 | `Plugins/` | 第三方插件与随插件分发的着色器、运行库 |
@@ -83,7 +83,7 @@
 - `Assets/Plugins/` 收纳 `Mirror/`、`ParrelSync/`、`TextMesh Pro/`、`AddressableAssetsData/`、`DynamicBone/`、`Toon/`、`XLua/` 与 `x86_64/`。Mirror 的脚本模板位于 `Assets/Plugins/Mirror/MirrorScriptTemplates/`。
 - 自写代码包括 `Assets/Plugins/Toon/` 的三渲二着色器、调参说明与 `ToonEditor/` 下的管线与材质迁移工具。
 - 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与场景数据类型位于 `SO/`，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
-- 物品栏与道具模块位于 `Assets/Core/Scripts/Inventory/`：`InventoryManager` 维护快捷栏槽位、堆叠、拾取、丢弃与使用；`Loot` 承担世界掉落物的拾取判定，并通过 `LootEventSO` 事件资产把拾取请求交给物品栏；`InventoryCanvasView` 与 `InventorySlot` 负责槽位显示与左键使用、右键丢弃。道具与槽位配置资产为 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格），拾取事件资产为 `Assets/Core/SO/Events/LootEvent.asset`；快捷栏内容变化由 `Assets/Core/SO/Events/InventoryChangedEvent.asset`（`VoidEventSO`）通知 `InventoryCanvasView` 刷新；掉落物的道具与数量在预制体实例上配置。拾取只响应本地玩家，掉落物生成到当前玩法场景，道具效果结算到 `StatsManager`。
+- 物品栏与道具模块位于 `Assets/Core/Scripts/Gameplay/Inventory/`：`InventoryManager` 维护快捷栏槽位、堆叠、拾取、丢弃与使用；`LootBase` 统一处理本地玩家过滤、触发拾取、生成锁定与回收，`Loot` 继承该基类并通过 `LootEventSO` 事件资产把拾取请求交给物品栏；`InventoryCanvasView` 与 `InventorySlot` 负责槽位显示与左键使用、右键丢弃。道具与槽位配置资产为 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格），拾取事件资产为 `Assets/Core/SO/Events/LootEvent.asset`；快捷栏内容变化由 `Assets/Core/SO/Events/InventoryChangedEvent.asset`（`VoidEventSO`）通知 `InventoryCanvasView` 刷新；掉落物的道具与数量在预制体实例上配置。拾取只响应本地玩家，掉落物生成到当前玩法场景，道具效果结算到 `StatsManager`。
 - 物品栏资产位于 `Assets/Core/Prefabs/Inventory/`：`InventorySlot.prefab` 为快捷栏槽位，快捷栏画布内嵌在常驻场景的 `HUD` 下，不单独保存为预制件。槽位显示为空底占位：根 Image 为白色描边，内部 `Background` 为灰色半透明填充，物品无图标时不显示图标块。TMP 字体资产位于 `Assets/Core/UI/Fonts/`，`AmountFont` 的图集包含堆叠数量显示用的数字字形。
 - 掉落物预制体分为通用预制体与专用预制体：`Assets/Core/Prefabs/Inventory/Loot.prefab` 为通用掉落物，根节点挂 `Loot` 组件、kinematic 刚体与 isTrigger CapsuleCollider，子物体 `Sprite` 在生成时显示道具图标，`InventoryManager` 的 `lootPrefab` 引用它；`BarrelLoot.prefab` 为油桶专用掉落物，在同一根结构上装配油桶模型（`ExplosiveBarrel` 材质）并配置油桶道具与数量。常驻场景 `PersistentScene` 的 `Managers` 下挂 `InventoryManager`，`HUD` 下挂内嵌的快捷栏画布 `HotbarCanvas`，`VoxelArena` 出生点附近放置 3 个 `BarrelLoot` 实例。
 - 分层状态机框架位于 `Assets/Core/Scripts/Character/StateMachine/`，带运行时程序集 `Core.FrameWork.StateMachine`，纯 C#、不依赖 `UnityEngine`，`autoReferenced: true`。它是工程内唯一的运行时自建程序集：预定义程序集 `Assembly-CSharp` 自动引用它，业务代码可直接引用其中的类型；测试程序集必须在自己配置的 `references` 中显式列出，`Core.EditorTests` 已加入该引用。
@@ -94,6 +94,10 @@
 - 网络管理与同步脚本位于 `Assets/Core/Scripts/Networking/`，按 `Connection/`、`Sync/`、`CharacterPresentation/` 分目录。
 - 全局音频由 `Assets/Core/Scripts/Audio/` 的 `AudioPlayerManager`、`AudioPlayer` 与 `AudioConfigSO` 组成，配置资产位于 `Assets/Core/SO/Audio/`，音效与背景音乐素材位于 `Assets/Materials/SFX/`。
 - 测试程序集位于 `Assets/Tests/`：`Editor/` 为 `Core.EditorTests`，`PlayMode/Camera/` 为 `Core.Camera.PlayModeTests`，`PlayMode/Networking/` 为 `Core.Networking.PlayModeTests`，`PlayMode/Scene/` 为 `Core.Scene.PlayModeTests`。移动或重命名测试脚本时必须连同 `.meta` 一起移动。
+
+范围拾取物位于 `Assets/Core/Prefabs/Inventory/AttackRange/`，包含乘算和加算两组立体字 Prefab。`AttackRangeLoot` 继承 `LootBase`，接触时通过 `StatsManager` 修改本机玩家当前范围倍率并回收。每个 Prefab 保存运算与数值、运动学刚体、球形触发器和模型引用，`LootPresentation` 使字面朝向本地相机并轻微浮动。生成锁定到期后，处于触发器内的玩家可以拾取。
+
+Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/Core/Models/RangeLoot/`，材质位于 `Assets/Core/Materials/RangeLoot/`。`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 装配范围拾取物、网络玩家脚底箭头与场景样本，并导出 `Tools/RangeLoot/preview.png` 模型预览。`NetworkPlayer` 的 `EnemyFootTracker` 以红色三角形标记高于本机玩家的远程角色脚底，显示条件由本地相机视口与双方高度决定，材质使用 `Assets/Core/Shaders/EnemyTrackingArrow.shader`。
 
 ## 经典石材与不规则预切资源
 
@@ -153,7 +157,7 @@ Cube_<材质名>
 
 Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并保留编辑用源布局。场景烘焙直接转换场景实例，各层源布局通过各自的编辑用资源保存，转换结果拥有独立的场景烘焙数据。重新编辑场景烘焙区域时，在原平台根节点下补齐对应的完整合并源布局后生成结果；独立区域沿用其场景编辑内容。公共运行用 Prefab 与独立场景平台分别通过各自的烘焙入口更新。
 
-`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)` 读取组件配置，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离。内部过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析出方块位置键。攻击查询不遍历平台全量方块，破坏以位置键换算的中心为圆心，真实命中点独立用于表现；命中点的平台局部位置、位置键与平台登记 ID 随结果返回。
+`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAimWithRangeMultiplier` 读取组件配置与玩家范围倍率，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离，水平破坏半径为基础半径乘以玩家倍率。内部过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析出方块位置键。攻击查询不遍历平台全量方块，破坏以位置键换算的中心为圆心，真实命中点独立用于表现；命中点的平台局部位置、位置键与平台登记 ID 随结果返回。
 
 显式参数入口 `DestroyAt(Vector3 platformLocalPosition, float radius, int platformId)` 按平台局部位置、世界半径与平台登记 ID 结算单个平台，内部先把局部位置转成世界破坏中心；`DestroyAtKey(Vector3Int platformLocalBlockKey, float radius, int platformId)` 按方块位置键结算，网络请求使用它；`DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)` 按传入的射线参数检测最近有效命中后结算。两个入口都使用调用方传入的半径，网络请求按载荷半径复算。各攻击入口均同步返回 `AttackResult`，包含可空世界命中点、命中方块世界中心、命中点平台局部位置、命中方块位置键、平台 ID、实际半径与破坏数量；位置入口使用给定局部位置，Ray 未命中时命中点为空、平台 ID 为零。攻击半径是世界单位的水平 XZ 圆，不限制高度；每个平台按世界水平 chunk 列索引从中心邻接列向外扩展，只检查与圆相交的列，并按方块中心水平距离精确筛选。一次结算每个候选方块最多处理一次，受影响的视觉与碰撞分块统一重建。
 
@@ -165,7 +169,7 @@ Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并�
 
 破坏从纯碎块 Prefab 取得碎块实例：实例按来源 Prefab 分池，池空时实例化扩容，按 Cube 容器变换放置后启用 `Fragments`；恢复方块、寿命结束与平台清理都归还实例，平台停用销毁整池。碎块保留封闭网格、独立渲染器与凸 MeshCollider。碎块实例整体位于碎块层，层名由常驻层的 `VoxelPlatformManager` 提供，破坏检测按解析出的层掩码排除这些碰撞体；工程里没有该层时碎块保持原有层。碎块表现脚本挂在碎块 Prefab 的 `Fragments` 节点，通过 `OnEnable` 接管已就位的碎块，负责刚体分组、受力和寿命；指定 `collisionDuration` 时碎块生成即有碰撞并在到期后关闭，未指定时按 `escapeTime` 先关闭再恢复；寿命结束通过平台绑定的回收入口交还实例，复用时按首次记录复位预切片姿态与刚体状态。组件停用时清理临时网格并销毁碎块池，再次启用时恢复烘焙状态。源对象编辑流程通过 `Rebuild()` 收集完整方块，运行时状态通过 `RefreshChangedBlocks()` 刷新显示状态与变换；运行用平台的 `Rebuild()` 复用烘焙数据。
 
-本地攻击距离、命中层与破坏半径集中序列化在常驻 `VoxelPlatformDestruction` 上，由 `DestroyFromAim` 逐次读取，`DestroyFromRay` 按调用方传入的参数执行一次射线查询。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置，对象池与合并缓冲的容量在构建器创建时读取。这些配置不写入烘焙数据，调整不需要重烤。`Baking/VoxelPlatformSourceSync` 直接采集源对象并登记方块表，同时维护源启停同步与渲染状态恢复。源布局采集和平台命中反查直接使用所属平台的数据，编辑器烘焙与 EditMode 测试不加载常驻层时，资源配置使用默认参数。
+本地攻击距离、命中层与破坏半径集中序列化在常驻 `VoxelPlatformDestruction` 上，由准心入口逐次读取。`DestroyFromAimWithRangeMultiplier` 接收玩家倍率缩放水平破坏半径，`DestroyFromAim` 使用基础半径，`DestroyFromRay` 按调用方传入的参数执行一次射线查询。源对象刷新间隔、碎块层名、对象池容量与合并缓冲容量由 `VoxelPlatformManager` 配置，对象池与合并缓冲的容量在构建器创建时读取。这些配置不写入烘焙数据，调整不需要重烤。`Baking/VoxelPlatformSourceSync` 直接采集源对象并登记方块表，同时维护源启停同步与渲染状态恢复。源布局采集和平台命中反查直接使用所属平台的数据，编辑器烘焙与 EditMode 测试不加载常驻层时，资源配置使用默认参数。
 
 平台场景入口为 `Assets/Core/Scenes/VoxelArena.unity`，场景职责见 `../Scene/Scene_Guide.md`。平台范围与方块配置以 Prefab 为准。
 

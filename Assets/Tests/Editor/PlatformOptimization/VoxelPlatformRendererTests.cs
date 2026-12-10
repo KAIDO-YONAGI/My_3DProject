@@ -1011,7 +1011,19 @@ public class VoxelPlatformRendererTests
     [Test]
     public void AttackReturnsTheRayDestructionResultToItsCaller()
     {
+        var statsObject = new GameObject("AttackTestStats");
+        statsObject.SetActive(false);
+        serviceObjects.Add(statsObject);
+        Component stats = statsObject.AddComponent(Type.GetType("Core.Scripts.Character.Stats.StatsManager, Assembly-CSharp"));
+        ScriptableObject statsConfig = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts.SO.PlayerStatsSO, Assembly-CSharp"));
+        serviceObjects.Add(statsConfig);
+        SetField(stats, "statsConfig", statsConfig);
+        SetField(stats, "healthChangedEvent", CreateEvent("VoidEventSO"));
+        SetField(stats, "statsChangedEvent", CreateEvent("VoidEventSO"));
+        stats.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stats, null);
+        stats.GetType().GetMethod("MultiplyAttackRange").Invoke(stats, new object[] { 3f });
         AddCubeWithFragments(Vector3.zero);
+        AddCubeWithFragments(Vector3.right);
         Invoke("Rebuild");
         Physics.SyncTransforms();
 
@@ -1041,7 +1053,8 @@ public class VoxelPlatformRendererTests
         object result = attackFromCrosshair.Invoke(attack, null);
 
         Assert.That(Result<Vector3?>(result, "HitPoint").HasValue, Is.True);
-        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(1));
+        Assert.That(Result<int>(result, "DestroyedBlockCount"), Is.EqualTo(2));
+        Assert.That(Result<float>(result, "Radius"), Is.EqualTo(1.35f).Within(0.0001f));
         Assert.That(counter.Count, Is.Zero, "直接调用只进行同步本地结算，不发布攻击表现。");
 
         UnityEngine.Object.DestroyImmediate(attackObject);

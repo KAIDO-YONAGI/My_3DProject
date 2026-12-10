@@ -1,0 +1,250 @@
+[
+  {
+    "name": "RangeMultiply_01",
+    "label": "x1.1",
+    "operation": "Multiply",
+    "value": 1.1,
+    "dimensions_blender": [
+      1.5777268409729004,
+      0.16562868654727936,
+      0.6499999761581421
+    ],
+    "vertices": 740
+  },
+  {
+    "name": "RangeMultiply_02",
+    "label": "x1.2",
+    "operation": "Multiply",
+    "value": 1.2,
+    "dimensions_blender": [
+      1.674640417098999,
+      0.16562655568122864,
+      0.6500000357627869
+    ],
+    "vertices": 1850
+  },
+  {
+    "name": "RangeMultiply_03",
+    "label": "x1.3",
+    "operation": "Multiply",
+    "value": 1.3,
+    "dimensions_blender": [
+      1.654129981994629,
+      0.16298234462738037,
+      0.6500000357627869
+    ],
+    "vertices": 2480
+  },
+  {
+    "name": "RangeMultiply_04",
+    "label": "x1.4",
+    "operation": "Multiply",
+    "value": 1.4,
+    "dimensions_blender": [
+      1.698254108428955,
+      0.16562868654727936,
+      0.6499999761581421
+    ],
+    "vertices": 590
+  },
+  {
+    "name": "RangeMultiply_05",
+    "label": "x1.5",
+    "operation": "Multiply",
+    "value": 1.5,
+    "dimensions_blender": [
+      1.6649249792099,
+      0.16298380494117737,
+      0.6500000357627869
+    ],
+    "vertices": 1640
+  },
+  {
+    "name": "RangeMultiply_06",
+    "label": "x1.6",
+    "operation": "Multiply",
+    "value": 1.6,
+    "dimensions_blender": [
+      1.6603240966796875,
+      0.16297994554042816,
+      0.6499999761581421
+    ],
+    "vertices": 2300
+  },
+  {
+    "name": "RangeMultiply_07",
+    "label": "x1.7",
+    "operation": "Multiply",
+    "value": 1.7,
+    "dimensions_blender": [
+      1.6797113418579102,
+      0.16562868654727936,
+      0.6499999761581421
+    ],
+    "vertices": 900
+  },
+  {
+    "name": "RangeMultiply_08",
+    "label": "x1.8",
+    "operation": "Multiply",
+    "value": 1.8,
+    "dimensions_blender": [
+      1.6514179706573486,
+      0.16287870705127716,
+      0.6500000357627869
+    ],
+    "vertices": 3010
+  },
+  {
+    "name": "RangeMultiply_09",
+    "label": "x1.9",
+    "operation": "Multiply",
+    "value": 1.9,
+    "dimensions_blender": [
+      1.6501432657241821,
+      0.162876158952713,
+      0.6500000357627869
+    ],
+    "vertices": 2300
+  },
+  {
+    "name": "RangeMultiply_10",
+    "label": "x2.0",
+    "operation": "Multiply",
+    "value": 2.0,
+    "dimensions_blender": [
+      1.6486968994140625,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 3160
+  },
+  {
+    "name": "RangeAdd_01",
+    "label": "+0.1",
+    "operation": "Add",
+    "value": 0.1,
+    "dimensions_blender": [
+      1.5324108600616455,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 2050
+  },
+  {
+    "name": "RangeAdd_02",
+    "label": "+0.2",
+    "operation": "Add",
+    "value": 0.2,
+    "dimensions_blender": [
+      1.6277952194213867,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 3160
+  },
+  {
+    "name": "RangeAdd_03",
+    "label": "+0.3",
+    "operation": "Add",
+    "value": 0.3,
+    "dimensions_blender": [
+      1.6340200901031494,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 3790
+  },
+  {
+    "name": "RangeAdd_04",
+    "label": "+0.4",
+    "operation": "Add",
+    "value": 0.4,
+    "dimensions_blender": [
+      1.6510097980499268,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 1900
+  },
+  {
+    "name": "RangeAdd_05",
+    "label": "+0.5",
+    "operation": "Add",
+    "value": 0.5,
+    "dimensions_blender": [
+      1.6447997093200684,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 2950
+  },
+  {
+    "name": "RangeAdd_06",
+    "label": "+0.6",
+    "operation": "Add",
+    "value": 0.6,
+    "dimensions_blender": [
+      1.6402385234832764,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 3610
+  },
+  {
+    "name": "RangeAdd_07",
+    "label": "+0.7",
+    "operation": "Add",
+    "value": 0.7,
+    "dimensions_blender": [
+      1.6327638626098633,
+      0.16297902166843414,
+      0.6500000357627869
+    ],
+    "vertices": 2210
+  },
+  {
+    "name": "RangeAdd_08",
+    "label": "+0.8",
+    "operation": "Add",
+    "value": 0.8,
+    "dimensions_blender": [
+      1.631335735321045,
+      0.16287687420845032,
+      0.6499999761581421
+    ],
+    "vertices": 4320
+  },
+  {
+    "name": "RangeAdd_09",
+    "label": "+0.9",
+    "operation": "Add",
+    "value": 0.9,
+    "dimensions_blender": [
+      1.630079746246338,
+      0.162876158952713,
+      0.6500000357627869
+    ],
+    "vertices": 3610
+  },
+  {
+    "name": "RangeAdd_10",
+    "label": "+1",
+    "operation": "Add",
+    "value": 1.0,
+    "dimensions_blender": [
+      0.8375332951545715,
+      0.16562868654727936,
+      0.6499999761581421
+    ],
+    "vertices": 410
+  },
+  {
+    "name": "EnemyFootArrow",
+    "dimensions_blender": [
+      0.9107428193092346,
+      0.14000000059604645,
+      0.9950451254844666
+    ]
+  }
+]

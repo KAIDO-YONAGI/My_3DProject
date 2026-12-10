@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Core.Scripts.Character.Stats
 {
@@ -17,6 +18,9 @@ namespace Core.Scripts.Character.Stats
         public int damage;
         /// <summary>移动速度，单位米每秒。</summary>
         public float speed;
+
+        /// <summary>水平攻击破坏半径相对基础配置的倍率。</summary>
+        [Min(0.1f)] public float attackRangeMultiplier = 1f;
 
         /// <summary>字段级拷贝；字段全是值类型，浅拷贝即可。</summary>
         public PlayerStatsData Clone() => (PlayerStatsData)MemberwiseClone();

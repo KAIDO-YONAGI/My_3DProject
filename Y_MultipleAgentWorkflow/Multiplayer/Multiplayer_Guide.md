@@ -27,6 +27,7 @@
 
 - `AutoStartClient`：编辑器和普通客户端读取 `NetworkManager.networkAddress` 发起连接，断线后按重试间隔重连。批处理进程、活动 Server 和活动 Client 跳过自动连接。
 - `NetworkCharacterManager`：按角色编号维护一份完整角色 Prefab，装配网络玩家表现，按身份管理相机、输入、控制器和碰撞体，并切换单机与联机表现。
+- `EnemyFootTracker`：挂在 `NetworkPlayer` 根节点，本地玩家位于远程角色下方且目标脚底处于相机视口内时显示红色三角形。箭头尖端以角色碰撞体底部为锚点，朝向本地相机，保持屏幕尺寸，并通过专用材质穿过平台显示。角色高度与视口条件由各客户端本地计算。
 - `CharacterIdSync`：同步 `characterId`，通过 `CommandSetCharacter` 接收本地玩家启动时上报的本机默认编号和本地拥有者提交的角色选择。
 - `CharacterMotionSync`：同步运动表现快照（状态编号、局部方向、动画权重），拥有者上行、服务器校验并转发、远程客户端据此驱动动画。线格式与约束见 `Sync_Protocol.md` 的「运动表现」一节。
 - `NetworkAudioPlayer`：接收 `AudioPlayerManager` 转交的本地音效请求，仅由本地拥有者通过 Command 上行音效类型和可选位置，服务器经 ClientRpc 转发给观察者，拥有者由 `includeOwner = false` 排除。

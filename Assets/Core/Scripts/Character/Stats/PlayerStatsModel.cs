@@ -27,6 +27,21 @@ namespace Core.Scripts.Character.Stats
         /// <summary>移动速度，单位米每秒。</summary>
         public float Speed => data.speed;
 
+        /// <summary>水平攻击破坏半径倍率。</summary>
+        public float AttackRangeMultiplier => data.attackRangeMultiplier;
+
+        /// <summary>把当前攻击范围倍率乘以指定值。</summary>
+        public void MultiplyAttackRange(float multiplier)
+        {
+            data.attackRangeMultiplier = Mathf.Max(0.1f, data.attackRangeMultiplier * multiplier);
+        }
+
+        /// <summary>给当前攻击范围倍率增加指定值。</summary>
+        public void AddAttackRange(float amount)
+        {
+            data.attackRangeMultiplier = Mathf.Max(0.1f, data.attackRangeMultiplier + amount);
+        }
+
         /// <summary>调整生命上限，结果最低为 1；当前生命不随上限变化自动回满。</summary>
         /// <param name="amount">上限增量，可为负。</param>
         public void UpdateMaxHealth(int amount)

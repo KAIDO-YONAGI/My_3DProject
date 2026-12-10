@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：玩家攻击范围倍率
+
+- `PlayerStatsData` 与只读视图包含 `AttackRangeMultiplier`，`PlayerStatsModel` 的 `MultiplyAttackRange` 乘算当前倍率，`AddAttackRange` 增加当前倍率。`StatsManager` 写入后广播属性事件。依据：`Assets/Core/Scripts/Character/Stats/PlayerStatsModel.cs:31`、`:34`、`:40`。
+- `Attack` 按当前倍率调用 `DestroyFromAimWithRangeMultiplier`，实际半径进入本地破坏结果与网络请求。依据：`Assets/Core/Scripts/Gameplay/Interactions/Attack.cs:126`、`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:119`。
+- 验证记录为 `Tools/RangeLoot/validation.json`，专项覆盖倍率运算、相邻方块破坏、事件次数与攻击载荷半径。
+- 维护计数：`2/5 → 3/5`。
+
 ## 2026-12-10：攻击组件迁出 Character 域
 
 - `Attack` 由 `Assets/Core/Scripts/Character/Interactions/` 迁到 `Assets/Core/Scripts/Gameplay/Interactions/`，命名空间改为 `Core.Scripts.Gameplay.Interactions`（`Attack.cs:8`、`:15`）；`Character/Interactions/` 目录与 `.meta` 删除，`GameplayModule` 的 `using` 改指新命名空间（`Assets/Core/Scripts/Character/GameplayModule.cs:2`）。

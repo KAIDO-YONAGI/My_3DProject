@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：敌方脚底箭头与实际范围半径
+
+- `NetworkPlayer` 挂载 `EnemyFootTracker`，敌方高于本地玩家且脚底进入相机视口时显示红色三角形。箭头尖端锚定角色碰撞体底部，保持屏幕尺寸，专用材质使用恒通过深度检测显示平台遮挡后的标记。依据：`Assets/Core/Scripts/Networking/CharacterPresentation/EnemyFootTracker.cs:7`、`Assets/Core/Shaders/EnemyTrackingArrow.shader:12`。
+- 本地攻击将玩家范围倍率计算进 `AttackRequestPack.Radius`，远端按载荷中的实际半径复算。依据：`Assets/Core/Scripts/Gameplay/Interactions/Attack.cs:103`、`:126`。
+- 验证记录为 `Tools/RangeLoot/validation.json`，Host 用例覆盖从下方观察、从上方观察、相机背后目标与箭头脚底锚点。
+- 维护计数：`0/5 → 1/5`。
+
 ## 2026-12-10：破坏同步类改名与攻击载荷改为方块位置键
 
 - 改名：`NetworkDestructionManager` 改为 `DestructionSync`（`Assets/Core/Scripts/Networking/Sync/DestructionSync.cs:9`），`AttackNetworkBridge` 改为 `AttackSync`（`AttackSync.cs:8`）；`Attack` 持有 `AttackSync` 实例（`Assets/Core/Scripts/Gameplay/Interactions/Attack.cs:37`）。

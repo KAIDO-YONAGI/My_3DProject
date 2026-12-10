@@ -117,6 +117,8 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 ### 破坏事件
 
+本地玩家的 `AttackRangeMultiplier` 由 `StatsManager` 管理，范围拾取物按乘法或加法修改当前倍率。`Attack` 在本地结算前将基础水平破坏半径乘以倍率，实际半径写入 `AttackRequestPack.Radius`，远端按这个世界半径复算。
+
 `Attack` 在本地执行 `DestroyFromAim` 并取得有效命中点、有效命中方块位置键与正平台 ID 后，经 `AttackSync` 提交 `CommandAttack` 网络请求。网络请求与表现事件共用 `AttackRequestPack`，字段包括攻击类型、相对目标平台根节点的真实命中点、相对目标平台根节点的命中方块位置键、伤害值、世界水平半径和平台 ID。位置键是烘焙数据里的整数，客户端与服务器看到的是同一个标识；平台 ID 来自 `VoxelPlatformDestruction` 的运行时登记表，两端取值必须一致，远端按 ID 确定平台，把位置键换算成世界中心后结算，真实命中点留给表现。`DestructionEventSO` 仍是表现通知管线，载荷复用该请求包，供粒子和音效订阅者使用。
 
 ```text
