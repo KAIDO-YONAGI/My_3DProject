@@ -30,8 +30,8 @@
 - `CharacterIdSync`：同步 `characterId`，通过 `CommandSetCharacter` 接收本地玩家启动时上报的本机默认编号和本地拥有者提交的角色选择。
 - `CharacterMotionSync`：同步运动表现快照（状态编号、局部方向、动画权重），拥有者上行、服务器校验并转发、远程客户端据此驱动动画。线格式与约束见 `Sync_Protocol.md` 的「运动表现」一节。
 - `NetworkAudioPlayer`：接收 `AudioPlayerManager` 转交的本地音效请求，仅由本地拥有者通过 Command 上行音效类型和可选位置，服务器经 ClientRpc 转发给观察者，拥有者由 `includeOwner = false` 排除。
-- `NetworkDestructionManager`：接收本地攻击经 `AttackNetworkBridge` 提交的 `CommandAttack`，请求携带攻击类型、真实命中点、命中方块中心、伤害、世界水平半径与平台 ID；服务器通过 `RpcRequestAttack` 通知其他观察者按平台 ID 与命中方块中心结算，远端结算有效时发布 `DestructionEventSO` 表现通知。
-- `NetworkPlayer.prefab`：根节点承载 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync` 与 `PlayerSpawnPointReceiver`；根节点下嵌套 `Assets/Core/Prefabs/NetworkGamePlayModule.prefab`，承载 `NetworkAudioPlayer` 与 `NetworkDestructionManager`；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
+- `DestructionSync`：接收本地攻击经 `AttackSync` 提交的 `CommandAttack`，请求携带攻击类型、真实命中点、命中方块位置键、伤害、世界水平半径与平台 ID；服务器通过 `RpcRequestAttack` 通知其他观察者按平台 ID 与位置键结算，远端结算有效时发布 `DestructionEventSO` 表现通知。
+- `NetworkPlayer.prefab`：根节点承载 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync` 与 `PlayerSpawnPointReceiver`；根节点下嵌套 `Assets/Core/Prefabs/NetworkGamePlayModule.prefab`，承载 `NetworkAudioPlayer` 与 `DestructionSync`；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
 - `PersistentScene` 的 `Managers/NetworkManager` 节点：承载 Mirror `NetworkManager`、`NetworkManagerHUD`、`KcpTransport` 和 `AutoStartClient`。
 - `NetworkStartPosition`：玩法场景 `MultiplayerSampleScene` 中的两个网络出生点。
 
@@ -39,7 +39,7 @@
 
 `FeedbackEventSO` 是跨模块的音效请求入口，载荷为 `AudioRequest`，包含音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅该事件并负责本地播放；联网且存在本地玩家时，再把请求交给该玩家网络根下 `NetworkGamePlayModule` 上的 `NetworkAudioPlayer`。网络组件只校验本地拥有者与客户端 Ready 状态，随后通过 Command 和 ClientRpc 向其他观察者转发。
 
-`Attack` 在组件内持有一份 `AttackNetworkBridge`。桥接器缓存玩家根的 `NetworkIdentity`，按 `NetworkClient.localPlayer` 缓存玩家层级内的 `NetworkDestructionManager`，在已连接、组件属于本地玩家且客户端 Ready 时提交 `CommandAttack`。本地射线破坏结算成功后，`Attack` 直接提交 `AttackRequestPack`，并在本地攻击回路末尾将同一个载荷发布到 `DestructionEventSO`。`PlatformLocalPosition` 是射线真实命中点的平台局部坐标，`PlatformLocalBlockCenter` 是命中方块中心的平台局部坐标，`Radius` 为世界单位的水平半径。服务器通过 `RpcRequestAttack(includeOwner = false)` 让远端观察者按平台 ID 与命中方块中心重建世界破坏中心并结算，随后发布同一载荷供表现订阅者使用；拥有者不接收 RPC，因此本地表现只触发一次。
+`Attack` 在组件内持有一份 `AttackSync`。桥接器缓存玩家根的 `NetworkIdentity`，按 `NetworkClient.localPlayer` 缓存玩家层级内的 `DestructionSync`，在已连接、组件属于本地玩家且客户端 Ready 时提交 `CommandAttack`。本地射线破坏结算成功后，`Attack` 直接提交 `AttackRequestPack`，并在本地攻击回路末尾将同一个载荷发布到 `DestructionEventSO`。`PlatformLocalPosition` 是射线真实命中点的平台局部坐标，`PlatformLocalBlockKey` 是命中方块的位置键（整数），`Radius` 为世界单位的水平半径。服务器通过 `RpcRequestAttack(includeOwner = false)` 让远端观察者按平台 ID 与位置键重建世界破坏中心并结算，随后发布同一载荷供表现订阅者使用；拥有者不接收 RPC，因此本地表现只触发一次。
 
 ## 连接与玩家生成
 

@@ -1019,7 +1019,7 @@ public class VoxelPlatformRendererTests
         attackObject.SetActive(false);
         serviceObjects.Add(attackObject);
         Component attack = attackObject.AddComponent(
-            Type.GetType("Core.Scripts.Character.Interactions.Attack, Assembly-CSharp"));
+            Type.GetType("Core.Scripts.Gameplay.Interactions.Attack, Assembly-CSharp"));
         attackObject.transform.position = new Vector3(0, 3, 0);
         attackObject.transform.forward = Vector3.down;
         SetField(attack, "playerRoot", attackObject.transform);

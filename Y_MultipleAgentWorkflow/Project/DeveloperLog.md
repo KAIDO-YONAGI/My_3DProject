@@ -4,6 +4,14 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：开局条件进入 ArenaStartTrigger
+
+- `VoxelPlatformDestructionTrigger` 改名为 `ArenaStartTrigger`，仍是 `YSingleton`（`Assets/Core/Scripts/VoxelPlatform/Destruction/ArenaStartTrigger.cs:16`）。
+- 开局条件：进入触发器的玩家数达到 `NetworkManager.singleton.numPlayers` 时广播开局事件，随后放开平台刚体、开启围栏并结算区域破坏（`ArenaStartTrigger.cs:57`、`:61`、`:68`）；玩家离开时递减计数，下限为零（`:73`）。
+- 区域结算由 `SetInitPlatform` 执行，`oneShot` 只约束区域破坏（`ArenaStartTrigger.cs:81`）。
+- 文档同步：`Project_Guide.md` 的开局入口说明、`docs/VoxelPlatformRenderer.md` 与 `docs/体素平台结构.md` 的触发器条目、`docs/images/` 两张结构图的类名按当前实现改写。
+- 维护计数：`3/5 → 4/5`。
+
 ## 2026-12-10：体素平台方块数据按表拆分
 
 - 运行时拆表：`VoxelPlatformBlock` 只保留位置键、分块键、遮挡资格、启停与几何；`occupied` 的值改为 `VoxelPlatformBlockOccupancy`（分块键 + 启停），渲染配置按材质存入 `renderSettings`，碎块来源按方块位置存入 `fragments`，源引用按方块位置存入 `sources`。占据索引命中后按记录的分块回到该分块的方块列表取运行记录。依据：`Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformData.cs:9`、`:39`、`:46`、`:54`、`:67`，`Assets/Core/Scripts/VoxelPlatform/Data/VoxelPlatformBlockTable.cs:14-20`、`:52`、`:86-118`。

@@ -10,8 +10,8 @@ participant "常驻破坏入口\nVoxelPlatformDestruction" as Entry
 participant "单平台运行状态\nVoxelPlatformRuntime" as Runtime
 participant "候选筛选\nDestructionTargeting" as Targeting
 participant "碎块与网格\nFragments / MeshBuilder" as Builders
-participant "服务器\nNetworkDestructionManager" as Server
-participant "其他客户端\nNetworkDestructionManager" as Remote
+participant "服务器\nDestructionSync" as Server
+participant "其他客户端\nDestructionSync" as Remote
 participant "表现订阅者\n粒子与音效" as Present
 
 Input -> Entry : 从相机发射线，取最近有效平台

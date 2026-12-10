@@ -2,7 +2,7 @@
 
 文档 ID：`BUS-PROJECT`
 状态：`Active`
-维护计数：`3/5`
+维护计数：`4/5`
 最后更新：`2026-12-10`
 
 ## 维护规则
@@ -24,7 +24,7 @@
 | 圆形平台、编辑器烘焙、轻量方块、合并碰撞、相邻面剔除、纯碎块 Prefab 与碎块实例池 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
 | 平台职责目录、命中定位、源布局采集、烘焙剥离与碎块表现脚本接入 | `Project_Guide.md` |
 | 平台运行状态、本地攻击检测配置与平台注册归属 | `Project_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
-| 攻击组件、相机组件与 Inspector 配置 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Character/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Prefabs/GamePlayModule.prefab` |
+| 攻击组件、相机组件与 Inspector 配置 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Prefabs/GamePlayModule.prefab` |
 | 按体积批量破坏、标记碰撞体与触发器结算 | `Project_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/Destruction/` |
 | 平台局部保留独立方块、排除烘焙与中央区域编辑 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
 | 共用 Animator Controller、角色覆盖资产与 Prefab 动画绑定 | `Project_Guide.md`、`../Character/Character_Guide.md`，核对共用 Controller 与 `Assets/Core/Animations/Characters/` |
@@ -66,7 +66,7 @@
 - `Assets/Core/Prefabs/Characters/`
 - `Assets/Core/Prefabs/MinecraftClassic/`
 - `Assets/Core/Scripts/Scene/`
-- `Assets/Core/Scripts/Character/Interactions/`
+- `Assets/Core/Scripts/Gameplay/Interactions/`
 - `Assets/Core/Scripts/Camera/`
 - `Assets/Core/Scripts/VoxelPlatform/`
 - `Assets/Core/Prefabs/GamePlayModule.prefab`

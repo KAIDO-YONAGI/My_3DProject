@@ -12,14 +12,14 @@ title 体素平台模块总览
 
 package "外部调用方" as External {
   class "Attack\n本地准心攻击" as Attack
-  class "NetworkDestructionManager\n远端破坏请求" as NetDestruction
+  class "DestructionSync\n远端破坏请求" as NetDestruction
 }
 
 package "组件层：场景与 Prefab 上的入口" as Components {
   class "VoxelPlatformRenderer\n平台组件：生命周期、序列化与公开入口" as Renderer
   class "VoxelPlatformRegister\n场景加载后发布平台与编号" as Register
   class "VoxelPlatformDestruction\n常驻单例：攻击与区域破坏的结算入口" as Destruction
-  class "VoxelPlatformDestructionTrigger\n触发器：开局事件与按区域破坏" as Trigger
+  class "ArenaStartTrigger\n触发器：开局事件与按区域破坏" as Trigger
   class "VoxelPlatformManager\n常驻单例：刷新节奏、碎块层与资源池容量" as Manager
   class "VoxelPlatformBakeExclusion\n烘焙排除标记" as Exclusion
 }

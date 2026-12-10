@@ -43,7 +43,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 - `CharacterInputReader` 是唯一输入入口，按需创建并启用 `PlayerControls`。
 - `AudioTriggerManager` 复用 `CharacterInputReader` 读取测试音效输入，在组件停用时释放输入资源。
-- `Attack` 保留序列化引用、公开接口与 Unity 回调，组件自身持有 `CharacterInputReader`、`AttackNetworkBridge` 与攻击拒绝状态，在回调内完成事件订阅与退订、输入读取、射线提交与表现事件发布。
+- `Attack` 保留序列化引用、公开接口与 Unity 回调，组件自身持有 `CharacterInputReader`、`AttackSync` 与攻击拒绝状态，在回调内完成事件订阅与退订、输入读取、射线提交与表现事件发布。
 - `PlayerCharacterController` 读取输入并组织移动和表现更新。
 - `CharacterInput` 保存当前帧的移动、疾跑和跳跃输入。
 - `CharacterMotor` 根据相机水平朝向计算世界移动方向，处理加减速、重力、跳跃和 `CharacterController.Move`。
@@ -150,15 +150,15 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 准心交互
 
-`Attack` 位于独立的 `GamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`Attack.Update` 先通过 `AttackNetworkBridge.IsLocalCharacter()` 排除远程角色，再检查攻击拒绝状态、`AttackPressed` 与光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
+`Attack` 位于独立的 `GamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`Attack.Update` 先通过 `AttackSync.IsLocalCharacter()` 排除远程角色，再检查攻击拒绝状态、`AttackPressed` 与光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
 
-`Attack` 的攻击拒绝状态初值为 `true`。组件在 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅并释放输入；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `VoxelPlatformDestructionTrigger` 在玩家进入触发器时广播。组件停用期间不接收事件，重新启用后保留原有拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
+`Attack` 的攻击拒绝状态初值为 `true`。组件在 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅并释放输入；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `ArenaStartTrigger` 广播：进入触发器的玩家数达到 `NetworkManager.singleton.numPlayers` 时广播，随后放开平台刚体、开启围栏并按 `oneShot` 结算区域破坏。组件停用期间不接收事件，重新启用后保留原有拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
 
 `Attack.AttackFromCrosshair()` 调用 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)`。该入口从常驻组件的 Inspector 配置读取攻击距离、命中层与破坏半径，以相机位置为起点、相机朝向为方向，检测距离取角色根节点到相机的距离再加上攻击距离，相机在角色身后的那段不占用攻击范围。入口内部执行射线查询、自身层级与碎块层过滤、最近有效平台筛选和命中方块解析。
 
-射线命中最近的有效合并平台后，`AttackResult` 返回世界空间 `HitPoint`、世界空间 `BlockCenter`、两者的平台局部位置 `PlatformLocalPosition` 与 `PlatformLocalBlockCenter`、平台登记 ID、实际半径与破坏数量；射线未命中平台时两个世界位置为空。破坏以命中方块中心为圆心，按世界 XZ 平面圆形筛选方块中心，Y 高度不设上限。从圆心所在的世界 chunk 列向邻接列扩展，只检查与圆相交的候选列，再按中心水平距离精确判断。显式接口 `DestroyAt` 与 `DestroyFromRay` 使用调用方传入的世界半径，网络请求的半径按载荷结算。
+射线命中最近的有效合并平台后，`AttackResult` 返回世界空间 `HitPoint`、世界空间 `BlockCenter`、命中点的平台局部位置 `PlatformLocalPosition`、命中方块的位置键 `PlatformLocalBlockKey`、平台登记 ID、实际半径与破坏数量；射线未命中平台时两个世界位置为空。破坏以命中方块中心为圆心，按世界 XZ 平面圆形筛选方块中心，Y 高度不设上限。从圆心所在的世界 chunk 列向邻接列扩展，只检查与圆相交的候选列，再按中心水平距离精确判断。显式接口 `DestroyAt`、`DestroyAtKey` 与 `DestroyFromRay` 使用调用方传入的世界半径，网络请求的半径按载荷结算。
 
-`Attack.Update` 在本地破坏后构造 `AttackRequestPack`，通过 `AttackNetworkBridge` 查找本地玩家、维护网络组件缓存并调用 `CommandAttack`，随后发布 `DestructionEventSO`。载荷中的 `PlatformLocalPosition` 是真实命中点，`PlatformLocalBlockCenter` 是命中方块中心，两者都相对目标平台根节点，`Radius` 是世界单位。本地破坏、服务器转发与远端复算的网络链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
+`Attack.Update` 在本地破坏后构造 `AttackRequestPack`，通过 `AttackSync` 查找本地玩家、维护网络组件缓存并调用 `CommandAttack`，随后发布 `DestructionEventSO`。载荷中的 `PlatformLocalPosition` 是真实命中点，`PlatformLocalBlockKey` 是命中方块的位置键，两者都相对目标平台根节点，`Radius` 是世界单位。本地破坏、服务器转发与远端复算的网络链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
 
 
 ## 玩家数值与生命值
@@ -172,11 +172,11 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 目录约定
 
-- 角色脚本按功能归入 `Assets/Core/Scripts/Character/` 根目录与 `Input/`、`Movement/`、`Movement/States/`、`Animation/`、`Presentation/`、`Stats/`、`Interactions/`、`StateMachine/`；根目录放 `PlayerCharacterController`、`PlayerSpawnPointReceiver` 与 `GameplayModule`。移动参数随运动代码，动画驱动位于 `Animation/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
+- 角色脚本按功能归入 `Assets/Core/Scripts/Character/` 根目录与 `Input/`、`Movement/`、`Movement/States/`、`Animation/`、`Presentation/`、`Stats/`、`StateMachine/`；根目录放 `PlayerCharacterController`、`PlayerSpawnPointReceiver` 与 `GameplayModule`。移动参数随运动代码，动画驱动位于 `Animation/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
 - 通用分层状态机框架归入 `Assets/Core/Scripts/Character/StateMachine/`，带独立程序集 `Core.FrameWork.StateMachine`，`autoReferenced` 使其可被运行时与测试引用；角色专用的状态节点留在 `Movement/States/`，不放进框架目录。新增状态的写法和联网需同步改动的清单见该目录 `README.md`。
 - 相机位于 `Assets/Core/Scripts/Camera/`。
-- 攻击组件位于 `Assets/Core/Scripts/Character/Interactions/`，相机组件与轨道、光标、避让、旋转计算对象位于 `Assets/Core/Scripts/Camera/`。
-- 网络脚本位于 `Assets/Core/Scripts/Networking/`：`Connection/` 放自动连接，`Sync/` 放角色编号与运动同步，`CharacterPresentation/` 放角色表现装配。
+- 攻击组件位于 `Assets/Core/Scripts/Gameplay/Interactions/`，相机组件与轨道、光标、避让、旋转计算对象位于 `Assets/Core/Scripts/Camera/`。
+- 网络脚本位于 `Assets/Core/Scripts/Networking/`：`Connection/` 放自动连接，`Sync/` 放角色编号、运动、音频、破坏与攻击同步，`CharacterPresentation/` 放角色表现装配。
 - 第三方插件统一放 `Assets/Plugins/`：`Mirror/` 带 asmdef，`DynamicBone/` 无 asmdef，编译进 `Assembly-CSharp-firstpass`，被角色 Prefab 以 GUID 引用。
 - 测试目录与运行时代码同构：`Assets/Tests/PlayMode/Camera/` 对应程序集 `Core.Camera.PlayModeTests`，`Assets/Tests/PlayMode/Networking/` 对应 `Core.Networking.PlayModeTests`，`Assets/Tests/Editor/` 对应 `Core.EditorTests`。移动脚本必须连同 `.meta` 一起移动，保持 Prefab 与场景引用有效。
 

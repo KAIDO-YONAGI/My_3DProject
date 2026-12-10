@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using Core.Scripts.Common;
 using Core.Scripts.SO;
+using Mirror;
 using UnityEngine;
 
 namespace Core.Scripts.VoxelPlatform.Destruction
@@ -10,8 +13,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
     /// 触发器自身或进入它的物体上需要有 Rigidbody。
     /// 玩家进入触发器时同时广播开局事件，订阅方自行决定收到后的行为。
     /// </summary>
-    [DisallowMultipleComponent, AddComponentMenu("Environment/Voxel Platform Destruction Trigger")]
-    public class VoxelPlatformDestructionTrigger : MonoBehaviour
+    public class ArenaStartTrigger : YSingleton<ArenaStartTrigger>
     {
         [SerializeField] private Rigidbody platform;
         [SerializeField] private GameObject fence;
@@ -28,7 +30,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         private bool fired;
 
         /// <summary>检查平台刚体和围栏引用是否配置。</summary>
-        private void Awake()
+        protected override void OnSingletonInitialized()
         {
             ValidateReferences();
         }
@@ -50,23 +52,33 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             }
         }
 
+        private int countInReadyZone = 0;
         /// <summary>玩家进入时广播开局事件、结算区域破坏并切换平台状态。</summary>
         private void OnTriggerEnter(Collider other)
         {
             if (!other.CompareTag("Player")) return;
+            countInReadyZone++;
+            if (countInReadyZone < NetworkManager.singleton.numPlayers) return;
             // 广播先于破坏结算，订阅方在平台状态改变前收到通知。
             if (gameStartEventSO != null)
             {
                 gameStartEventSO.OnEventRaised();
             }
 
-            Fire();
+            SetInitPlatform();
             platform.isKinematic = false;
             fence.SetActive(true);
         }
 
+        private void OnTriggerExit(Collider other)
+        {
+            if (!other.CompareTag("Player")) return;
+            countInReadyZone--;
+            if (countInReadyZone < 0) countInReadyZone = 0;
+        }
+
         /// <summary>立即按区域结算一次破坏。</summary>
-        private void Fire()
+        private void SetInitPlatform()
         {
             if (oneShot && fired) return;
             fired = true;

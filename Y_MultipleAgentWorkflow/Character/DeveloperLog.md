@@ -4,6 +4,13 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：攻击组件迁出 Character 域
+
+- `Attack` 由 `Assets/Core/Scripts/Character/Interactions/` 迁到 `Assets/Core/Scripts/Gameplay/Interactions/`，命名空间改为 `Core.Scripts.Gameplay.Interactions`（`Attack.cs:8`、`:15`）；`Character/Interactions/` 目录与 `.meta` 删除，`GameplayModule` 的 `using` 改指新命名空间（`Assets/Core/Scripts/Character/GameplayModule.cs:2`）。
+- `Attack` 的网络桥接对象为 `AttackSync`，网络身份判断仍走 `IsLocalCharacter()`；`AttackNetworkBridge` 的文件与类型不再存在（`Attack.cs:37`、`:92`）。
+- 文档同步：`Character_Guide.md` 的准心交互、目录约定与网络脚本分类，`Character/Router.md` 的任务路由与证据路径改指 `Assets/Core/Scripts/Gameplay/Interactions/`。
+- 维护计数：`1/5 → 2/5`。
+
 ## 2026-12-01：Character 域文档与相机、角色注释按当前实现同步
 
 - `CameraService` 与 `AttackService` 已从代码库删除，职责回到组件：`ThirdPersonCamera` 以私有字段持有 `CharacterInputReader`、`CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `started`、`initialized` 标记，并在 `LateUpdate` 内完成输入读取、朝向纠正、避让与 Transform 写入；`Attack` 以私有字段持有 `CharacterInputReader`、`AttackNetworkBridge` 与 `attackRejected`，在 `OnEnable`、`OnDisable`、`Update`、`OnDestroy` 中完成事件订阅、输入读取、射线提交与表现事件发布。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:84`、`:86`、`:88`、`:90`、`:92`、`:94`、`:146`、`:196`、`:211`；`Assets/Core/Scripts/Character/Interactions/Attack.cs:35`、`:37`、`:39`、`:80`、`:89`、`:114`。

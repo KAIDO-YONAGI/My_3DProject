@@ -6,6 +6,13 @@
 
 跨知识域结构变更和根索引维护记录在此；业务证据记录到对应知识域的 `DeveloperLog.md`。
 
+## 2026-12-10：新增 Gameplay 代码目录与同步类改名
+
+- 新增 `Assets/Core/Scripts/Gameplay/`，`Interactions/` 下放 `Attack`，该组件从 `Assets/Core/Scripts/Character/` 迁出，`Character/Interactions/` 目录删除。
+- 网络同步类改名：`NetworkDestructionManager` 改为 `DestructionSync`，`AttackNetworkBridge` 改为 `AttackSync`。
+- 根索引同步：`Project_Overview.md` 的代码模块地图与模块表增加 `Gameplay` 一项，`Sync/` 与 `Destruction/` 的类名按当前实现改写。
+- 业务证据：`Character/DeveloperLog.md`、`Multiplayer/DeveloperLog.md`、`Project/DeveloperLog.md` 同日条目。
+
 ## 2026-12-10：代码修改规则新增组件唯一性一条
 
 - 变动性质：根入口规则与跨功能域路由维护。

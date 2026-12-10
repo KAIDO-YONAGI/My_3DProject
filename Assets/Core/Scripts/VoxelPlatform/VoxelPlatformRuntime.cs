@@ -142,17 +142,17 @@ namespace Core.Scripts.VoxelPlatform
             return true;
         }
 
-        /// <summary>由命中 Collider 找到对应 chunk，并解析命中的平台局部方块位置。</summary>
-        public bool TryGetBlockPosition(RaycastHit hit, out Vector3 localPosition)
+        /// <summary>由命中 Collider 找到对应 chunk，并解析命中方块的位置键。</summary>
+        public bool TryGetBlockPosition(RaycastHit hit, out Vector3Int positionKey)
         {
             if (!meshes.Collisions.TryGetChunk(hit.collider, out Vector3Int chunk) ||
                 !blocks.TryGetChunkBlocks(chunk, out List<VoxelPlatformBlock> candidates))
             {
-                localPosition = default;
+                positionKey = default;
                 return false;
             }
 
-            localPosition = default;
+            positionKey = default;
 
             // 命中点先换到平台局部空间，后续比较都在同一套坐标里进行。
             Vector3 platformPoint = Resources.PlatformRoot.InverseTransformPoint(hit.point);
@@ -180,9 +180,9 @@ namespace Core.Scripts.VoxelPlatform
             }
 
             if (result == null) return false;
-            // 按与 SetBlockActive 相同的精度还原局部中心，反查结果可以直接用于破坏与恢复。
-            // 中心从位置键换回浮点，平台平移旋转后仍是同一方块的稳定标识。
-            localPosition = (Vector3)result.Position / VoxelPlatformGeometry.PositionPrecision;
+            // 位置键是方块在平台局部空间里的稳定标识，命中结果与网络载荷都带它；
+            // 需要浮点中心时用 VoxelPlatformGeometry.CenterOf 换算。
+            positionKey = result.Position;
             return true;
         }
 

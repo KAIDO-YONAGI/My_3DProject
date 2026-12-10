@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Core.Scripts.Common;
 using Core.Scripts.SO;
+using Core.Scripts.VoxelPlatform.Rendering;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityScene = UnityEngine.SceneManagement.Scene;
@@ -121,6 +122,23 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>按平台根节点局部破坏中心、世界水平半径和平台注册 ID 结算破坏。</summary>
         public AttackResult DestroyAt(Vector3 platformLocalPosition, float radius, int platformId)
         {
+            // 调用方给的是坐标，结果里的方块标识由同一个坐标量化而来；网络路径用 DestroyAtKey 直接给键。
+            return DestroyAtCore(platformLocalPosition,
+                VoxelPlatformGeometry.PositionKeyOf(platformLocalPosition), radius, platformId);
+        }
+
+        /// <summary>按方块位置键、世界水平半径和平台注册 ID 结算破坏。</summary>
+        public AttackResult DestroyAtKey(Vector3Int platformLocalBlockKey, float radius, int platformId)
+        {
+            // 键是平台局部的整数标识，远端用它换算世界中心，结算不依赖浮点载荷。
+            return DestroyAtCore(VoxelPlatformGeometry.CenterOf(platformLocalBlockKey),
+                platformLocalBlockKey, radius, platformId);
+        }
+
+        /// <summary>两种入口共用的结算：中心决定世界圆心，键原样带进结果。</summary>
+        private AttackResult DestroyAtCore(Vector3 platformLocalPosition, Vector3Int platformLocalBlockKey,
+            float radius, int platformId)
+        {
             if (!IsFinite(platformLocalPosition) || platformId <= 0)
                 return default;
 
@@ -129,7 +147,7 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
             Vector3 worldCenter = platform.transform.TransformPoint(platformLocalPosition);
             int destroyed = platform.Runtime.DestroyBlocksAroundWorldCenter(worldCenter, radius);
-            return new AttackResult(worldCenter, worldCenter, platformLocalPosition, platformLocalPosition,
+            return new AttackResult(worldCenter, worldCenter, platformLocalPosition, platformLocalBlockKey,
                 platformId, destroyed, radius);
         }
 
@@ -150,15 +168,16 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
             if (!TryFindNearestPlatformHit(candidates, ignoredRoot,
                     out VoxelPlatformRenderer platform, out int platformId,
-                    out RaycastHit hit, out Vector3 blockLocalPosition))
+                    out RaycastHit hit, out Vector3Int blockLocalKey))
                 return new AttackResult(null, null, default, default, 0, 0, radius);
 
             // 射线命中点常压在方块边界上，只按方块中心距离筛会漏掉命中的那块方块。
-            // 因此破坏结算以命中方块中心为圆心，真实命中点单独保留给表现。
-            Vector3 worldBlockCenter = platform.transform.TransformPoint(blockLocalPosition);
+            // 因此破坏结算以命中方块中心为圆心，真实命中点单独保留给表现；中心由位置键换算。
+            Vector3 blockLocalCenter = VoxelPlatformGeometry.CenterOf(blockLocalKey);
+            Vector3 worldBlockCenter = platform.transform.TransformPoint(blockLocalCenter);
             int destroyed = platform.Runtime.DestroyBlocksAroundWorldCenter(worldBlockCenter, radius);
             Vector3 platformLocalPosition = platform.transform.InverseTransformPoint(hit.point);
-            return new AttackResult(hit.point, worldBlockCenter, platformLocalPosition, blockLocalPosition,
+            return new AttackResult(hit.point, worldBlockCenter, platformLocalPosition, blockLocalKey,
                 platformId, destroyed, radius);
         }
 
@@ -182,16 +201,16 @@ namespace Core.Scripts.VoxelPlatform.Destruction
             return destroyed;
         }
 
-        /// <summary>从物理命中中选出最近且能解析到活动平台方块的命中，并返回命中方块的平台局部中心。</summary>
+        /// <summary>从物理命中中选出最近且能解析到活动平台方块的命中，并返回命中方块的位置键。</summary>
         private bool TryFindNearestPlatformHit(RaycastHit[] candidates,
             Transform ignoredRoot, out VoxelPlatformRenderer nearestPlatform, out int nearestPlatformId,
             out RaycastHit nearestHit,
-            out Vector3 nearestBlockLocalPosition)
+            out Vector3Int nearestBlockKey)
         {
             nearestPlatform = null;
             nearestPlatformId = 0;
             nearestHit = default;
-            nearestBlockLocalPosition = default;
+            nearestBlockKey = default;
             float nearestDistance = float.MaxValue;
             for (int index = 0; index < candidates.Length; index++)
             {
@@ -206,14 +225,14 @@ namespace Core.Scripts.VoxelPlatform.Destruction
                 VoxelPlatformRenderer platform = candidateCollider.GetComponentInParent<VoxelPlatformRenderer>();
                 if (!platform || !platform.isActiveAndEnabled ||
                     !TryGetRegisteredPlatformId(platform, out int platformId) ||
-                    !platform.Runtime.TryGetBlockPosition(candidate, out Vector3 blockLocalPosition))
+                    !platform.Runtime.TryGetBlockPosition(candidate, out Vector3Int blockKey))
                     continue;
 
                 nearestDistance = candidate.distance;
                 nearestPlatform = platform;
                 nearestPlatformId = platformId;
                 nearestHit = candidate;
-                nearestBlockLocalPosition = blockLocalPosition;
+                nearestBlockKey = blockKey;
             }
 
             return nearestPlatform;
@@ -281,8 +300,8 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>命中点相对目标平台根节点的位置。</summary>
         public Vector3 PlatformLocalPosition { get; }
 
-        /// <summary>命中方块中心相对目标平台根节点的位置，远端据此复算破坏。</summary>
-        public Vector3 PlatformLocalBlockCenter { get; }
+        /// <summary>命中方块的位置键，远端据此复算破坏；键相对目标平台根节点，跨端为同一个整数。</summary>
+        public Vector3Int PlatformLocalBlockKey { get; }
 
         /// <summary>命中并结算的平台稳定标识。</summary>
         public int PlatformId { get; }
@@ -293,15 +312,15 @@ namespace Core.Scripts.VoxelPlatform.Destruction
         /// <summary>本次破坏使用的世界空间水平半径。</summary>
         public float Radius { get; }
 
-        /// <summary>创建包含命中点、命中方块中心与结算数据的攻击结果。</summary>
+        /// <summary>创建包含命中点、命中方块位置键与结算数据的攻击结果。</summary>
         public AttackResult(Vector3? hitPoint, Vector3? blockCenter,
-            Vector3 platformLocalPosition, Vector3 platformLocalBlockCenter,
+            Vector3 platformLocalPosition, Vector3Int platformLocalBlockKey,
             int platformId, int destroyedBlockCount, float radius)
         {
             HitPoint = hitPoint;
             BlockCenter = blockCenter;
             PlatformLocalPosition = platformLocalPosition;
-            PlatformLocalBlockCenter = platformLocalBlockCenter;
+            PlatformLocalBlockKey = platformLocalBlockKey;
             PlatformId = platformId;
             DestroyedBlockCount = destroyedBlockCount;
             Radius = radius;

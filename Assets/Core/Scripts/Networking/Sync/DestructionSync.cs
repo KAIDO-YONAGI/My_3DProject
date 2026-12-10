@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Core.Scripts.Networking.Sync
 {
     /// <summary>接收本地玩家的攻击请求，并向其他观察客户端广播破坏结算。</summary>
-    public class NetworkDestructionManager : NetworkBehaviour
+    public class DestructionSync : NetworkBehaviour
     {
         [SerializeField] private DestructionEventSO destructionEvent;
 
@@ -20,9 +20,9 @@ namespace Core.Scripts.Networking.Sync
         [ClientRpc(includeOwner = false)]
         private void RpcRequestAttack(AttackRequestPack request)
         {
-            // 破坏按命中方块中心复算，表现用的是请求里的真实命中点。
-            AttackResult result = VoxelPlatformDestruction.RequiredInstance.DestroyAt(
-                request.PlatformLocalBlockCenter, request.Radius, request.PlatformId);
+            // 破坏按命中方块的位置键复算，表现用的是请求里的真实命中点。
+            AttackResult result = VoxelPlatformDestruction.RequiredInstance.DestroyAtKey(
+                request.PlatformLocalBlockKey, request.Radius, request.PlatformId);
             if (!result.HitPoint.HasValue) return;
             destructionEvent.OnEventRaised(request);
         }

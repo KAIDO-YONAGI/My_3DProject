@@ -1,5 +1,5 @@
-using Core.Scripts.Character.Interactions;
 using Core.Scripts.Character.Presentation;
+using Core.Scripts.Gameplay.Interactions;
 using UnityEngine;
 
 namespace Core.Scripts.Character

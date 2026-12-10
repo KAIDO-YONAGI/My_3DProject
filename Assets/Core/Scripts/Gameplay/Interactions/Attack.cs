@@ -1,17 +1,17 @@
 using Core.Scripts.Character.Input;
 using Core.Scripts.Common;
+using Core.Scripts.Networking.Sync;
 using Core.Scripts.SO;
 using Core.Scripts.VoxelPlatform.Destruction;
 using UnityEngine;
 
-namespace Core.Scripts.Character.Interactions
+namespace Core.Scripts.Gameplay.Interactions
 {
     /// <summary>
     /// 准心交互入口：读取攻击输入，沿相机朝向提交射线破坏并返回命中结果。
     /// 光标锁定时鼠标坐标恒定在屏幕中心，射线方向因此取相机朝向。
     /// 组件持有本实例的输入、拒绝状态与事件订阅，网络身份查询由桥接器承担。
     /// </summary>
-    [DisallowMultipleComponent]
     public class Attack : MonoBehaviour
     {
         [Header("绑定")]
@@ -23,7 +23,7 @@ namespace Core.Scripts.Character.Interactions
 
 
         [Header("事件")]
-        // 开局事件由 VoxelPlatformDestructionTrigger 广播，事件不携带载荷。
+        // 开局事件由 ArenaStartTrigger 广播，事件不携带载荷。
         [Tooltip("开局事件：收到后允许本实例攻击，停用期间不接收事件。")]
         [SerializeField] private VoidEventSO gameStartEventSO;
 
@@ -34,7 +34,7 @@ namespace Core.Scripts.Character.Interactions
         // 输入对象持有 Input System 资源，动作表在首次读取输入时创建。
         private readonly CharacterInputReader input = new();
         /// <summary>本实例的网络身份与本地玩家组件缓存。</summary>
-        private readonly AttackNetworkBridge network = new();
+        private readonly AttackSync network = new();
         // 拒绝标志置位期间不读攻击输入，也不发射线；开局事件解除拒绝，重试事件恢复拒绝。
         private bool attackRejected = true;
 
@@ -100,9 +100,9 @@ namespace Core.Scripts.Character.Interactions
             AttackResult result = AttackFromCrosshair();
             if (result.PlatformId <= 0) return;
 
-            // 真实命中点用于表现，命中方块中心用于结算，远端按同一份数据复现。
+            // 真实命中点用于表现，命中方块的位置键用于结算，远端按同一个整数复现。
             AttackRequestPack request = new AttackRequestPack(
-                AttackType.Explosion, result.PlatformLocalPosition, result.PlatformLocalBlockCenter,
+                AttackType.Explosion, result.PlatformLocalPosition, result.PlatformLocalBlockKey,
                 1, result.Radius, result.PlatformId);
             network.SubmitNetworkAttack(request);
             // 本地表现事件放在攻击回路末尾，供特效和音效订阅。
@@ -118,7 +118,7 @@ namespace Core.Scripts.Character.Interactions
         private void OnGameRetry() => attackRejected = true;
 
         /// <summary>
-        /// 从准心提交射线破坏，并把真实命中点、命中方块中心和破坏数量返回给调用方。
+        /// 从准心提交射线破坏，并把真实命中点、命中方块位置键和破坏数量返回给调用方。
         /// 返回前同步完成本地破坏；网络发送与表现事件由输入流程发布。
         /// </summary>
         public AttackResult AttackFromCrosshair() =>

@@ -81,17 +81,18 @@ Assets/Core/Scripts/
 ├─ Character/              PlayerCharacterController、PlayerSpawnPointReceiver、GameplayModule
 │  ├─ Animation/           CharacterAnimator、CharacterMotion、CharacterMotionSnapshot
 │  ├─ Input/               CharacterInput、CharacterInputReader
-│  ├─ Interactions/        Attack、AttackNetworkBridge
 │  ├─ Movement/            CharacterMotor、CharacterMovementSettings
 │  │  └─ States/           CharacterMovementStateMachine、CharacterMovementStates
 │  ├─ Presentation/        CharacterBoneFollower、CharacterVisual
 │  ├─ StateMachine/        HierarchicalState、HierarchicalStateMachine
 │  └─ Stats/               StatsManager、HealthController、PlayerStatsModel
 ├─ Common/                 YSingleton、CommonEnums
+├─ Gameplay/
+│  └─ Interactions/        Attack
 ├─ Inventory/              InventoryManager、InventorySlot、Loot
 ├─ Networking/
 │  ├─ Connection/            AutoStartClient、NetworkSpawnManager
-│  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、NetworkDestructionManager
+│  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、DestructionSync、AttackSync
 │  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService
 ├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager、Teleport、FloatingSignboard、DeathTrigger
 ├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
@@ -101,7 +102,7 @@ Assets/Core/Scripts/
    │  └─ Editor/            VoxelPlatformBaking、VoxelPlatformBakeObjectPool、VoxelPlatformRendererBaker
    ├─ Collision/           VoxelPlatformCollisionBuilder
    ├─ Data/                VoxelPlatformBlockTable、VoxelPlatformData
-   ├─ Destruction/         VoxelPlatformDestruction、VoxelPlatformDestructionTargeting、VoxelPlatformDestructionTrigger、VoxelPlatformDestructionVolume
+   ├─ Destruction/         VoxelPlatformDestruction、VoxelPlatformDestructionTargeting、ArenaStartTrigger、VoxelPlatformDestructionVolume
    ├─ Fragments/           VoxelPlatformFragments、FragmentBurst
    └─ Rendering/           VoxelPlatformMeshBuilder、VoxelPlatformGeometry、VoxelPlatformCombineBuffer
 ```
@@ -111,6 +112,7 @@ Assets/Core/Scripts/
 | 模块 | 实际代码或资源边界 | 当前职责 |
 |---|---|---|
 | `Character` | `Assets/Core/Scripts/Character/`、`Assets/Core/Scripts/Camera/`、`Assets/Core/Input/`、角色 Prefab | 输入、移动、重力、动画、本地视角和骨骼表现 |
+| `Gameplay` | `Assets/Core/Scripts/Gameplay/` | 准心攻击的输入读取、拒绝状态与破坏提交 |
 | `Multiplayer` | `Assets/Core/Scripts/Networking/`、Mirror 组件、服务器构建 | 自动连接、玩家身份、角色编号、表现装配、同步协议和专用服务器 |
 | `Scene` | `Assets/Core/Scenes/`、`Assets/Core/SO/`、`Assets/Core/Scripts/Scene/`、`Assets/Core/Scripts/VoxelPlatform/` | 场景引导、常驻层、玩法层、加载链路、表现模式切换和体素平台 |
 | `Project` | `ProjectSettings/`、`Packages/`、Prefab、Addressables 配置 | Unity 配置、包依赖、资产布局、组件序列化和构建产物 |

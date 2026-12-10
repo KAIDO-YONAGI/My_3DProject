@@ -4,6 +4,17 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：破坏同步类改名与攻击载荷改为方块位置键
+
+- 改名：`NetworkDestructionManager` 改为 `DestructionSync`（`Assets/Core/Scripts/Networking/Sync/DestructionSync.cs:9`），`AttackNetworkBridge` 改为 `AttackSync`（`AttackSync.cs:8`）；`Attack` 持有 `AttackSync` 实例（`Assets/Core/Scripts/Gameplay/Interactions/Attack.cs:37`）。
+- 载荷：`AttackRequestPack.PlatformLocalBlockCenter`（`Vector3`）改为 `PlatformLocalBlockKey`（`Vector3Int`，`Assets/Core/Scripts/SO/DestructionEventSO.cs:16`）；`AttackResult.PlatformLocalBlockKey` 保存命中方块的位置键（`Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs:304`）。
+- 远端结算改走 `DestroyAtKey`（`DestructionSync.cs:24`、`VoxelPlatformDestruction.cs:131`），浮点中心不再跨端传输；`DestroyAt` 保留坐标入口，结果里的键由同一坐标量化得到（`VoxelPlatformDestruction.cs:123`、`:125`）。
+- `AttackSync` 缓存玩家根的 `NetworkIdentity`，按 `NetworkClient.localPlayer` 缓存玩家层级内的 `DestructionSync`，本地判定与 Ready 校验时机不变（`AttackSync.cs:17`、`:23`、`:41`、`:44`）。
+- 同步字段类型由 `Vector3` 改为 `Vector3Int`，客户端与服务器需同时重新构建部署。
+- 文档同步：`Sync_Protocol.md` 的破坏事件载荷与字段说明、`Multiplayer_Guide.md` 的组件清单与攻击链路、`docs/Mirror常用API.md` 的 `AttackSync` 与 `DestructionSync` 锚点按当前实现改写。
+- 验证：未运行 Unity 编译与 PlayMode 网络测试。
+- 维护计数：`4/5 → 5/5`，本轮复核 `Multiplayer_Guide.md` 与 `Sync_Protocol.md` 后归零为 `0/5`。
+
 ## 2026-12-01：Multiplayer 文档按控制器迁移与攻击链路现状复核
 
 - 角色控制器由 `Assets/Core/Scripts/Character/Control/PlayerCharacterController.cs` 移至 `Assets/Core/Scripts/Character/PlayerCharacterController.cs`，命名空间由 `Core.Scripts.Character.Control` 改为 `Core.Scripts.Character`，`Control/` 目录删除。`CharacterIdSync` 与 `CharacterMotionSync` 只调整了对应的 `using`。依据：`Assets/Core/Scripts/Character/PlayerCharacterController.cs:7`、`Assets/Core/Scripts/Networking/Sync/CharacterIdSync.cs:1`、`Assets/Core/Scripts/Networking/Sync/CharacterMotionSync.cs:1`。

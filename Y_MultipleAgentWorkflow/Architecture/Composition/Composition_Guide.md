@@ -82,7 +82,7 @@ Debug.Assert(loadEventSO != null,
 | 类别 | 判定 | 处理 | 示例 |
 |---|---|---|---|
 | 必填配置缺失 | 自有场景或 Prefab 应配置，缺失会让对应功能静默失效 | `Awake`/`OnSingletonInitialized` 断言，调用点直接使用 | `InitialLoad.persistentScenes`、`VoxelPlatformRegister.registerEvent`、`UIManager.toggleCanvasEvents` |
-| 可留空配置 | `Tooltip` 或注释写明留空语义 | 不做断言，保留判空 | `VoxelPlatformDestructionTrigger.gameStartEventSO`、`UIManager.inputBindings`、`SceneChanger.transitionImagesDuringFade`、`VoxelPlatformManager.fragmentLayerName` |
+| 可留空配置 | `Tooltip` 或注释写明留空语义 | 不做断言，保留判空 | `ArenaStartTrigger.gameStartEventSO`、`UIManager.inputBindings`、`SceneChanger.transitionImagesDuringFade`、`VoxelPlatformManager.fragmentLayerName` |
 | 运行时注入 | 由表现层或网络装配在运行时赋值 | 不做断言，按装配时序处理 | `ThirdPersonCamera.target`、`PlayerCharacterController.inputSpace`、`CharacterBoneFollower.headBone` |
 | 运行时状态 | 未连接、玩家未生成、对象池为空、批处理、场景切换中 | 保留判空并注释原因 | `AudioPlayerManager` 的网络转发缓存、`FloatingSignboard` 的 `Camera.main`、`CharacterPresentationService` 的 `manager.isActiveAndEnabled` |
 
@@ -107,7 +107,7 @@ Debug.Assert(loadEventSO != null,
 
 ### 2.6 组件状态与协作对象
 
-`Attack` 与 `ThirdPersonCamera` 各自持有输入读取器与运行状态，Unity 回调在组件内直接处理输入、事件、光标与姿态更新。`AttackNetworkBridge` 负责网络身份判断与命令提交，`CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `CameraRotationMath` 分别承担相机的轨道状态、光标状态、障碍避让与旋转计算。
+`Attack` 与 `ThirdPersonCamera` 各自持有输入读取器与运行状态，Unity 回调在组件内直接处理输入、事件、光标与姿态更新。`AttackSync` 负责网络身份判断与命令提交，`CameraOrbitState`、`CameraCursorController`、`CameraCollisionResolver` 与 `CameraRotationMath` 分别承担相机的轨道状态、光标状态、障碍避让与旋转计算。
 
 `VoxelPlatformRenderer` 提供平台生命周期、序列化数据与公开入口；`VoxelPlatformRuntime` 接收平台资源与烘焙数据，组合方块索引、网格构建与破坏结算。`VoxelPlatformResources` 持有平台 Transform 以及视觉、碰撞和碎块根节点，为协作对象提供资源引用，不持有平台组件。组件承担 Unity 序列化与回调边界，普通 C# 对象承载可独立复用或有明确职责的功能。
 

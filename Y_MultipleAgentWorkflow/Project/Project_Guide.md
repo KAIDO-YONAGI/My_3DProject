@@ -153,13 +153,13 @@ Cube_<材质名>
 
 Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并保留编辑用源布局。场景烘焙直接转换场景实例，各层源布局通过各自的编辑用资源保存，转换结果拥有独立的场景烘焙数据。重新编辑场景烘焙区域时，在原平台根节点下补齐对应的完整合并源布局后生成结果；独立区域沿用其场景编辑内容。公共运行用 Prefab 与独立场景平台分别通过各自的烘焙入口更新。
 
-`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)` 读取组件配置，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离。内部过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析方块。攻击查询不遍历平台全量方块，破坏以命中方块中心为圆心，真实命中点独立用于表现；两者的平台局部位置与平台登记 ID 随结果返回。
+`VoxelPlatformRenderer.SetBlockActive(Vector3 localPosition, bool active)` 使用平台局部方块中心坐标统一执行单块破坏与恢复。本地准心攻击通过 `VoxelPlatformDestruction.RequiredInstance.DestroyFromAim(aimSource, playerRoot)` 读取组件配置，以相机位置与朝向构造射线，检测距离为角色根节点到相机的距离加上配置的攻击距离。内部过滤角色层级和碎块层，选出最近的有效平台命中，并按 Collider 索引定位碰撞 chunk 后解析出方块位置键。攻击查询不遍历平台全量方块，破坏以位置键换算的中心为圆心，真实命中点独立用于表现；命中点的平台局部位置、位置键与平台登记 ID 随结果返回。
 
-显式参数入口 `DestroyAt(Vector3 platformLocalPosition, float radius, int platformId)` 按平台局部位置、世界半径与平台登记 ID 结算单个平台，内部先把局部位置转成世界破坏中心；`DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)` 按传入的射线参数检测最近有效命中后结算。两个入口都使用调用方传入的半径，网络请求按载荷半径复算。各攻击入口均同步返回 `AttackResult`，包含可空世界命中点、命中方块中心、平台局部位置、平台局部方块中心、平台 ID、实际半径与破坏数量；位置入口使用给定局部位置，Ray 未命中时命中点为空、平台 ID 为零。攻击半径是世界单位的水平 XZ 圆，不限制高度；每个平台按世界水平 chunk 列索引从中心邻接列向外扩展，只检查与圆相交的列，并按方块中心水平距离精确筛选。一次结算每个候选方块最多处理一次，受影响的视觉与碰撞分块统一重建。
+显式参数入口 `DestroyAt(Vector3 platformLocalPosition, float radius, int platformId)` 按平台局部位置、世界半径与平台登记 ID 结算单个平台，内部先把局部位置转成世界破坏中心；`DestroyAtKey(Vector3Int platformLocalBlockKey, float radius, int platformId)` 按方块位置键结算，网络请求使用它；`DestroyFromRay(Ray ray, float maxDistance, int layerMask, Transform ignoredRoot, float radius)` 按传入的射线参数检测最近有效命中后结算。两个入口都使用调用方传入的半径，网络请求按载荷半径复算。各攻击入口均同步返回 `AttackResult`，包含可空世界命中点、命中方块世界中心、命中点平台局部位置、命中方块位置键、平台 ID、实际半径与破坏数量；位置入口使用给定局部位置，Ray 未命中时命中点为空、平台 ID 为零。攻击半径是世界单位的水平 XZ 圆，不限制高度；每个平台按世界水平 chunk 列索引从中心邻接列向外扩展，只检查与圆相交的列，并按方块中心水平距离精确筛选。一次结算每个候选方块最多处理一次，受影响的视觉与碰撞分块统一重建。
 
 `VoxelPlatformDestruction` 是常驻场景上的单例入口，订阅 `PlatformRegisterEventSO` 与场景卸载事件，并管理跨场景平台注册表。平台所属场景中的 `VoxelPlatformRegister` 在场景加载完成后逐项发布平台组件、网络 ID 与所属场景，注册表按场景句柄记录并在场景卸载时移除该场景的平台；重复 ID 在注册时拒绝，同一平台再次注册时更新原记录。该 ID 是对外通信的平台标识，客户端与服务器必须一致。组件持有区域查询缓冲，单次命中查找取得平台及其 ID，逐平台结算由对应 `VoxelPlatformRuntime` 承担。`DestroyInRegions(...)` 是独立区域触发器使用的 Collider 体积入口，只结算与标记体积重叠的登记平台。
 
-`VoxelPlatformDestructionTrigger` 是触发器驱动的区域入口：挂在带触发器碰撞体的物体上，`OnTriggerEnter` 时把标记碰撞体交给 `DestroyInRegions`，同步完成破坏；`regions` 留空时用子物体上的碰撞体，`collisionDuration` 传给区域结算，`oneShot` 打开时只响应第一次触发。触发器要与静态平台产生物理事件，触发器自身或进入它的物体上需要有 Rigidbody。
+`ArenaStartTrigger` 是触发器驱动的开局入口：挂在带触发器碰撞体的物体上，玩家进入触发器时累计区内玩家数，达到 `NetworkManager.singleton.numPlayers` 时广播开局事件，随后放开平台刚体、开启围栏，并把标记碰撞体交给 `DestroyInRegions` 同步完成破坏。`regions` 留空时用子物体上的碰撞体，`collisionDuration` 传给区域结算，`oneShot` 打开时区域破坏只结算一次。触发器要与静态平台产生物理事件，触发器自身或进入它的物体上需要有 Rigidbody。
 
 触发器在 `OnTriggerEnter` 内先广播 `gameStartEventSO`，再调用 `Fire()`，订阅方在平台状态改变前收到通知；字段留空时只做区域结算。`Assets/Core/Scenes/VoxelArena.unity` 的 `GameStartTrigger` 引用 `Assets/Core/SO/Events/GameStartEventSO.asset`。
 
@@ -189,7 +189,7 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 `FeedbackEventSO` 是跨模块的音效请求入口，`AudioRequest` 携带音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅并负责本地播放；联网时再将请求交给本地玩家的 `NetworkAudioPlayer`，由其通过 Command 和排除拥有者的 ClientRpc 转发给其他观察者。省略坐标的请求在所有客户端都按 2D 音效播放。
 
-音效请求事件资产为 `Assets/Core/SO/Events/FeedbackEventSO.asset`，常驻场景将其配置在 `AudioPlayerManager`。`Assets/Core/SO/Events/DestructionEventSO.asset` 是攻击结算后的表现通知，由 `Attack` 在本地结算后及 `NetworkDestructionManager` 在远端 RPC 结算后发布，载荷包括攻击类型、世界位置和水平半径，供粒子与音效订阅者使用；`Attack` 以 `NetworkClient.localPlayer` 为键缓存 `NetworkDestructionManager` 并直接调用 `CommandAttack`。链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
+音效请求事件资产为 `Assets/Core/SO/Events/FeedbackEventSO.asset`，常驻场景将其配置在 `AudioPlayerManager`。`Assets/Core/SO/Events/DestructionEventSO.asset` 是攻击结算后的表现通知，由 `Attack` 在本地结算后及 `DestructionSync` 在远端 RPC 结算后发布，载荷包括攻击类型、世界位置和水平半径，供粒子与音效订阅者使用；`Attack` 以 `NetworkClient.localPlayer` 为键缓存 `DestructionSync` 并直接调用 `CommandAttack`。链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
 
 `Assets/Tests/Editor/AudioPlayerTests.cs` 覆盖世界原点、带位移与旋转的管理器下的世界坐标、不同位置间复用、3D 切回 2D、重复停止与播放结束回收。
 
@@ -239,7 +239,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 7. `CharacterMotionSync`
 8. `PlayerSpawnPointReceiver`
 
-`NetworkTransformReliable` 使用 `ClientToServer`，同步位置和旋转，启用变化检测、旋转压缩和插值。根节点承担网络身份、网络同步与碰撞，`PlayerCharacterController` 持有移动参数；根节点下嵌套 `NetworkGamePlayModule.prefab` 实例，其中的 `NetworkAudioPlayer` 和 `NetworkDestructionManager` 分别转发音效请求和破坏请求，并在远端破坏结算后发布表现通知；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
+`NetworkTransformReliable` 使用 `ClientToServer`，同步位置和旋转，启用变化检测、旋转压缩和插值。根节点承担网络身份、网络同步与碰撞，`PlayerCharacterController` 持有移动参数；根节点下嵌套 `NetworkGamePlayModule.prefab` 实例，其中的 `NetworkAudioPlayer` 和 `DestructionSync` 分别转发音效请求和破坏请求，并在远端破坏结算后发布表现通知；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
 
 ## 角色表现资源
 
@@ -291,7 +291,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 `standalonePlayer` 引用常驻场景内的单机角色实例，通过该引用直接启停单机角色。单机相机、控制器和监听器的引用当前均绑定该角色内的 `Main Camera`。新加入的单机角色与相机需要手动配置引用。
 
-`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，组件自行持有输入读取器与本实例的运行状态。`Attack` 通过 `AttackNetworkBridge` 判定网络身份并提交攻击请求，`ThirdPersonCamera` 通过轨道状态、光标控制与障碍避让对象更新镜头；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
+`Attack` 和 `ThirdPersonCamera` 保留各自的序列化引用与配置，组件自行持有输入读取器与本实例的运行状态。`Attack` 通过 `AttackSync` 判定网络身份并提交攻击请求，`ThirdPersonCamera` 通过轨道状态、光标控制与障碍避让对象更新镜头；本地攻击检测配置统一位于 `VoxelPlatformDestruction`。
 
 `VoxelPlatformManager` 的运行期调优字段按源对象刷新、碎块与分块资源池分组；`VoxelPlatformDestruction` 的字段按本地攻击检测分组，带中文 Tooltip 与最小值限制。配置不写入烘焙数据，调整后不需要重烤平台；碎块层名允许工程里没有对应层，此时碎块保持原有层。
 

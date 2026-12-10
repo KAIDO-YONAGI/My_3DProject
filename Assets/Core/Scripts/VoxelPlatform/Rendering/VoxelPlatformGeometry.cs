@@ -28,6 +28,12 @@ namespace Core.Scripts.VoxelPlatform.Rendering
             return Vector3Int.RoundToInt(localPosition * PositionPrecision);
         }
 
+        // 方块键换回平台局部中心；命中结果与网络载荷共用这一套换算，避免两处各写一次除法。
+        public static Vector3 CenterOf(Vector3Int position)
+        {
+            return (Vector3)position / PositionPrecision;
+        }
+
         // 方块键换算区块坐标；整数除法对负坐标向下取整，与局部中心的取整结果一致。
         public static Vector3Int ChunkOfPosition(Vector3Int position)
         {

@@ -63,7 +63,7 @@ public class AttackServiceBehaviourTests
         GameObject player = CreateObject("AttackTestPlayer");
         player.transform.position = platform.transform.position + Vector3.up * 3f;
         player.transform.forward = Vector3.down;
-        attack = player.AddComponent(RuntimeType("Core.Scripts.Character.Interactions.Attack"));
+        attack = player.AddComponent(RuntimeType("Core.Scripts.Gameplay.Interactions.Attack"));
         SetField(attack, "aimSource", player.transform);
         SetField(attack, "playerRoot", player.transform);
         SetField(attack, "gameStartEventSO", gameStart);
@@ -114,7 +114,7 @@ public class AttackServiceBehaviourTests
         Assert.That(Packet<int>("PlatformId"), Is.EqualTo(PlatformId));
         Assert.That(Packet<float>("Radius"), Is.EqualTo(0.2f));
         Assert.That(Packet<int>("Damage"), Is.EqualTo(1));
-        Assert.That(Packet<Vector3>("PlatformLocalBlockCenter"), Is.EqualTo(Vector3.zero));
+        Assert.That(Packet<Vector3Int>("PlatformLocalBlockKey"), Is.EqualTo(Vector3Int.zero));
         Assert.That(Packet<Vector3>("PlatformLocalPosition").y, Is.EqualTo(0.5f).Within(0.0001f));
         Assert.That(Field(counter.Last, "AttackType").ToString(), Is.EqualTo("Explosion"));
     }
@@ -172,7 +172,7 @@ public class AttackServiceBehaviourTests
         Assert.That(attackWarnings, Is.Empty, "网络桥接器在未 Ready 时跳过 Command 调用。");
         Assert.That(Field(network, "cachedLocalPlayer"), Is.SameAs(identity),
             "未 Ready 时仍按原检查点刷新本地玩家缓存。");
-        Assert.That(Field(network, "networkDestructionManager"), Is.Not.Null);
+        Assert.That(Field(network, "_destructionSync"), Is.Not.Null);
     }
 
     [Test]
@@ -195,8 +195,8 @@ public class AttackServiceBehaviourTests
         Invoke(bridge, "SubmitNetworkAttack", request);
 
         Assert.That(Field(bridge, "cachedLocalPlayer"), Is.SameAs(firstIdentity));
-        Assert.That(Field(bridge, "networkDestructionManager"),
-            Is.SameAs(attack.GetComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"))));
+        Assert.That(Field(bridge, "_destructionSync"),
+            Is.SameAs(attack.GetComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"))));
         Assert.That(messages.RpcCount, Is.EqualTo(1), "Host 的一次提交同步转发一个 RPC。");
         Assert.That(messages.CommandCount, Is.Zero, "Host 直接执行 Command，不向本地服务器排队。");
         Assert.That(messages.LastRpcRecipients, Is.EqualTo(1), "RPC 仅发送给非 owner 观察连接。");
@@ -205,7 +205,7 @@ public class AttackServiceBehaviourTests
 
         GameObject replacement = CreateObject("ReplacementLocalPlayer");
         Component replacementIdentity = replacement.AddComponent(MirrorType("NetworkIdentity"));
-        Component replacementDestruction = replacement.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"));
+        Component replacementDestruction = replacement.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"));
         SetField(replacementDestruction, "destructionEvent", presentation);
         replacement.SetActive(true);
         MethodInfo replacePlayer = server.GetMethod("ReplacePlayerForConnection", new[]
@@ -219,7 +219,7 @@ public class AttackServiceBehaviourTests
 
         Assert.That(StaticProperty(client, "localPlayer"), Is.SameAs(replacementIdentity));
         Assert.That(Field(bridge, "cachedLocalPlayer"), Is.SameAs(replacementIdentity));
-        Assert.That(Field(bridge, "networkDestructionManager"), Is.SameAs(replacementDestruction));
+        Assert.That(Field(bridge, "_destructionSync"), Is.SameAs(replacementDestruction));
         Assert.That(messages.RpcCount, Is.EqualTo(1), "身份替换后的未 Ready 提交刷新缓存并跳过发送。");
         Assert.That(messages.CommandCount, Is.Zero);
 
@@ -227,7 +227,7 @@ public class AttackServiceBehaviourTests
         Assert.That((bool)StaticProperty(client, "isConnected"), Is.False);
         Invoke(bridge, "SubmitNetworkAttack", request);
         Assert.That(Field(bridge, "cachedLocalPlayer"), Is.Null);
-        Assert.That(Field(bridge, "networkDestructionManager"), Is.Null);
+        Assert.That(Field(bridge, "_destructionSync"), Is.Null);
         Assert.That(messages.RpcCount, Is.EqualTo(1));
         Assert.That(messages.CommandCount, Is.Zero);
         Assert.That(counter.Count, Is.Zero, "网络桥接器不发布本地表现事件。");
@@ -266,7 +266,7 @@ public class AttackServiceBehaviourTests
         GameObject player = attack.gameObject;
         player.SetActive(false);
         Component identity = player.AddComponent(MirrorType("NetworkIdentity"));
-        Component networkDestruction = player.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.NetworkDestructionManager"));
+        Component networkDestruction = player.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"));
         SetField(networkDestruction, "destructionEvent", presentation);
         player.SetActive(true);
         Invoke(attack, "Bind", player.transform, player.transform);

@@ -95,7 +95,7 @@ public class GameplayServiceLifecycleBehaviourTests
     private Component CreateAttack(string name)
     {
         GameObject owner = CreateObject(name);
-        Component attack = owner.AddComponent(RuntimeType("Core.Scripts.Character.Interactions.Attack"));
+        Component attack = owner.AddComponent(RuntimeType("Core.Scripts.Gameplay.Interactions.Attack"));
         SetField(attack, "aimSource", owner.transform);
         SetField(attack, "playerRoot", owner.transform);
         SetField(attack, "gameStartEventSO", gameStart);

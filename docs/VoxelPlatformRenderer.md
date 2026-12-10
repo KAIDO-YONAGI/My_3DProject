@@ -362,7 +362,7 @@ GC Alloc 记录指定标记或帧的托管分配。`PlayerLoop` 的 GC 总分配
 | `DestroyInRegions(regions, collisionDuration)` | 将 Collider 标记转换为体积，对登记平台内与体积重叠的候选结算，返回实际破坏数 |
 | `platform.SetBlockActive(localPosition, active)` | 按平台局部方块中心执行单块破坏或恢复，返回是否找到目标 |
 
-三个攻击入口的半径均为世界 XZ 水平半径，跨高度筛选方块中心；区域入口使用标记体积范围。`AttackResult` 中的 `HitPoint` 与 `BlockCenter` 分别保存世界命中点与破坏中心，`PlatformLocalPosition` 保存命中点的平台局部位置，`PlatformLocalBlockKey` 保存命中方块的位置键。网络载荷只带位置键，远端用 `DestroyAtKey` 复算，不再传浮点中心。`PlatformId`、`Radius` 和 `DestroyedBlockCount` 保存本次平台、有效半径与破坏数。射线无有效命中时，两个世界位置为空，平台 ID 与破坏数为零。
+三个攻击入口的半径均为世界 XZ 水平半径，跨高度筛选方块中心；区域入口使用标记体积范围。`AttackResult` 中的 `HitPoint` 与 `BlockCenter` 分别保存世界命中点与破坏中心，`PlatformLocalPosition` 保存命中点的平台局部位置，`PlatformLocalBlockKey` 保存命中方块的位置键。网络载荷里的方块标识是位置键，远端用 `DestroyAtKey` 复算；载荷仍带真实命中点供表现，半径是连续量。`PlatformId`、`Radius` 和 `DestroyedBlockCount` 保存本次平台、有效半径与破坏数。射线无有效命中时，两个世界位置为空，平台 ID 与破坏数为零。
 
 ```csharp
 using Core.Scripts.VoxelPlatform.Destruction;
@@ -376,9 +376,9 @@ int destroyed = VoxelPlatformDestruction.RequiredInstance.DestroyInRegions(
 bool restored = platform.SetBlockActive(localBlockCenter, true);
 ```
 
-`VoxelPlatformDestructionTrigger` 将物理触发接到区域入口；`regions` 留空时收集子碰撞体，再回退到自身碰撞体。它同时承担开局事件、平台刚体与围栏行为，配置以当前组件字段为准。
+`ArenaStartTrigger` 将物理触发接到区域入口；`regions` 留空时收集子碰撞体，再回退到自身碰撞体。它同时承担开局事件、平台刚体与围栏行为，配置以当前组件字段为准。
 
-依据：[攻击与区域入口](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L142)、[结果结构](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L345)、[单块接口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L120)、[区域触发器](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestructionTrigger.cs#L59)。
+依据：[攻击与区域入口](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L142)、[结果结构](../Assets/Core/Scripts/VoxelPlatform/Destruction/VoxelPlatformDestruction.cs#L345)、[单块接口](../Assets/Core/Scripts/VoxelPlatform/VoxelPlatformRenderer.cs#L120)、[区域触发器](../Assets/Core/Scripts/VoxelPlatform/Destruction/ArenaStartTrigger.cs#L57)。
 
 ### 6.2 碎块 Prefab 与回收
 
