@@ -4,21 +4,24 @@ using UnityEngine;
 namespace Core.Scripts.Networking.CharacterPresentation
 {
     /// <summary>敌方高于本地玩家时，以屏幕等大红色三角形标记脚底。</summary>
+    /// <remarks>挂在玩家根下的 NetworkGamePlayModule 上，网络身份与角色碰撞体从父层解析。</remarks>
     public class EnemyFootTracker : MonoBehaviour
     {
-        [SerializeField] private CharacterController targetController;
         [SerializeField] private Transform arrowVisual;
         [SerializeField] private Renderer arrowRenderer;
         [SerializeField, Min(0f)] private float minimumHeightDifference = 0.3f;
         [SerializeField, Min(8f)] private float screenHeight = 34f;
+        // 模块与玩家根不同对象：身份与碰撞体由父层提供，只在 Awake 解析一次。
         private NetworkIdentity identity;
+        private CharacterController targetController;
         private NetworkIdentity cachedLocalPlayer;
         private CharacterController localController;
 
         private void Awake()
         {
-            identity = GetComponent<NetworkIdentity>();
+            identity = GetComponentInParent<NetworkIdentity>(true);
             Debug.Assert(identity != null, "脚底示踪组件需要网络玩家身份。", this);
+            targetController = GetComponentInParent<CharacterController>(true);
             Debug.Assert(targetController != null, "脚底示踪组件需要角色碰撞体。", this);
             Debug.Assert(arrowVisual != null && arrowRenderer != null,
                 "脚底示踪组件需要箭头模型与渲染器。", this);

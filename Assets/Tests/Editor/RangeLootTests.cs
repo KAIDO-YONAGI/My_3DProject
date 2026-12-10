@@ -35,13 +35,13 @@ public class RangeLootTests
     [Test]
     public void EveryTextPrefabContainsItsMatchingOperationValueModelAndTrigger()
     {
-        string[] paths = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Core/Prefabs/Inventory/AttackRange" });
+        string[] paths = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Core/Prefabs/GamePlay/Inventory/AttackRange" });
         Assert.That(paths.Length, Is.EqualTo(20));
         for (int operation = 0; operation < 2; operation++)
         for (int step = 1; step <= 10; step++)
         {
             string name = "Range" + (operation == 0 ? "Multiply_" : "Add_") + step.ToString("00");
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/Inventory/AttackRange/" + name + ".prefab");
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/" + name + ".prefab");
             Component loot = prefab.GetComponent(RuntimeType("Inventory.AttackRangeLoot"));
             var fields = new SerializedObject(loot);
             Assert.That(fields.FindProperty("operation").enumValueIndex, Is.EqualTo(operation), name);
@@ -62,7 +62,7 @@ public class RangeLootTests
         Type baseType = RuntimeType("Inventory.LootBase");
         Assert.That(baseType.IsAssignableFrom(RuntimeType("Inventory.Loot")), Is.True);
         Assert.That(baseType.IsAssignableFrom(RuntimeType("Inventory.AttackRangeLoot")), Is.True);
-        GameObject barrel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/Inventory/BarrelLoot.prefab");
+        GameObject barrel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/GamePlay/Inventory/BarrelLoot.prefab");
         Component loot = barrel.GetComponent(RuntimeType("Inventory.Loot"));
         Assert.That(loot.GetType().GetField("item").GetValue(loot), Is.Not.Null);
         Assert.That(loot.GetType().GetField("lootEvent").GetValue(loot), Is.Not.Null);
@@ -83,17 +83,26 @@ public class RangeLootTests
     }
 
     [Test]
-    public void NetworkPrefabWiresTheArrowTipToTheFootOrigin()
+    public void GameplayModuleWiresTheArrowTipToTheFootOrigin()
     {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/NetworkPlayer.prefab");
-        foreach (MonoBehaviour component in prefab.GetComponents<MonoBehaviour>())
+        GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/System/NetworkPlayer.prefab");
+        foreach (MonoBehaviour component in player.GetComponents<MonoBehaviour>())
             if (component.GetType().Name == "NetworkIdentity")
                 Assert.That(new SerializedObject(component).FindProperty("_assetId").longValue, Is.GreaterThan(0));
-        Component tracker = prefab.GetComponent(RuntimeType("Networking.CharacterPresentation.EnemyFootTracker"));
+
+        Type trackerType = RuntimeType("Networking.CharacterPresentation.EnemyFootTracker");
+        Assert.That(player.GetComponent(trackerType), Is.Null, "脚底示踪组件挂在玩法模块上，不占用网络根。");
+        Assert.That(player.transform.Find("NetworkGamePlayModule"), Is.Not.Null);
+
+        GameObject module = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Core/Prefabs/Characters/NetworkGamePlayModule.prefab");
+        Component tracker = module.GetComponent(trackerType);
+        Assert.That(tracker, Is.Not.Null);
         var fields = new SerializedObject(tracker);
-        Assert.That(fields.FindProperty("targetController").objectReferenceValue, Is.Not.Null);
         Transform visual = (Transform)fields.FindProperty("arrowVisual").objectReferenceValue;
         Renderer renderer = (Renderer)fields.FindProperty("arrowRenderer").objectReferenceValue;
+        Assert.That(visual, Is.Not.Null);
+        Assert.That(renderer, Is.Not.Null);
         Assert.That(renderer.enabled, Is.False);
         Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("My_3DProject/EnemyTrackingArrow"));
         Bounds bounds = renderer.bounds;

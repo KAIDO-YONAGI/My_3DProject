@@ -276,7 +276,6 @@ public class AttackServiceBehaviourTests
         Renderer renderer = visual.GetComponent<Renderer>();
         Component tracker = enemy.AddComponent(RuntimeType(
             "Core.Scripts.Networking.CharacterPresentation.EnemyFootTracker"));
-        SetField(tracker, "targetController", enemyController);
         SetField(tracker, "arrowVisual", visual.transform);
         SetField(tracker, "arrowRenderer", renderer);
         GameObject cameraObject = CreateObject("TrackingCamera");
