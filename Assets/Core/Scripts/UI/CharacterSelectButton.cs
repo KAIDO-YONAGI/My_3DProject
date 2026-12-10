@@ -8,7 +8,6 @@ namespace Core.Scripts.UI
     /// 角色选择按钮：把 UI 点击转发给角色切换的统一入口。
     /// 按钮不区分联机与离线，编号校验、网络提交和离线替换由 NetworkCharacterManager 按当前表现模式决定。
     /// </summary>
-    [DisallowMultipleComponent]
     public class CharacterSelectButton : MonoBehaviour
     {
         [Tooltip("被监听的按钮。留空时自动取用同一 GameObject 上的 Button。")] [SerializeField]

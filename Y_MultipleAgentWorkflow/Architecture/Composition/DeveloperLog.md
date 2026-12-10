@@ -4,6 +4,14 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：组件唯一性规范写入 RULES 与 Guide
+
+- `RULES.md` 的代码修改新增一条：不使用 `DisallowMultipleComponent`，全场景唯一用 `YSingleton`，同物体唯一由场景与 Prefab 的装配决定。
+- 同批代码：`CharacterVisual`、`CharacterSelectButton`、`VoxelPlatformBakeExclusion`、`FragmentBurst` 去掉该特性，`VoxelPlatformBakeExclusion` 的 `AddComponentMenu` 一并移除；`AutoStartClient` 改为 `YSingleton<AutoStartClient>`，重复实例在 `Awake` 中停用并销毁。依据：`Assets/Core/Scripts/Character/Presentation/CharacterVisual.cs:10`、`Assets/Core/Scripts/UI/CharacterSelectButton.cs:11`、`Assets/Core/Scripts/VoxelPlatform/Baking/VoxelPlatformBakeExclusion.cs:9`、`Assets/Core/Scripts/VoxelPlatform/Fragments/FragmentBurst.cs:10`、`Assets/Core/Scripts/Networking/Connection/AutoStartClient.cs:11`。
+- `Composition_Guide.md` 新增 §3.7，说明该特性只约束同一个 GameObject，不提供全局唯一；文档内目录与触发线索同步。`Composition/Router.md` 的任务线索与能力边界、`Architecture/Router.md` 与根 `Router.md` 的功能域路由按同一线索补充。
+- 依据：`Assets/Core/Scripts/` 无 `DisallowMultipleComponent`，`Assets/Plugins/Mirror` 的 44 处属于第三方包；`Assets/Core/Scripts/Common/YSingleton.cs:25` 的重复实例处理是现有的全场景唯一机制。
+- 维护计数：本轮为代码规范整理，Composition 计数保持 `4/5`。
+
 ## 2026-12-01：组件自持状态与体素平台显式依赖
 
 - `Attack` 与 `ThirdPersonCamera` 各自持有输入读取器、网络桥与运行状态，事件订阅、输入释放与攻击拒绝状态在组件回调内完成；`AttackService` 与 `CameraService` 已删除，组件上随之移除的公开只读属性不再存在。依据：`Assets/Core/Scripts/Character/Interactions/Attack.cs:35`、`:37`、`:39`，`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:84`。

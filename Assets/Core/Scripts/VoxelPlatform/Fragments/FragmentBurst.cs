@@ -7,7 +7,6 @@ namespace Core.Scripts.VoxelPlatform.Fragments
     /// 破坏后的碎块表现：为每个预切片开启刚体并沿离开容器的方向抛出，寿命结束时交还平台回收。
     /// 挂在 Cube 或纯碎块 Prefab 的 Fragments 节点上，平台创建实例并启用该节点时触发。
     /// </summary>
-    [DisallowMultipleComponent]
     public class FragmentBurst : MonoBehaviour
     {
         [Tooltip("每个碎块离开容器中心的速度，单位为米每秒。")] [SerializeField, Min(0f)]

@@ -6,6 +6,14 @@
 
 跨知识域结构变更和根索引维护记录在此；业务证据记录到对应知识域的 `DeveloperLog.md`。
 
+## 2026-12-10：代码修改规则新增组件唯一性一条
+
+- 变动性质：根入口规则与跨功能域路由维护。
+- `RULES.md` 的代码修改新增一条：不使用 `DisallowMultipleComponent`；全场景唯一用 `YSingleton`，同物体唯一由场景与 Prefab 的装配决定。
+- 根 `Router.md` 的功能域路由在单例与组件状态一项补充组件唯一性。
+- 业务证据：`Architecture/Composition/DeveloperLog.md` 同日条目。
+- 维护计数：纯文档维护不计数。
+
 ## 2026-12-01：按工作区改动同步权威文档与注释
 
 - 变动性质：跨知识域文档维护，覆盖 Architecture、Character、Multiplayer、Scene、Project、Workflow 六个域与根入口文件。

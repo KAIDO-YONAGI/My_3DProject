@@ -3,7 +3,7 @@
 文档 ID：`BUS-ARCHITECTURE-COMPOSITION`
 状态：`Active`
 维护计数：`4/5`
-最后更新：`2026-12-01`
+最后更新：`2026-12-10`
 
 ## 维护规则
 
@@ -20,6 +20,7 @@
 | 组件状态、协作对象与资源生命周期 | `Composition_Guide.md` §2.6，并读取 `Assets/Core/Scripts/Character/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Scripts/VoxelPlatform/` |
 | `订阅`、`退订`、就绪标记、重复判空 | `Composition_Guide.md` §2.5 |
 | `Instance?.`、防御性兜底、调用点判空 | `Composition_Guide.md` §3.1、§3.2 |
+| `DisallowMultipleComponent`、组件唯一性、同物体多份 | `Composition_Guide.md` §3.7 |
 
 ## 下级导航
 
@@ -48,4 +49,4 @@
 
 ## 能力边界
 
-`Composition_Guide.md` 是本域唯一权威文档，覆盖单例访问语义与 `RequiredInstance` 边界、组件状态与协作对象、序列化引用校验时机与断言形态、空值四分类、初始化期允许暂缺清单、订阅退订写法与硬边界。可据此判定新增组件是否需要 Awake 断言、单例引用应使用哪种入口、空值是否合法。
+`Composition_Guide.md` 是本域唯一权威文档，覆盖单例访问语义与 `RequiredInstance` 边界、组件状态与协作对象、组件唯一性的分层处理、序列化引用校验时机与断言形态、空值四分类、初始化期允许暂缺清单、订阅退订写法与硬边界。可据此判定新增组件是否需要 Awake 断言、单例引用应使用哪种入口、空值是否合法。

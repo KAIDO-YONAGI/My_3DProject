@@ -3,7 +3,7 @@
 文档 ID：`BUS-ARCHITECTURE`
 状态：`Active`
 维护计数：`1/5`
-最后更新：`2026-12-01`
+最后更新：`2026-12-10`
 
 ## 维护规则
 
@@ -19,6 +19,7 @@
 | 初始化顺序、`OnSingletonInitialized`、允许暂缺的单例路径 | `Composition/Composition_Guide.md` |
 | 订阅、退订、就绪标记、重复判空 | `Composition/Composition_Guide.md` |
 | 组件状态、协作对象、资源生命周期 | `Composition/Composition_Guide.md` |
+| 组件唯一性、`DisallowMultipleComponent`、同物体多份 | `Composition/Composition_Guide.md` |
 | 程序集拆分、`asmdef` 与预定义程序集引用约束 | `../Project/Project_Guide.md` |
 
 ## 下级导航
@@ -42,4 +43,4 @@
 
 ## 能力边界
 
-维护跨功能的组合约定：单例访问语义、序列化引用的校验时机与断言形态、空值分类、初始化顺序与允许暂缺的单例路径、订阅与退订写法、组件状态与协作对象的职责划分。具体业务行为归对应业务域 Guide。
+维护跨功能的组合约定：单例访问语义、序列化引用的校验时机与断言形态、空值分类、初始化顺序与允许暂缺的单例路径、订阅与退订写法、组件状态与协作对象的职责划分、组件唯一性的分层处理。具体业务行为归对应业务域 Guide。

@@ -1,3 +1,4 @@
+using Core.Scripts.Common;
 using Mirror;
 using UnityEngine;
 
@@ -6,9 +7,8 @@ namespace Core.Scripts.Networking.Connection
     /// <summary>
     /// 按运行环境的开关自动连接 NetworkManager 配置的地址，使用 Time.unscaledTime 安排重试。
     /// </summary>
-    [DisallowMultipleComponent]
     [DefaultExecutionOrder(100)]
-    public class AutoStartClient : MonoBehaviour
+    public class AutoStartClient : YSingleton<AutoStartClient>
     {
         [Tooltip("Unity 编辑器进入运行模式后自动连接服务端。连接目标由 NetworkManager 的 Network Address 指定。")] [SerializeField]
         private bool autoConnectInEditor = true;

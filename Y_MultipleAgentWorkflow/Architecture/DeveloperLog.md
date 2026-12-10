@@ -6,6 +6,12 @@
 
 跨子域的结构变更记录在此；业务证据记录到对应子域的 `DeveloperLog.md`。
 
+## 2026-12-10：组件唯一性线索进入 Architecture 路由
+
+- `Architecture/Router.md` 的任务路由与能力边界补充组件唯一性，权威文档为 `Composition/Composition_Guide.md` §3.7。
+- 业务证据：`Composition/DeveloperLog.md` 同日条目。
+- 维护计数：纯文档维护，保持 `1/5`。
+
 ## 2026-11-16：建立 Architecture 知识域
 
 - 变动性质：新增顶层知识域与 `Composition` 子域，同步根 Router 的功能域路由与功能域导航、`Workflow/WorkflowInstance.json` 的分类，以及 `RULES.md` 的代码修改规则。
