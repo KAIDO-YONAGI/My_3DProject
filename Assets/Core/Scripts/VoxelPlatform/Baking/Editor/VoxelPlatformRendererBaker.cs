@@ -9,7 +9,7 @@ namespace Core.Scripts.VoxelPlatform.Baking.Editor
     /// <summary>提供平台网格烘焙的 Unity 编辑器菜单入口，并写回 Prefab 或场景资产。</summary>
     public static class VoxelPlatformRendererBaker
     {
-        private const string OutputFolder = "Assets/Materials/MinecraftClassic/Generated";
+        private const string OutputFolder = "Assets/Materials/Models/MinecraftClassic/Generated";
         private const string AuthoringSuffix = "_Authoring";
 
         [MenuItem("CONTEXT/VoxelPlatformRenderer/Bake Platform Surface")]

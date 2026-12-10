@@ -4,6 +4,21 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-11：角色骨架抽取与 Prefab 目录分组
+
+- `Assets/Core/Prefabs/` 按用途分为 `Characters/`、`GamePlay/`、`System/`、`Voxel/`：网络玩家 Prefab 位于 `Assets/Core/Prefabs/System/NetworkPlayer.prefab`，网络与本地玩法模块位于 `Characters/`，物品栏与范围拾取物位于 `GamePlay/Inventory/`。
+- 新增 `Assets/Core/Prefabs/Characters/CharacterRig.prefab`，两份角色 Prefab 改为它的 Variant，共用相机、控制器与出生点接收组件。依据：`Assets/Core/Prefabs/Characters/CharacterRig.prefab:10`、`Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab:18656`。
+- 文档同步：`Project_Guide.md`、`Project_Overview.md`、`Router.md`、`Project/Router.md`、`Mirror_KCP_Config.md` 的 Prefab 路径按当前目录更新。
+- 验证：`CharacterRig` 与两份角色 Prefab 的本地 fileID 引用全部可解析、锚点无重复；Unity 2022.3.62f3 重新导入无报错。
+- 维护计数：`1/5 → 2/5`。
+
+## 2026-12-10：网络玩家根节点组件治理
+
+- `NetworkPlayer.prefab` 根节点保持 8 个组件，`EnemyFootTracker` 与箭头子对象 `EnemyFootArrow` 移入内嵌的 `NetworkGamePlayModule.prefab`。依据：`Assets/Core/Prefabs/NetworkPlayer.prefab:10`、`Assets/Core/Prefabs/NetworkGamePlayModule.prefab:89`。
+- 文档同步：`Project_Guide.md` 的 NetworkPlayer Prefab 组件说明与范围拾取物小节的脚底箭头归属。
+- 验证：两个 Prefab 内部锚点无重复、本地 fileID 引用全部可解析；Unity 2022.3.62f3 重新导入无报错。
+- 维护计数：`0/5 → 1/5`。
+
 ## 2026-12-10：范围倍率掉落物与 Blender 模型
 
 - `Tools/RangeLoot/build_range_loot.py` 在 Blender 中生成乘算、加算立体字和红色三角形，源文件为 `Tools/RangeLoot/RangeLoot.blend`，模型清单为 `Tools/RangeLoot/models.json`，Unity 预览为 `Tools/RangeLoot/preview.png`。

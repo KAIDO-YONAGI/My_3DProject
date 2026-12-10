@@ -25,7 +25,7 @@
 | 圆形平台、编辑器烘焙、轻量方块、合并碰撞、相邻面剔除、纯碎块 Prefab 与碎块实例池 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
 | 平台职责目录、命中定位、源布局采集、烘焙剥离与碎块表现脚本接入 | `Project_Guide.md` |
 | 平台运行状态、本地攻击检测配置与平台注册归属 | `Project_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |
-| 攻击组件、相机组件与 Inspector 配置 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Prefabs/GamePlayModule.prefab` |
+| 攻击组件、相机组件与 Inspector 配置 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Interactions/`、`Assets/Core/Scripts/Camera/` 与 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab` |
 | 按体积批量破坏、标记碰撞体与触发器结算 | `Project_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/Destruction/` |
 | 平台局部保留独立方块、排除烘焙与中央区域编辑 | `Project_Guide.md`、`../Scene/Scene_Guide.md` |
 | 共用 Animator Controller、角色覆盖资产与 Prefab 动画绑定 | `Project_Guide.md`、`../Character/Character_Guide.md`，核对共用 Controller 与 `Assets/Core/Animations/Characters/` |
@@ -63,21 +63,22 @@
 - `Assets/Plugins/Mirror/version.txt`
 - `Assets/Plugins/AddressableAssetsData/`
 - `Assets/Core/Scenes/PersistentScene.unity`
-- `Assets/Core/Prefabs/NetworkPlayer.prefab`
+- `Assets/Core/Prefabs/System/NetworkPlayer.prefab`
 - `Assets/Core/Prefabs/Characters/`
-- `Assets/Core/Prefabs/MinecraftClassic/`
+- `Assets/Core/Prefabs/Characters/CharacterRig.prefab`
+- `Assets/Core/Prefabs/Voxel/`
 - `Assets/Core/Scripts/Scene/`
 - `Assets/Core/Scripts/Gameplay/Interactions/`
 - `Assets/Core/Scripts/Camera/`
 - `Assets/Core/Scripts/VoxelPlatform/`
-- `Assets/Core/Prefabs/GamePlayModule.prefab`
+- `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab`
 - `Assets/Core/Scripts/VoxelPlatform/Baking/`
-- `Assets/Materials/MinecraftClassic/`
+- `Assets/Materials/Models/MinecraftClassic/`
 - `Assets/Materials/Particles/`
 - `C:/Users/12248/.codex/tools/blender-platform-setup/`
 - `Assets/Materials/Models/Resources/CharacterLocomotion.controller`
 - `Assets/Core/Animations/Characters/`
-- `Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`
+- `Assets/Materials/Models/Character/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`
 - `Assets/Materials/`
 - `D:/Unity/Releases/3D_MultiplayerGame/`
 
@@ -91,16 +92,16 @@
 - `path:Assets/Core/Scripts/Character/StateMachine`
 - `path:Assets/Materials/Models/Resources/CharacterLocomotion.controller`
 - `path:Assets/Core/Animations/Characters`
-- `path:Assets/Core/Prefabs/MinecraftClassic`
+- `path:Assets/Core/Prefabs/Voxel`
 - `path:Assets/Core/Scripts/Scene`
 - `path:Assets/Editor`
-- `path:Assets/Materials/MinecraftClassic`
+- `path:Assets/Materials/Models/MinecraftClassic`
 - `path:Assets/Materials/Particles`
 - `path:C:/Users/12248/.codex/tools/blender-platform-setup`
 - `path:Assets/Rendering`
 - `path:Assets/Tests`
 - `path:Assets/Materials/Terrain`
-- `path:Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`
+- `path:Assets/Materials/Models/Character/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`
 - `path:Assets/Plugins/AddressableAssetsData`
 - `path:Assets/Materials`
 - `path:D:/Unity/Releases/3D_MultiplayerGame`

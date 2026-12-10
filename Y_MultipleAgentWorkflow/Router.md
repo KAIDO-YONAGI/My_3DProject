@@ -77,6 +77,6 @@
 - 常驻场景：`Assets/Core/Scenes/PersistentScene.unity`。
 - 玩法场景：`Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`、`Assets/Core/Scenes/TestScenes/MultiplayerSampleScene 1.unity`。
 - 场景框架：`Assets/Core/Scripts/Scene/`。
-- 网络玩家 Prefab：`Assets/Core/Prefabs/NetworkPlayer.prefab`。
+- 网络玩家 Prefab：`Assets/Core/Prefabs/System/NetworkPlayer.prefab`。
 - Mirror/KCP、自动连接、玩家生成、同步方向和构建事实：`Project/Mirror_KCP_Config.md`。
 

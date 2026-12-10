@@ -34,7 +34,7 @@
 | Transport | `kcp2k.KcpTransport` | `PersistentScene` 的 `NetworkManager` 对象 |
 | 服务器端口 | UDP `7777` | `KcpTransport.Port` |
 | 客户端地址 | `127.0.0.1` | NetworkManager.networkAddress |
-| 玩家 Prefab | `Assets/Core/Prefabs/NetworkPlayer.prefab` | NetworkManager |
+| 玩家 Prefab | `Assets/Core/Prefabs/System/NetworkPlayer.prefab` | NetworkManager |
 | 自动创建玩家 | `true` | NetworkManager |
 | 出生点模式 | `Random` | NetworkManager |
 | 场景切换 | `SceneChanger` Additive 加载 | PersistentScene |

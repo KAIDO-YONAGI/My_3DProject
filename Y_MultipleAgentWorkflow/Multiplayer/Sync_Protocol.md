@@ -138,5 +138,5 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 客户端与服务器使用相同的玩家 Prefab 组件布局、NetworkBehaviour 顺序、同步字段和序列化配置。网络组件或同步字段发生变化时，同时构建并部署客户端与服务器。
 
-`NetworkPlayer.prefab` 的根节点组件顺序为 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync`、`PlayerSpawnPointReceiver`；`NetworkAudioPlayer` 与 `DestructionSync` 位于根节点下的 `NetworkGamePlayModule` 子对象。追加网络行为组件时保持原 NetworkBehaviour 顺序，网络行为追加到 `NetworkGamePlayModule` 的组件末尾。
+`NetworkPlayer.prefab` 的根节点组件顺序为 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync`、`PlayerSpawnPointReceiver`；`NetworkAudioPlayer` 与 `DestructionSync` 位于根节点下的 `NetworkGamePlayModule` 子对象，`EnemyFootTracker` 与箭头子对象 `EnemyFootArrow` 同在该子对象内。追加网络行为组件时保持原 NetworkBehaviour 顺序，网络行为追加到 `NetworkGamePlayModule` 的组件末尾。
 

@@ -166,7 +166,7 @@ public class VoxelPlatformRendererTests
     public void RuntimePlatformPrefabUsesMergedDataAndAuthoringPrefabRetainsFragments()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Core/Prefabs/MinecraftClassic/Platform_Circle_R25.prefab");
+            "Assets/Core/Prefabs/Voxel/Platform_Circle_R25.prefab");
         Assert.That(prefab, Is.Not.Null);
         Assert.That(prefab.GetComponent(surfaceType), Is.Not.Null);
         var intact = prefab.GetComponentsInChildren<MeshFilter>(true)
@@ -180,7 +180,7 @@ public class VoxelPlatformRendererTests
         Assert.That(collision.GetComponentsInChildren<MeshCollider>(true).Length, Is.GreaterThan(0));
 
         var authoring = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Core/Prefabs/MinecraftClassic/Platform_Circle_R25_Authoring.prefab");
+            "Assets/Core/Prefabs/Voxel/Platform_Circle_R25_Authoring.prefab");
         Assert.That(authoring, Is.Not.Null);
         var authoringIntact = authoring.GetComponentsInChildren<MeshFilter>(true)
             .Where(IsIntactFilter).ToArray();
@@ -442,9 +442,9 @@ public class VoxelPlatformRendererTests
     public void NestedPrefabBakeReferencesPureFragmentPrefabWithoutIntact()
     {
         const string cubePath =
-            "Assets/Core/Prefabs/MinecraftClassic/Cube_stone.prefab";
+            "Assets/Core/Prefabs/Voxel/Cube_stone.prefab";
         const string fragmentPath =
-            "Assets/Core/Prefabs/MinecraftClassic/Fragments_stone.prefab";
+            "Assets/Core/Prefabs/Voxel/Fragments_stone.prefab";
         const string wrapperPath = "Assets/Tests/Editor/PlatformOptimization/FragmentReferenceTest.prefab";
         GameObject instance = null;
         try
@@ -491,7 +491,7 @@ public class VoxelPlatformRendererTests
         foreach (string name in names)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Core/Prefabs/MinecraftClassic/" + name + ".prefab");
+                "Assets/Core/Prefabs/Voxel/" + name + ".prefab");
             Assert.That(prefab, Is.Not.Null, name);
             Assert.That(prefab.transform.Find("Intact"), Is.Null, name + " 不应包含完整方块。");
             Assert.That(prefab.GetComponentsInChildren(burstType, true).Length, Is.EqualTo(1), name);
@@ -1251,7 +1251,7 @@ public class VoxelPlatformRendererTests
             "Assets/Tests/Editor/PlatformOptimization/StageBake_Authoring.prefab";
         const string runtimePath = "Assets/Tests/Editor/PlatformOptimization/StageBake.prefab";
         var beforeAssets = new HashSet<string>(AssetDatabase.FindAssets("t:Mesh",
-            new[] { "Assets/Materials/MinecraftClassic/Generated" }).Select(AssetDatabase.GUIDToAssetPath));
+            new[] { "Assets/Materials/Models/MinecraftClassic/Generated" }).Select(AssetDatabase.GUIDToAssetPath));
         try
         {
             AddCube(Vector3.zero);
@@ -1303,7 +1303,7 @@ public class VoxelPlatformRendererTests
                 "Assets/Tests/Editor/PlatformOptimization/StageBakeMaterial.mat");
             var generatedPaths = new HashSet<string>();
             foreach (string guid in AssetDatabase.FindAssets("t:Mesh",
-                         new[] { "Assets/Materials/MinecraftClassic/Generated" }))
+                         new[] { "Assets/Materials/Models/MinecraftClassic/Generated" }))
                 generatedPaths.Add(AssetDatabase.GUIDToAssetPath(guid));
             foreach (string path in generatedPaths)
                 if (!beforeAssets.Contains(path))

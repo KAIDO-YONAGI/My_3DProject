@@ -17,7 +17,7 @@
 | 场景引导、常驻层与玩法层加载链路 | `Scene_Guide.md`，并读取 `Assets/Core/Scripts/Scene/` |
 | 单机与联机表现切换、角色与相机收拢 | `Scene_Guide.md` |
 | 场景配置资产与初始位置 | `Scene_Guide.md`，并读取 `Assets/Core/SO/` |
-| VoxelArena 范围倍率拾取物 | `Scene_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Prefabs/Inventory/AttackRange/` |
+| VoxelArena 范围倍率拾取物 | `Scene_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/` |
 | MinecraftClassicPreview、经典石材预览、不规则碎块展开与粒子样本 | `Scene_Guide.md`、`../Project/Project_Guide.md` |
 | MinecraftClassicPlatform、独立平台根对象、烘焙外表面、合并碰撞、纯碎块 Prefab 与碎块实例池 | `Scene_Guide.md`、`../Project/Project_Guide.md` |
 | 平台注册、同步破坏入口、平台运行状态与本地攻击配置 | `Scene_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Scripts/VoxelPlatform/` 与 `Assets/Core/Scenes/PersistentScene.unity` |

@@ -2,7 +2,7 @@
 
 文档 ID：`CHARACTER-GUIDE`
 状态：`Active`
-最后核验：`2026-12-01`
+最后核验：`2026-12-10`
 
 ## 维护规则
 
@@ -92,9 +92,11 @@ CharacterInputReader（PlayerControls.inputactions）
 
 `CharacterVisual` 保存 Animator、主输入相机、相机数组、监听器数组、相机控制器、单机角色控制器、运动碰撞体与骨骼跟随配置。`PlayerCharacterController` 只保留运动依赖与动画驱动入口；模型重绑直接读取视觉 Prefab 已配置的 Animator 和相机参考。Controller 资产生命周期归资源系统管理，同一覆盖资产可供多个 Animator 使用，各实例独立维护动画参数。
 
+两份完整角色 Prefab 都是 `Assets/Core/Prefabs/Characters/CharacterRig.prefab` 的 Prefab Variant。`CharacterRig` 保存 `CharacterController`、`CharacterVisual`、`PlayerCharacterController`、`PlayerSpawnPointReceiver`，以及 `Main Camera` 与 `LocalGamePlayModule` 两个嵌套 Prefab 实例；Variant 只保存模型层级、根节点 `Animator` 与模型相关覆盖，即 Animator 的 Avatar 与 Controller、`CharacterVisual` 的发辫骨骼与初始姿势、`PlayerCharacterController` 的 Animator 引用和 `CharacterController.center`。相机、控制器与出生点接收逻辑只在 `CharacterRig` 维护一份。
+
 ## 人形映射与面部骨骼
 
-华丽飞踢的模型导入配置位于 `Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`。该模型的 `mouth` 是脸部控制根，其下挂嘴唇、嘴角和牙齿控制骨骼，不映射为 Humanoid 的 `Jaw`。
+华丽飞踢的模型导入配置位于 `Assets/Materials/Models/Character/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`。该模型的 `mouth` 是脸部控制根，其下挂嘴唇、嘴角和牙齿控制骨骼，不映射为 Humanoid 的 `Jaw`。
 
 该配置通过 `ModelImporter` 保存原 Avatar 的人形描述，`humanName == "Jaw"` 的映射为空，`autoGenerateAvatarMappingIfUnspecified` 关闭，其余人形映射保留。完整角色 Prefab 共用该 Avatar，引用与导入约定见 `../Project/Project_Guide.md` 的“角色表现资源”。
 
@@ -104,15 +106,15 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 相机与移动方向
 
-本地网络角色的 `PlayerCharacterController.inputSpace` 指向本地角色 Prefab 中的 Camera。`CharacterMotor` 取该 Transform 的水平 forward 和 right，把输入转换成世界方向，相机偏航同步改变前进方向。
+本地网络角色的 `PlayerCharacterController.inputSpace` 指向本地角色 Prefab 中的 Camera。`CharacterMotor` 取该 Transform 的水平 forward 和 right，把输入转换成世界方向，相机偏航同步改变前进方向。镜头直指正上方或正下方时 forward 没有水平分量，`CharacterMotor` 用水平 right 与世界上方叉乘还原水平朝向，前进与横移在该视角下仍按 yaw 生效。
 
 `ThirdPersonCamera` 只在本地拥有者一侧工作。玩法场景中的 `Camera` 对象保持停用，联机表现模式收拢全部非本地网络相机和多余的 `AudioListener`。
 
 相机保留在角色 Prefab 内。`ThirdPersonCamera` 在组件的 `LateUpdate` 时点读取当前配置，同步处理输入、角色朝向、物理查询与相机 Transform 写入；缩放距离在输入处理时写回组件字段 `distance`，Inspector 的运行期修改直接参与本帧计算。组件持有的 `CameraOrbitState` 独立缓存镜头世界旋转，角色父节点转向后不读取被父级带动的 `transform.rotation` 作为插值起点。角色朝向跟随轨道的水平 yaw。镜头旋转使用 `1 - exp(-smoothSpeed * deltaTime)` 的指数插值系数，位置使用显式帧长的 `Vector3.SmoothDamp` 平滑焦点到镜头的相对偏移。
 
-观察焦点由 `targetOffset` 抬到胸口高度。最低高度按 `minHeightY` 减去 `targetOffset.y` 施加在相对偏移上，焦点抬高后该下限降到与焦点同高，俯视时镜头整体抬高，准心落点由角色脚边移到前方数米。
+观察焦点由 `targetOffset` 抬到胸口高度。镜头高度限位以目标根节点碰撞体的包围盒为基准：下限是碰撞体底面，即脚部水平面；上限是碰撞体顶部。平视与俯视时镜头按轨道留在身后，只受脚部平面下限约束；仰视时竖直偏移取反，镜头随俯仰升高，水平距离按轨道余弦收拢，升到碰撞体顶部为止，仰视到竖直时镜头停在头顶正上方，超过竖直半视野角后角色离开画面。目标没有碰撞体时不做高度限位。俯仰角下限配置为允许镜头抬头到垂直正上方，取值在相机 Prefab 的 `ThirdPersonCamera` 上。
 
-避让顺序为「期望轨道偏移 → 最低高度约束 → 相对偏移平滑 → 最终候选方向 SphereCast → 写回裁剪偏移」。最低高度只在期望偏移上约束，平滑结果不做二次夹取，候选向量同时是 SphereCast 的检测路径。球形检测忽略目标及其所有子碰撞体和 Trigger，命中数组填满时重查，极端密集情况使用 `SphereCastAll` 兜底。`RaycastHit.distance` 已是球心行进距离，只保留接触余量。受阻时防穿墙优先于 `minDistance` 与 `minHeightY`；裁剪不改写用户期望 `distance`，同时清空受阻的平滑速度，障碍消失后平滑退回期望轨道。未按 Alt 时每帧夹取期望缩放距离，滚轮事件只改变期望值。
+避让顺序为「期望轨道偏移 → 高度限位（脚部平面下限、仰视时碰撞体顶部上限） → 相对偏移平滑 → 最终候选方向 SphereCast → 写回裁剪偏移」。高度限位只在期望偏移上约束，平滑结果不做二次夹取，候选向量同时是 SphereCast 的检测路径。球形检测忽略目标及其所有子碰撞体和 Trigger，命中数组填满时重查，极端密集情况使用 `SphereCastAll` 兜底。`RaycastHit.distance` 已是球心行进距离，只保留接触余量。受阻时防穿墙优先于 `minDistance`；裁剪不改写用户期望 `distance`，同时清空受阻的平滑速度，障碍消失后平滑退回期望轨道。未按 Alt 时每帧夹取期望缩放距离，滚轮事件只改变期望值。
 
 起始检测球与障碍重叠时，仅在焦点位于障碍包围盒外、沿分离平面外法线单调远离且最终球体完全退出时，忽略该零距离命中；其他障碍裁短路径后重新核验退出条件。焦点位于包围盒内部或无法证明安全退出时保守阻挡。检测只约束焦点至候选球心的路径，不覆盖相机整个近裁剪面。
 
@@ -150,7 +152,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 准心交互
 
-`Attack` 位于独立的 `GamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`Attack.Update` 先通过 `AttackSync.IsLocalCharacter()` 排除远程角色，再检查攻击拒绝状态、`AttackPressed` 与光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
+`Attack` 位于独立的 `LocalGamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块随 `CharacterRig` 嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`Attack.Update` 先通过 `AttackSync.IsLocalCharacter()` 排除远程角色，再检查攻击拒绝状态、`AttackPressed` 与光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
 
 `Attack` 的攻击拒绝状态初值为 `true`。组件在 `OnEnable` 订阅开局与重试事件，在 `OnDisable` 解除订阅并释放输入；收到开局事件时允许攻击，收到重试事件时恢复拒绝状态。开局事件由 `ArenaStartTrigger` 广播：进入触发器的玩家数达到 `NetworkManager.singleton.numPlayers` 时广播，随后放开平台刚体、开启围栏并按 `oneShot` 结算区域破坏。组件停用期间不接收事件，重新启用后保留原有拒绝状态；拒绝状态下输入流程在读取攻击输入前返回。
 
@@ -182,6 +184,6 @@ CharacterInputReader（PlayerControls.inputactions）
 
 ## 验证覆盖
 
-`Core.EditorTests` 覆盖地面状态、起跳、最高点、下降、平台边缘掉落、落地，以及同步状态编号冻结；其中 `HierarchicalStateMachineTests` 覆盖分层框架的启动下钻、子树内兄弟切换、父状态发起转换时退出活动子状态、同帧完成转换、目标等于当前叶子时不重复触发钩子，以及回到祖先时重建默认分支。`CharacterUpdateLoopTests` 覆盖显式模型绑定、解绑后保留空引用、重绑时沿用运动驱动、Inspector Controller 引用保持、共享覆盖资产的参数独立性、运动权重夹取、落地首帧重置，以及两份覆盖资产的 22 个槽位和两份完整角色 Prefab 引用完整性。`Core.Camera.PlayModeTests` 与 `Core.Networking.PlayModeTests` 覆盖父子相机世界旋转、近墙裁剪、抬高后的路径、自身碰撞体下的避让、障碍移除恢复、起始重叠安全退出及双墙裁剪、光标交接、启停与外部解锁后捕获、目标销毁重绑，以及限速积分一致性和暂停后平滑恢复。网络表现测试同时覆盖模型延迟挂载时已配置 Controller 的绑定与初始化。
+`Core.EditorTests` 覆盖地面状态、起跳、最高点、下降、平台边缘掉落、落地，以及同步状态编号冻结；其中 `HierarchicalStateMachineTests` 覆盖分层框架的启动下钻、子树内兄弟切换、父状态发起转换时退出活动子状态、同帧完成转换、目标等于当前叶子时不重复触发钩子，以及回到祖先时重建默认分支。`CharacterUpdateLoopTests` 覆盖显式模型绑定、解绑后保留空引用、重绑时沿用运动驱动、Inspector Controller 引用保持、共享覆盖资产的参数独立性、运动权重夹取、落地首帧重置，以及两份覆盖资产的 22 个槽位和两份完整角色 Prefab 引用完整性。`Core.Camera.PlayModeTests` 与 `Core.Networking.PlayModeTests` 覆盖父子相机世界旋转、近墙裁剪、抬高后的路径、自身碰撞体下的避让、障碍移除恢复、起始重叠安全退出及双墙裁剪、光标交接、启停与外部解锁后捕获、目标销毁重绑，以及限速积分一致性、暂停后平滑恢复、仰视升到碰撞体顶部、竖直仰视朝向、脚部平面下限与组件默认俯仰范围允许垂直仰视。网络表现测试同时覆盖模型延迟挂载时已配置 Controller 的绑定与初始化。
 
 两套角色视觉源各播放全部配置片段

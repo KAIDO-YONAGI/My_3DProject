@@ -33,7 +33,7 @@
 ## 主要证据路径
 
 - `Assets/Core/Scripts/Networking/`
-- `Assets/Core/Prefabs/NetworkPlayer.prefab`
+- `Assets/Core/Prefabs/System/NetworkPlayer.prefab`
 - `Assets/Core/Scenes/PersistentScene.unity`
 - `Assets/Core/Prefabs/Characters/`
 - `Assets/Plugins/Mirror/`
@@ -43,7 +43,7 @@
 
 - `workflow:Multiplayer`
 - `path:Assets/Core/Scripts/Networking`
-- `path:Assets/Core/Prefabs/NetworkPlayer.prefab`
+- `path:Assets/Core/Prefabs/System/NetworkPlayer.prefab`
 - `path:Assets/Core/Scenes/PersistentScene.unity`
 - `path:Assets/Plugins/Mirror`
 

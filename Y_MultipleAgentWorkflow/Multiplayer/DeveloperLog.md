@@ -4,6 +4,15 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-10：脚底示踪组件迁入玩法模块
+
+- `EnemyFootTracker` 与箭头子对象 `EnemyFootArrow` 从 `NetworkPlayer.prefab` 根节点移入内嵌的 `NetworkGamePlayModule.prefab`；网络根保持 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync`、`PlayerSpawnPointReceiver` 共 8 个组件。依据：`Assets/Core/Prefabs/NetworkPlayer.prefab:10`、`Assets/Core/Prefabs/NetworkGamePlayModule.prefab:89`。
+- `EnemyFootTracker` 不再序列化角色碰撞体，`Awake` 从父层读取 `NetworkIdentity` 与 `CharacterController`；箭头视觉与渲染器仍由模块内引用提供。依据：`Assets/Core/Scripts/Networking/CharacterPresentation/EnemyFootTracker.cs:22`、`:24`。
+- 测试同步：`RangeLootTests.GameplayModuleWiresTheArrowTipToTheFootOrigin` 改为校验 `NetworkGamePlayModule.prefab` 内的示踪组件与箭头锚点，并校验网络根不再持有该组件（`Assets/Tests/Editor/RangeLootTests.cs:86`）；`AttackServiceBehaviourTests` 不再注入 `targetController`（`Assets/Tests/PlayMode/Camera/AttackServiceBehaviourTests.cs:277`）。
+- 文档同步：`Multiplayer_Guide.md` 的组件清单、`NetworkPlayer.prefab` 条目与装配边界，`Sync_Protocol.md` 的组件布局。
+- 验证：文件变更后 Unity 2022.3.62f3 重新编译 `Assembly-CSharp`、`Core.EditorTests` 与 `Core.Camera.PlayModeTests`，`Editor.log` 无 `error CS`；两个 Prefab 重新导入无报错，内部锚点无重复，本地 fileID 引用全部可解析。未运行 EditMode 与 PlayMode 测试。
+- 维护计数：`1/5 → 2/5`。
+
 ## 2026-12-10：敌方脚底箭头与实际范围半径
 
 - `NetworkPlayer` 挂载 `EnemyFootTracker`，敌方高于本地玩家且脚底进入相机视口时显示红色三角形。箭头尖端锚定角色碰撞体底部，保持屏幕尺寸，专用材质使用恒通过深度检测显示平台遮挡后的标记。依据：`Assets/Core/Scripts/Networking/CharacterPresentation/EnemyFootTracker.cs:7`、`Assets/Core/Shaders/EnemyTrackingArrow.shader:12`。

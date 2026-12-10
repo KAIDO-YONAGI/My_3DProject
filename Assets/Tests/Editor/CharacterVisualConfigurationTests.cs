@@ -16,7 +16,10 @@ public class CharacterVisualConfigurationTests
             string path = "Assets/Core/Prefabs/Characters/" + character + ".prefab";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             Assert.That(prefab, Is.Not.Null, path);
-            Assert.That(PrefabUtility.GetPrefabAssetType(prefab), Is.EqualTo(PrefabAssetType.Regular), path);
+            Assert.That(PrefabUtility.GetPrefabAssetType(prefab), Is.EqualTo(PrefabAssetType.Variant), path);
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Core/Prefabs/Characters/CharacterRig.prefab"), Is.Not.Null,
+                "两个角色 Prefab 共享 CharacterRig。");
             Component visual = prefab.GetComponent(visualType);
             Assert.That(visual, Is.Not.Null, path);
             var serialized = new SerializedObject(visual);
@@ -38,7 +41,7 @@ public class CharacterVisualConfigurationTests
                 Assert.That(bone.IsChildOf(prefab.transform), Is.True, path);
             }
             Type controllerType = Type.GetType(
-                "Core.Scripts.Character.Control.PlayerCharacterController, Assembly-CSharp");
+                "Core.Scripts.Character.PlayerCharacterController, Assembly-CSharp");
             Assert.That(prefab.GetComponentsInChildren(controllerType, true).Length,
                 Is.EqualTo(1), path);
             Assert.That(prefab.GetComponentsInChildren<CharacterController>(true).Length,

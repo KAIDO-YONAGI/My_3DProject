@@ -1230,6 +1230,22 @@ PrefabInstance:
       propertyPath: sceneId
       value: 3538839097
       objectReference: {fileID: 0}
+    - target: {fileID: 21, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_Name
+      value: LocalGamePlayModule
+      objectReference: {fileID: 0}
+    - target: {fileID: 2453689575082597919, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2453689575082597919, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2453689575082597919, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 2799884101124989967, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
       propertyPath: m_Enabled
       value: 1
@@ -1245,6 +1261,14 @@ PrefabInstance:
     - target: {fileID: 5077051178196051588, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
       propertyPath: m_Name
       value: LocalCharacter
+      objectReference: {fileID: 0}
+    - target: {fileID: 5689725597745405536, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_Name
+      value: LocalCharacter
+      objectReference: {fileID: 0}
+    - target: {fileID: 6276992888317598127, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: m_Name
+      value: LocalGamePlayModule
       objectReference: {fileID: 0}
     - target: {fileID: 7879162872813621470, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1287,18 +1311,19 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 6276992888317598127, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
 --- !u!1 &438402677 stripped
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 5077051178196051588, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+  m_CorrespondingSourceObject: {fileID: 5689725597745405536, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
   m_PrefabInstance: {fileID: 438402676}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &438402678 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 516719938825738289, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+  m_CorrespondingSourceObject: {fileID: 2701869924262529838, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
   m_PrefabInstance: {fileID: 438402676}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -1309,12 +1334,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
 --- !u!81 &438402679 stripped
 AudioListener:
-  m_CorrespondingSourceObject: {fileID: 8742873136764229505, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+  m_CorrespondingSourceObject: {fileID: 6557758522288243870, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
   m_PrefabInstance: {fileID: 438402676}
   m_PrefabAsset: {fileID: 0}
 --- !u!20 &438402680 stripped
 Camera:
-  m_CorrespondingSourceObject: {fileID: 5301838196280624394, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+  m_CorrespondingSourceObject: {fileID: 7766127522232440341, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
   m_PrefabInstance: {fileID: 438402676}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &510488818
@@ -2163,8 +2188,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   characters:
-  - {fileID: 4801770471308714401, guid: 74a0f8b248df4085a76adffbb64c805e, type: 3}
-  - {fileID: 5077051178196051588, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+  - {fileID: 5689725597745405536, guid: 74a0f8b248df4085a76adffbb64c805e, type: 3}
+  - {fileID: 5689725597745405536, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
   defaultCharacterId: 1
   gameplayModulePrefab: {fileID: 8410000000000000001, guid: cad8391c8f894a789e550d0679ca5eb9, type: 3}
   standalonePlayer: {fileID: 438402677}

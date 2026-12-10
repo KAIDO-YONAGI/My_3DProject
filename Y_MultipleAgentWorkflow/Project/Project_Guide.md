@@ -84,24 +84,24 @@
 - 自写代码包括 `Assets/Plugins/Toon/` 的三渲二着色器、调参说明与 `ToonEditor/` 下的管线与材质迁移工具。
 - 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与场景数据类型位于 `SO/`，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
 - 物品栏与道具模块位于 `Assets/Core/Scripts/Gameplay/Inventory/`：`InventoryManager` 维护快捷栏槽位、堆叠、拾取、丢弃与使用；`LootBase` 统一处理本地玩家过滤、触发拾取、生成锁定与回收，`Loot` 继承该基类并通过 `LootEventSO` 事件资产把拾取请求交给物品栏；`InventoryCanvasView` 与 `InventorySlot` 负责槽位显示与左键使用、右键丢弃。道具与槽位配置资产为 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格），拾取事件资产为 `Assets/Core/SO/Events/LootEvent.asset`；快捷栏内容变化由 `Assets/Core/SO/Events/InventoryChangedEvent.asset`（`VoidEventSO`）通知 `InventoryCanvasView` 刷新；掉落物的道具与数量在预制体实例上配置。拾取只响应本地玩家，掉落物生成到当前玩法场景，道具效果结算到 `StatsManager`。
-- 物品栏资产位于 `Assets/Core/Prefabs/Inventory/`：`InventorySlot.prefab` 为快捷栏槽位，快捷栏画布内嵌在常驻场景的 `HUD` 下，不单独保存为预制件。槽位显示为空底占位：根 Image 为白色描边，内部 `Background` 为灰色半透明填充，物品无图标时不显示图标块。TMP 字体资产位于 `Assets/Core/UI/Fonts/`，`AmountFont` 的图集包含堆叠数量显示用的数字字形。
-- 掉落物预制体分为通用预制体与专用预制体：`Assets/Core/Prefabs/Inventory/Loot.prefab` 为通用掉落物，根节点挂 `Loot` 组件、kinematic 刚体与 isTrigger CapsuleCollider，子物体 `Sprite` 在生成时显示道具图标，`InventoryManager` 的 `lootPrefab` 引用它；`BarrelLoot.prefab` 为油桶专用掉落物，在同一根结构上装配油桶模型（`ExplosiveBarrel` 材质）并配置油桶道具与数量。常驻场景 `PersistentScene` 的 `Managers` 下挂 `InventoryManager`，`HUD` 下挂内嵌的快捷栏画布 `HotbarCanvas`，`VoxelArena` 出生点附近放置 3 个 `BarrelLoot` 实例。
+- 物品栏资产位于 `Assets/Core/Prefabs/GamePlay/Inventory/`：`InventorySlot.prefab` 为快捷栏槽位，快捷栏画布内嵌在常驻场景的 `HUD` 下，不单独保存为预制件。槽位显示为空底占位：根 Image 为白色描边，内部 `Background` 为灰色半透明填充，物品无图标时不显示图标块。TMP 字体资产位于 `Assets/Core/UI/Fonts/`，`AmountFont` 的图集包含堆叠数量显示用的数字字形。
+- 掉落物预制体分为通用预制体与专用预制体：`Assets/Core/Prefabs/GamePlay/Inventory/Loot.prefab` 为通用掉落物，根节点挂 `Loot` 组件、kinematic 刚体与 isTrigger CapsuleCollider，子物体 `Sprite` 在生成时显示道具图标，`InventoryManager` 的 `lootPrefab` 引用它；`BarrelLoot.prefab` 为油桶专用掉落物，在同一根结构上装配油桶模型（`ExplosiveBarrel` 材质）并配置油桶道具与数量。常驻场景 `PersistentScene` 的 `Managers` 下挂 `InventoryManager`，`HUD` 下挂内嵌的快捷栏画布 `HotbarCanvas`，`VoxelArena` 出生点附近放置 3 个 `BarrelLoot` 实例。
 - 分层状态机框架位于 `Assets/Core/Scripts/Character/StateMachine/`，带运行时程序集 `Core.FrameWork.StateMachine`，纯 C#、不依赖 `UnityEngine`，`autoReferenced: true`。它是工程内唯一的运行时自建程序集：预定义程序集 `Assembly-CSharp` 自动引用它，业务代码可直接引用其中的类型；测试程序集必须在自己配置的 `references` 中显式列出，`Core.EditorTests` 已加入该引用。
 - 程序集定义文件不能引用预定义程序集 `Assembly-CSharp`，`Assets/Tests/Editor/` 下多数测试因此通过 `Type.GetType("..., Assembly-CSharp")` 反射访问运行时代码。运行时代码需要被测试直接引用与继承时，把它从 `Assembly-CSharp` 移入自带 asmdef 的程序集。
 - 地形植被与地表贴图素材位于 `Assets/Materials/ForestMaterials/`。
-- `Assets/Materials/MinecraftClassic/` 保存经典石材与 Blender 预切模型，粒子资源位于 `Assets/Materials/Particles/`，方块 Prefab 位于 `Assets/Core/Prefabs/MinecraftClassic/`，结构见本文“经典石材与不规则预切资源”。
+- `Assets/Materials/Models/MinecraftClassic/` 保存经典石材与 Blender 预切模型，粒子资源位于 `Assets/Materials/Particles/`，方块 Prefab 位于 `Assets/Core/Prefabs/Voxel/`，结构见本文“经典石材与不规则预切资源”。
 - 角色脚本位于 `Assets/Core/Scripts/Character/` 下的 `Animation/`、`Input/`、`Interactions/`、`Movement/`、`Movement/States/`、`Presentation/`、`StateMachine/`、`Stats/`；`PlayerCharacterController`、`PlayerSpawnPointReceiver` 与 `GameplayModule` 直接位于 `Character/` 根层，`CharacterMovementSettings` 位于 `Movement/`，角色覆盖资产位于 `Assets/Core/Animations/Characters/`。
 - 网络管理与同步脚本位于 `Assets/Core/Scripts/Networking/`，按 `Connection/`、`Sync/`、`CharacterPresentation/` 分目录。
 - 全局音频由 `Assets/Core/Scripts/Audio/` 的 `AudioPlayerManager`、`AudioPlayer` 与 `AudioConfigSO` 组成，配置资产位于 `Assets/Core/SO/Audio/`，音效与背景音乐素材位于 `Assets/Materials/SFX/`。
 - 测试程序集位于 `Assets/Tests/`：`Editor/` 为 `Core.EditorTests`，`PlayMode/Camera/` 为 `Core.Camera.PlayModeTests`，`PlayMode/Networking/` 为 `Core.Networking.PlayModeTests`，`PlayMode/Scene/` 为 `Core.Scene.PlayModeTests`。移动或重命名测试脚本时必须连同 `.meta` 一起移动。
 
-范围拾取物位于 `Assets/Core/Prefabs/Inventory/AttackRange/`，包含乘算和加算两组立体字 Prefab。`AttackRangeLoot` 继承 `LootBase`，接触时通过 `StatsManager` 修改本机玩家当前范围倍率并回收。每个 Prefab 保存运算与数值、运动学刚体、球形触发器和模型引用，`LootPresentation` 使字面朝向本地相机并轻微浮动。生成锁定到期后，处于触发器内的玩家可以拾取。
+范围拾取物位于 `Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/`，包含乘算和加算两组立体字 Prefab。`AttackRangeLoot` 继承 `LootBase`，接触时通过 `StatsManager` 修改本机玩家当前范围倍率并回收。每个 Prefab 保存运算与数值、运动学刚体、球形触发器和模型引用，`LootPresentation` 使字面朝向本地相机并轻微浮动。生成锁定到期后，处于触发器内的玩家可以拾取。
 
-Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/Core/Models/RangeLoot/`，材质位于 `Assets/Core/Materials/RangeLoot/`。`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 装配范围拾取物、网络玩家脚底箭头与场景样本，并导出 `Tools/RangeLoot/preview.png` 模型预览。`NetworkPlayer` 的 `EnemyFootTracker` 以红色三角形标记高于本机玩家的远程角色脚底，显示条件由本地相机视口与双方高度决定，材质使用 `Assets/Core/Shaders/EnemyTrackingArrow.shader`。
+Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/Core/Models/RangeLoot/`，材质位于 `Assets/Core/Materials/RangeLoot/`。`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 装配范围拾取物、网络玩家脚底箭头与场景样本，并导出 `Tools/RangeLoot/preview.png` 模型预览。`NetworkPlayer` 内嵌 `NetworkGamePlayModule` 上的 `EnemyFootTracker` 以红色三角形标记高于本机玩家的远程角色脚底，显示条件由本地相机视口与双方高度决定，材质使用 `Assets/Core/Shaders/EnemyTrackingArrow.shader`。
 
 ## 经典石材与不规则预切资源
 
-`Assets/Materials/MinecraftClassic/Textures/` 保存 Mojang 官方 Minecraft Java Edition 1.12.2 客户端中的经典石材纹理，`Materials/` 保存引用这些纹理的 URP Lit 材质。纹理来源、客户端校验信息与包内路径见 `Assets/Materials/MinecraftClassic/README.md`，纹理导入设置以各 PNG 的导入器为准。
+`Assets/Materials/Models/MinecraftClassic/Textures/` 保存 Mojang 官方 Minecraft Java Edition 1.12.2 客户端中的经典石材纹理，`Materials/` 保存引用这些纹理的 URP Lit 材质。纹理来源、客户端校验信息与包内路径见 `Assets/Materials/Models/MinecraftClassic/README.md`，纹理导入设置以各 PNG 的导入器为准。
 
 | 纹理与材质名 | 方块 |
 |---|---|
@@ -112,7 +112,7 @@ Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/C
 
 ### Cube 层级与材质映射
 
-`Assets/Materials/MinecraftClassic/Models/Cube_FractureTemplate.fbx` 是共享的不规则预切模型。`Assets/Core/Prefabs/MinecraftClassic/` 中的 `Cube_` Prefab 分别引用各石材材质，使用相同的层级职责：
+`Assets/Materials/Models/MinecraftClassic/Models/Cube_FractureTemplate.fbx` 是共享的不规则预切模型。`Assets/Core/Prefabs/Voxel/` 中的 `Cube_` Prefab 分别引用各石材材质，使用相同的层级职责：
 
 ```text
 Cube_<材质名>
@@ -129,7 +129,7 @@ Cube_<材质名>
 
 ### 圆形平台资源
 
-`Assets/Core/Prefabs/MinecraftClassic/Platform_Circle_R25_Authoring.prefab` 保存编辑用平台，由四种 `Cube_` Prefab 随机混铺组成。根节点下的 `CenterDisk` 收纳中心圆盘内的方块，`OuterDisk` 收纳外围方块。`Cube_X_<x>_Z_<z>` 名称保存网格坐标，各 Cube 保留 `Intact`、`Fragments` 与 `Node_###` 层级和嵌套 Prefab 引用。
+`Assets/Core/Prefabs/Voxel/Platform_Circle_R25_Authoring.prefab` 保存编辑用平台，由四种 `Cube_` Prefab 随机混铺组成。根节点下的 `CenterDisk` 收纳中心圆盘内的方块，`OuterDisk` 收纳外围方块。`Cube_X_<x>_Z_<z>` 名称保存网格坐标，各 Cube 保留 `Intact`、`Fragments` 与 `Node_###` 层级和嵌套 Prefab 引用。
 
 `Platform_Circle_R25.prefab` 是运行用平台。根节点的 `VoxelPlatformRenderer` 组件保存方块位置、变换、材质、共享网格和纯碎块 Prefab 引用，并保存 `CombinedSurface`、`CombinedCollision` 与 `FragmentsRuntime` 三个节点的引用；组件实现 `ISerializationCallbackReceiver`，序列化前把当前节点引用回写到这三个字段。`CombinedSurface` 承载烘焙外表面，`CombinedCollision` 承载分块非凸 MeshCollider，`FragmentsRuntime` 承载运行期碎块实例。完整方块由轻量数据表示，运行版层级由合并视觉与合并碰撞组成，碎块在破坏时从实例池取得，池空时实例化扩容。
 
@@ -145,7 +145,7 @@ Cube_<材质名>
 | `Baking/Editor/` | 烘焙编排、上一轮烘焙子对象复用、编辑器菜单入口、资产写入与源层级剥离 |
 | `Destruction/` | 本地攻击配置、平台注册、射线与区域查询、破坏候选筛选及区域触发器 |
 
-`Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs` 保存编辑器生成的分块网格与平台资源。邻接判断使用平台局部空间中的实际中心与朝向，对齐且紧邻的完整单位方块互相剔除接触面，高度差与方块间隙保留外露面。分块尺度与位置精度以 `VoxelPlatformGeometry` 源码为准，属于烘焙数据的组成部分，改动需要重烤。视觉按分块、按材质合并，碰撞按分块合并完整方块网格。烘焙网格保存在 `Assets/Materials/MinecraftClassic/Generated/`，启用平台时直接复用。
+`Assets/Core/Scripts/VoxelPlatform/Baking/Editor/VoxelPlatformRendererBaker.cs` 保存编辑器生成的分块网格与平台资源。邻接判断使用平台局部空间中的实际中心与朝向，对齐且紧邻的完整单位方块互相剔除接触面，高度差与方块间隙保留外露面。分块尺度与位置精度以 `VoxelPlatformGeometry` 源码为准，属于烘焙数据的组成部分，改动需要重烤。视觉按分块、按材质合并，碰撞按分块合并完整方块网格。烘焙网格保存在 `Assets/Materials/Models/MinecraftClassic/Generated/`，启用平台时直接复用。
 
 `Baking/Editor/` 是编辑器程序集：烘焙编排、子对象复用与菜单入口只在此编译，运行程序集保留方块记录、分块记录与源同步，只负责保存和加载烘焙结果。烘焙入口为 `VoxelPlatformBaking.Bake(renderer, sourceObjects)`，回写组件节点引用由 `VoxelPlatformRenderer.CaptureResourceRoots` 完成。
 
@@ -230,7 +230,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ## NetworkPlayer Prefab
 
-路径：`Assets/Core/Prefabs/NetworkPlayer.prefab`
+路径：`Assets/Core/Prefabs/System/NetworkPlayer.prefab`
 
 根节点共 8 个组件，顺序如下：
 
@@ -243,7 +243,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 7. `CharacterMotionSync`
 8. `PlayerSpawnPointReceiver`
 
-`NetworkTransformReliable` 使用 `ClientToServer`，同步位置和旋转，启用变化检测、旋转压缩和插值。根节点承担网络身份、网络同步与碰撞，`PlayerCharacterController` 持有移动参数；根节点下嵌套 `NetworkGamePlayModule.prefab` 实例，其中的 `NetworkAudioPlayer` 和 `DestructionSync` 分别转发音效请求和破坏请求，并在远端破坏结算后发布表现通知；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
+`NetworkTransformReliable` 使用 `ClientToServer`，同步位置和旋转，启用变化检测、旋转压缩和插值。根节点承担网络身份、网络同步与碰撞，`PlayerCharacterController` 持有移动参数；根节点下嵌套 `NetworkGamePlayModule.prefab` 实例，其中的 `NetworkAudioPlayer` 和 `DestructionSync` 分别转发音效请求和破坏请求，并在远端破坏结算后发布表现通知，`EnemyFootTracker` 与箭头子对象 `EnemyFootArrow` 也随该模块挂载；`Attack` 所在的 `LocalGamePlayModule.prefab` 由组装链路只为本地拥有者装配。
 
 ## 角色表现资源
 
@@ -255,6 +255,8 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 | `1` | `Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab` |
 
 完整角色 Prefab 同时包含模型、Animator、相机、`AudioListener`、`ThirdPersonCamera`、`PlayerCharacterController`、`CharacterController`、骨骼跟随和 DynamicBone 配置。单机直接使用完整 Prefab；联机实例化后由 `NetworkCharacterManager` 根据身份启停子组件。这样身份差异属于运行时状态，不再通过复制 Prefab 表达。
+
+两份角色 Prefab 都是 `Assets/Core/Prefabs/Characters/CharacterRig.prefab` 的 Prefab Variant。`CharacterRig` 保存两份角色共用的 `CharacterController`、`CharacterVisual`、`PlayerCharacterController`、`PlayerSpawnPointReceiver`，以及 `Main Camera` 与 `LocalGamePlayModule` 两个嵌套 Prefab 实例；角色 Prefab 只保存模型层级、根节点 `Animator` 和模型相关覆盖。相机、控制器与出生点接收逻辑只在 `CharacterRig` 维护一份。
 
 默认编号取客户端本机的 `NetworkCharacterManager.defaultCharacterId`，由本地玩家启动时上报，服务器进程内的该字段是兜底编号。
 
@@ -275,7 +277,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ### 华丽飞踢模型与 Avatar 导入
 
-模型配置文件为 `Assets/Materials/Models/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`，角色视觉源和各用途 Variant 引用同一模型 Avatar。
+模型配置文件为 `Assets/Materials/Models/Character/异环_娜娜莉（华丽飞踢）/Model/娜娜莉（华丽飞踢）.fbx.meta`，角色视觉源和各用途 Variant 引用同一模型 Avatar。
 
 该文件的 Avatar 固化原 `humanDescription`，脸部控制根 `mouth` 不映射为 `Jaw`。导入类型为 Humanoid，人形映射保留，`autoGenerateAvatarMappingIfUnspecified` 关闭，导入后 Avatar 有效、为 Humanoid，Jaw 映射数为零。
 

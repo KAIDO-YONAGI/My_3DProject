@@ -27,12 +27,12 @@
 
 - `AutoStartClient`：编辑器和普通客户端读取 `NetworkManager.networkAddress` 发起连接，断线后按重试间隔重连。批处理进程、活动 Server 和活动 Client 跳过自动连接。
 - `NetworkCharacterManager`：按角色编号维护一份完整角色 Prefab，装配网络玩家表现，按身份管理相机、输入、控制器和碰撞体，并切换单机与联机表现。
-- `EnemyFootTracker`：挂在 `NetworkPlayer` 根节点，本地玩家位于远程角色下方且目标脚底处于相机视口内时显示红色三角形。箭头尖端以角色碰撞体底部为锚点，朝向本地相机，保持屏幕尺寸，并通过专用材质穿过平台显示。角色高度与视口条件由各客户端本地计算。
+- `EnemyFootTracker`：挂在 `NetworkPlayer` 根节点下的 `NetworkGamePlayModule` 上，网络身份与角色碰撞体从玩家根解析；本地玩家位于远程角色下方且目标脚底处于相机视口内时显示红色三角形。箭头尖端以角色碰撞体底部为锚点，朝向本地相机，保持屏幕尺寸，并通过专用材质穿过平台显示。角色高度与视口条件由各客户端本地计算。
 - `CharacterIdSync`：同步 `characterId`，通过 `CommandSetCharacter` 接收本地玩家启动时上报的本机默认编号和本地拥有者提交的角色选择。
 - `CharacterMotionSync`：同步运动表现快照（状态编号、局部方向、动画权重），拥有者上行、服务器校验并转发、远程客户端据此驱动动画。线格式与约束见 `Sync_Protocol.md` 的「运动表现」一节。
 - `NetworkAudioPlayer`：接收 `AudioPlayerManager` 转交的本地音效请求，仅由本地拥有者通过 Command 上行音效类型和可选位置，服务器经 ClientRpc 转发给观察者，拥有者由 `includeOwner = false` 排除。
 - `DestructionSync`：接收本地攻击经 `AttackSync` 提交的 `CommandAttack`，请求携带攻击类型、真实命中点、命中方块位置键、伤害、世界水平半径与平台 ID；服务器通过 `RpcRequestAttack` 通知其他观察者按平台 ID 与位置键结算，远端结算有效时发布 `DestructionEventSO` 表现通知。
-- `NetworkPlayer.prefab`：根节点承载 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync` 与 `PlayerSpawnPointReceiver`；根节点下嵌套 `Assets/Core/Prefabs/NetworkGamePlayModule.prefab`，承载 `NetworkAudioPlayer` 与 `DestructionSync`；`Attack` 所在的 `GamePlayModule.prefab` 由组装链路只为本地拥有者装配。
+- `NetworkPlayer.prefab`：根节点承载 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync` 与 `PlayerSpawnPointReceiver`；根节点下嵌套 `Assets/Core/Prefabs/Characters/NetworkGamePlayModule.prefab`，承载 `NetworkAudioPlayer`、`DestructionSync` 与 `EnemyFootTracker`，脚底箭头 `EnemyFootArrow` 是该模块的子对象；`Attack` 所在的 `LocalGamePlayModule.prefab` 由组装链路只为本地拥有者装配。
 - `PersistentScene` 的 `Managers/NetworkManager` 节点：承载 Mirror `NetworkManager`、`NetworkManagerHUD`、`KcpTransport` 和 `AutoStartClient`。
 - `NetworkStartPosition`：玩法场景 `MultiplayerSampleScene` 中的两个网络出生点。
 
@@ -72,15 +72,15 @@ AutoStartClient.StartClient
 7. 联机实例上的 `PlayerCharacterController` 与 `CharacterController` 停用，网络根负责输入、运动和碰撞。
 8. 网络根的 `PlayerCharacterController` 绑定视觉实例的 Animator 和动画配置。
 9. 本地 Camera、`ThirdPersonCamera` 和 `AudioListener` 启用并绑定为 `inputSpace`；远程对应组件保持关闭。
-10. 组装链路停用视觉 Prefab 内只服务单机的 `GamePlayModule` 副本，并只为本地拥有者实例化玩家根上的 `GamePlayModule`、绑定玩家根与本地输入相机；远程角色不装配。
+10. 组装链路停用视觉 Prefab 内只服务单机的 `LocalGamePlayModule` 副本，并只为本地拥有者实例化玩家根上的 `LocalGamePlayModule`、绑定玩家根与本地输入相机；远程角色不装配。
 
-装配边界为：Mirror 把远程视觉角色挂在带 `NetworkTransformReliable` 的 `NetworkPlayer` 根节点下，视觉子预制件只提供模型、动画配置和相机，网络同步组件只放在根节点；网络请求组件位于根节点下的 `NetworkGamePlayModule` 子对象，网络身份由根节点提供；`Attack` 所在的 `GamePlayModule` 只为本地拥有者装配，远程角色不装配。角色根控制器位于 `Character/`，运动算法位于 `Character/Movement/`，五态代码位于 `Character/Movement/States/`。
+装配边界为：Mirror 把远程视觉角色挂在带 `NetworkTransformReliable` 的 `NetworkPlayer` 根节点下，视觉子预制件只提供模型、动画配置和相机，网络同步组件只放在根节点；网络请求组件与脚底示踪组件位于根节点下的 `NetworkGamePlayModule` 子对象，网络身份由根节点提供；`Attack` 所在的 `LocalGamePlayModule` 只为本地拥有者装配，远程角色不装配。角色根控制器位于 `Character/`，运动算法位于 `Character/Movement/`，五态代码位于 `Character/Movement/States/`。
 
 角色条目使用下标表达角色编号，每个下标保存一份完整角色 Prefab。默认编号取客户端本机 `NetworkCharacterManager.defaultCharacterId`，由本地玩家启动时上报；服务器自身的配置值是客户端未上报或上报编号无效时的兜底。角色资源对照见 `../Project/Project_Guide.md`。
 
 每个网络玩家在 `presentations` 字典中对应一条 `CharacterPresentationState`，保存视觉实例、角色编号、来源 Prefab、已配置的本地身份以及相机组件数组。实例有效、编号和来源 Prefab 相同时复用该状态；身份相同时直接返回，身份变化时使用缓存组件重新配置相机和输入参考空间。编号或来源 Prefab 变化时替换实例，已销毁的实例重新装配。
 
-装配时读取视觉 Prefab 的显式 `CharacterVisual` 引用，停用不属于当前用途的 Camera、`AudioListener` 和 `ThirdPersonCamera`，再配置本地相机目标；视觉的 Animator 与输入相机通过 `BindModel` 交给网络根控制器。角色组件不通过运行时层级扫描补齐模型配置。
+装配时读取视觉 Prefab 的显式 `CharacterVisual` 引用，停用不属于当前用途的 Camera、`AudioListener` 和 `ThirdPersonCamera`，再配置本地相机目标；视觉的 Animator 与输入相机通过 `BindModel` 交给网络根控制器。角色视觉 Prefab 是 `CharacterRig` 的 Variant，相机与控制器组件随 Variant 继承。角色组件不通过运行时层级扫描补齐模型配置。
 
 网络根的 `PlayerCharacterController` 在 `Awake` 解析自身 `NetworkIdentity` 并创建运动对象，专用服务器不创建。本地与远程归属在回调时读取，不缓存布尔标志。
 

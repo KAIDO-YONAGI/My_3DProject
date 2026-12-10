@@ -51,8 +51,9 @@ InitialScene
 - `Assets/Core/Scenes/InitialScene.unity`：构建入口，加载常驻场景。
 - `Assets/Core/Scenes/PersistentScene.unity`：常驻管理层，包含场景切换、网络管理、角色表现管理与单机角色。
 - `Assets/Core/Scenes/TestScenes/MultiplayerSampleScene.unity`：玩法环境，提供地形、碰撞、光照和两个网络出生点。
-- `Assets/Core/Prefabs/NetworkPlayer.prefab`：玩家网络根，承载网络身份、同步、物理控制器和角色编号同步。
-- `Assets/Core/Prefabs/Characters/`：每个角色一份完整 Prefab，包含模型、动画、相机和角色组件。`n- `Assets/Core/Prefabs/Inventory/AttackRange/`：20 个范围倍率拾取物 Prefab，乘算与加算各 10 个。
+- `Assets/Core/Prefabs/System/NetworkPlayer.prefab`：玩家网络根，承载网络身份、同步、物理控制器和角色编号同步。
+- `Assets/Core/Prefabs/Characters/`：`CharacterRig.prefab` 保存共享骨架与相机、控制器、出生点接收逻辑，两份角色 Prefab 是它的 Variant。
+- `Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/`：20 个范围倍率拾取物 Prefab，乘算与加算各 10 个。
 - `Assets/Core/Animations/Characters/`：每个角色一份 `AnimatorOverrideController`，替换共用动画逻辑中的片段。
 - `Assets/Materials/Models/Resources/CharacterLocomotion.controller`：共用 Animator 混合树、参数和跳跃转换。
 - `Assets/Core/Scripts/Networking/`：自动连接、角色编号同步和角色表现装配。
@@ -123,6 +124,7 @@ Assets/Core/Scripts/
 `NetworkPlayer` 是稳定的网络根。服务器为每个连接生成一个网络根，客户端根据 `CharacterIdSync.characterId` 从 `NetworkCharacterManager.characters` 选择一份完整角色 Prefab。
 
 - 单机角色、联机本地角色和远程角色共用同一角色 Prefab。
+- 两份角色 Prefab 是 `Assets/Core/Prefabs/Characters/CharacterRig.prefab` 的 Variant，相机、控制器与出生点接收逻辑只在 `CharacterRig` 维护一份。
 - `NetworkCharacterManager` 只在运行时实例化选中的完整 Prefab，并按身份启停相机、输入、视觉子对象上的移动控制器和 `CharacterController`。
 - 网络根上的组件负责联机运动和碰撞，视觉子对象保留模型、Animator、相机和角色配置。
 - 本地相机绑定到网络根的 `PlayerCharacterController.inputSpace`。

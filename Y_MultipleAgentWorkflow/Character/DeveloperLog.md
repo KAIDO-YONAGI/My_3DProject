@@ -4,6 +4,34 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-11：角色预制体拆分为共享骨架与 Prefab Variant
+
+- 新增 `Assets/Core/Prefabs/Characters/CharacterRig.prefab`：根节点保存 `CharacterController`、`CharacterVisual`、`PlayerCharacterController`、`PlayerSpawnPointReceiver`，下挂 `Assets/Core/Prefabs/System/Main Camera.prefab` 与 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab` 两个嵌套实例。依据：`Assets/Core/Prefabs/Characters/CharacterRig.prefab:10`、`:135`、`:246`。
+- 两份角色 Prefab 改为 `CharacterRig` 的 Prefab Variant，模型层级、根节点 `Animator`、发辫骨骼与 `CharacterController.center` 作为 Variant 覆盖；相机、控制器与出生点接收逻辑不再各存一份。依据：`Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab:18656`、`Assets/Core/Prefabs/Characters/娜娜莉（华丽飞踢）.prefab:17637`。
+- `Assets/Tests/Editor/CharacterVisualConfigurationTests.cs` 的资产类型断言改为 Variant，补偿共享骨架存在性检查，并把控制器类型名改为 `Core.Scripts.Character.PlayerCharacterController`。依据：`Assets/Tests/Editor/CharacterVisualConfigurationTests.cs:19`、`:44`。
+- 场景侧：`PersistentScene` 的 `LocalCharacter` 实例在资产替换后重新绑定名称、出生位置与 `NetworkCharacterManager` 的单机相机、控制器和监听器数组。
+- 验证：两份角色 Prefab 调用 `CharacterVisual.TryValidate(true)` 均返回 `True`；实例化后 Animator、相机、监听器、控制器、出生点接收器与碰撞体齐全，无缺失组件。`CharacterRig` 不含模型，`TryValidate` 报告 Animator 缺失属预期。未运行 EditMode 与 PlayMode 测试。
+- 文档同步：`Character_Guide.md` 新增共享骨架说明；`Project_Guide.md` 的角色表现资源、`Project_Overview.md` 的角色表现结构、`Multiplayer_Guide.md` 的装配说明与 `Character`/`Project` Router 同步。
+- 维护计数：`0/5 → 1/5`。
+
+## 2026-12-10：镜头高度限位改用玩家碰撞体与脚部平面
+
+- `CameraOrbitState.Advance` 增加高度上限参数：仰视时竖直偏移取反，镜头随俯仰升高，最多到 `maxOffsetY`；`minOffsetY` 在平视与俯视时仍抬高相对偏移。依据：`Assets/Core/Scripts/Camera/CameraOrbitState.cs:40`–`:54`。
+- `ThirdPersonCamera` 删除 `minHeightY`，改为读取目标根节点 `Collider.bounds` 的底面与顶面并转成相对焦点的上下限；目标没有碰撞体时不做高度限位。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:90`、`:127`、`:144`、`:216`–`:226`；`Assets/Core/Prefabs/Main Camera.prefab:109`–`:126`。
+- 仰视到竖直时镜头停在玩家碰撞体顶部，水平偏移按轨道余弦收拢到头顶正上方，高度上限触发的远近变化由相对偏移平滑承接。
+- 测试改为 `CameraRotationMathTests.UpwardPitchRaisesTheEyeAndStopsAtTheColliderTop`、`CameraRotationMathTests.FeetPlaneStillLiftsTheEyeWithoutUpwardPitch` 与 `ThirdPersonCameraBehaviourTests.UpwardLookRaisesCameraToColliderTop`；`RaisedCandidateUsesItsActualCollisionPath` 改用目标上的 `BoxCollider` 底面构造抬高路径。依据：`Assets/Tests/PlayMode/Camera/CameraRotationMathTests.cs:107`、`:123`；`Assets/Tests/PlayMode/Camera/ThirdPersonCameraBehaviourTests.cs:97`、`:118`。
+- 验证：以 Unity 2022.3.62f3 的 `DotNetSdkRoslyn\csc.dll` 按 `Assembly-CSharp.rsp` 与 `Core.Camera.PlayModeTests.rsp` 编译到临时目录，退出码均为 `0`，仅保留既有 `AutoStartClient.autoConnectInPlayer` 未使用字段警告。未运行 EditMode 与 PlayMode 测试。
+- 文档与计数：`Character_Guide.md` 的相机与移动方向、验证覆盖两节同步；Character 维护计数 `4/5 → 5/5`，达到阈值后对照当前实现复核本域权威文档，计数重置为 `0/5`。
+
+## 2026-12-10：第三人称相机仰视到垂直与直上直下的移动方向
+
+- `CameraOrbitState.Advance` 只在平视与俯视时施加最低高度约束，仰视段不夹取期望偏移的 y，眼睛可以降到焦点下方；落到地表以下的部分由 `CameraCollisionResolver` 沿候选方向裁剪。依据：`Assets/Core/Scripts/Camera/CameraOrbitState.cs:43`–`:50`。
+- `ThirdPersonCamera` 的 `minPitch` 默认值改为允许镜头抬头到垂直正上方，相机 Prefab 的序列化值同步；`minPitch`、`maxPitch` 与 `minHeightY` 的 Tooltip 按 Euler X 的实际符号改写。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:42`–`:46`、`:71`–`:74`；`Assets/Core/Prefabs/Main Camera.prefab:116`。
+- `CharacterMotor.ResolveMoveDirection` 在镜头 forward 没有水平分量时用水平 right 与世界上方叉乘还原水平朝向，垂直视角下前进与横移仍按 yaw 生效。依据：`Assets/Core/Scripts/Character/Movement/CharacterMotor.cs:161`–`:167`。
+- 新增 `CameraRotationMathTests.UpwardPitchReachesVerticalAndDropsTheEyeBelowTheFocus`、`CameraRotationMathTests.MinimumHeightStillLiftsTheEyeWithoutUpwardPitch` 与 `ThirdPersonCameraBehaviourTests.DefaultPitchRangeReachesVerticalUpwardLook`。依据：`Assets/Tests/PlayMode/Camera/CameraRotationMathTests.cs:107`、`:122`；`Assets/Tests/PlayMode/Camera/ThirdPersonCameraBehaviourTests.cs:285`。
+- 验证：以 Unity 2022.3.62f3 的 `DotNetSdkRoslyn\csc.dll` 按 `Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.rsp` 与 `Core.Camera.PlayModeTests.rsp` 编译到临时目录，退出码均为 `0`，仅保留既有 `AutoStartClient.autoConnectInPlayer` 未使用字段警告。未运行 EditMode 与 PlayMode 测试。
+- 文档与计数：`Character_Guide.md` 的相机与移动方向、验证覆盖两节同步；Character 维护计数 `3/5 → 4/5`。
+
 ## 2026-12-10：玩家攻击范围倍率
 
 - `PlayerStatsData` 与只读视图包含 `AttackRangeMultiplier`，`PlayerStatsModel` 的 `MultiplyAttackRange` 乘算当前倍率，`AddAttackRange` 增加当前倍率。`StatsManager` 写入后广播属性事件。依据：`Assets/Core/Scripts/Character/Stats/PlayerStatsModel.cs:31`、`:34`、`:40`。

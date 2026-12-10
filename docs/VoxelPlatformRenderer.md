@@ -175,7 +175,7 @@ GameObject instance = Take(fragment.FragmentPrefab);
 | 方块布局和初始状态 | Cube 层级中的 Transform、对象启停与组件设置 | 平台组件的 `bakedBlocks`，类型为 `List<VoxelPlatformBakedBlock>`，保存位置键、分块键、遮挡资格、初始启停与几何 |
 | 网格、材质和碎块来源 | MeshFilter、MeshRenderer 与 Cube Prefab 引用 | 方块记录保存 Mesh、Material 与放置矩阵；`bakedFragments` 按方块位置保存碎块 Prefab 与碎块矩阵；`bakedRenderSettings` 按材质保存渲染配置，资源内容共享 |
 | 合并视觉与碰撞 | 从各块完整几何采集 | 组件的 `bakedChunks` 保存分块位置、材质表面列表与碰撞记录，引用生成对象及 Mesh |
-| 生成网格资产 | 烘焙时计算 | 作为子资产保存在 `Assets/Materials/MinecraftClassic/Generated/`；生成对象位于平台的视觉、碰撞节点下 |
+| 生成网格资产 | 烘焙时计算 | 作为子资产保存在 `Assets/Materials/Models/MinecraftClassic/Generated/`；生成对象位于平台的视觉、碰撞节点下 |
 
 `bakedBlocks`、`bakedChunks`、`bakedFragments` 与 `bakedRenderSettings` 随运行 Prefab 或场景组件序列化。烘焙方块记录舍弃源对象引用，保留源 Mesh 供局部重建；碎块来源与渲染配置分开保存，同一材质只存一份配置。
 
@@ -382,7 +382,7 @@ bool restored = platform.SetBlockActive(localBlockCenter, true);
 
 ### 6.2 碎块 Prefab 与回收
 
-`Assets/Core/Prefabs/MinecraftClassic/` 中的 `Cube_<材质名>` 包含 Intact 和 Fragments；配对的 `Fragments_<材质名>.prefab` 保留 Cube 容器、Fragments 节点和预切片，预切片带网格、Renderer 与凸 MeshCollider。采集时将碎块来源解析为纯碎块 Prefab，配对资源缺失时沿用原 Cube。
+`Assets/Core/Prefabs/Voxel/` 中的 `Cube_<材质名>` 包含 Intact 和 Fragments；配对的 `Fragments_<材质名>.prefab` 保留 Cube 容器、Fragments 节点和预切片，预切片带网格、Renderer 与凸 MeshCollider。采集时将碎块来源解析为纯碎块 Prefab，配对资源缺失时沿用原 Cube。
 
 平台取得实例后，先按保存的 Cube 容器矩阵摆位，绑定回收入口和本次碰撞时长，再启用 Fragments。`FragmentBurst.OnEnable` 读取已就位的变换，恢复切片并取得或创建刚体后施力；寿命结束通过绑定的回收入口交还实例。实例池和运动状态的保存方式见第 3.3 节。
 

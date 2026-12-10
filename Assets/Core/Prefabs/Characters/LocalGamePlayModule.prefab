@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 8410000000000000006}
   - component: {fileID: 8410000000000000003}
   m_Layer: 0
-  m_Name: GamePlayModule
+  m_Name: LocalGamePlayModule
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
