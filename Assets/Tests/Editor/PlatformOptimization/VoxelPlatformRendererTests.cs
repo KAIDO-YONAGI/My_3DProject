@@ -913,8 +913,8 @@ public class VoxelPlatformRendererTests
             BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(fragmentRootField.GetValue(surface), Is.EqualTo(fragmentRoot));
 
-        // 重新执行 Awake 会重建运行状态，节点引用必须沿用同一批对象。
-        surfaceType.GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(surface, null);
+        // 清掉运行状态后按需重建，节点引用必须沿用同一批对象。
+        SetField(surface, "runtime", null);
         Invoke("Rebuild");
 
         Assert.That(root.transform.Find("FragmentsRuntime"), Is.SameAs(fragmentRoot));

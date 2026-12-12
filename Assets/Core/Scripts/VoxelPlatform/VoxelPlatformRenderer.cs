@@ -26,8 +26,8 @@ namespace Core.Scripts.VoxelPlatform
         private VoxelPlatformRuntime runtime;
         private float nextRefresh;
         // 破坏结算组件在同一程序集内直接使用该运行状态，不经过转发 API。
-        /// <summary>此平台唯一的运行状态对象，组件启用时创建。</summary>
-        public VoxelPlatformRuntime Runtime => runtime;
+        /// <summary>按需创建并返回此平台唯一的运行状态对象。</summary>
+        public VoxelPlatformRuntime Runtime => runtime ??= CreateRuntime();
 
         // 三个生成节点以序列化字段为准，烘焙产物与运行期创建的节点都回写到这里。
         public Transform SurfaceRoot => surfaceRoot;
@@ -43,9 +43,9 @@ namespace Core.Scripts.VoxelPlatform
         public bool HasBakeSources => VoxelPlatformSourceSync.HasSourceGeometry(transform);
 
         /// <summary>创建运行状态，资源对象持有平台根节点与三个生成节点的当前引用。</summary>
-        private void Awake()
+        private VoxelPlatformRuntime CreateRuntime()
         {
-            runtime = new VoxelPlatformRuntime(
+            return new VoxelPlatformRuntime(
                 new VoxelPlatformResources(transform, surfaceRoot, collisionRoot, fragmentRoot),
                 bakedBlocks, bakedChunks, bakedFragments, bakedRenderSettings);
         }
@@ -75,7 +75,7 @@ namespace Core.Scripts.VoxelPlatform
         private void OnDisable()
         {
             // 禁用后运行表面留在场景里会继续参与渲染和碰撞，必须一并清掉。
-            runtime.Clear();
+            runtime?.Clear();
         }
 
         /// <summary>清理当前变化并加载烘焙布局，完整表面和碰撞直接复用资产。</summary>
@@ -107,7 +107,7 @@ namespace Core.Scripts.VoxelPlatform
         /// <summary>把当前生成节点同步到组件的烘焙持久化引用。</summary>
         public void CaptureResourceRoots()
         {
-            // 资产实例不执行 Awake，没有运行状态时序列化字段保持原值。
+            // 运行状态还没创建时序列化字段保持原值，避免用空引用覆盖。
             if (runtime == null) return;
             VoxelPlatformResources resources = runtime.Resources;
             surfaceRoot = resources.SurfaceRoot;
@@ -118,7 +118,7 @@ namespace Core.Scripts.VoxelPlatform
         /// <summary>保存资源对象当前持有的表面、碰撞与碎块根节点引用。</summary>
         public void OnBeforeSerialize() => CaptureResourceRoots();
 
-        // 接口要求成对实现；反序列化不建立运行状态，由 Awake 在启用时创建。
+        // 接口要求成对实现；反序列化不建立运行状态，由 Runtime 首次访问时创建。
         public void OnAfterDeserialize()
         {
         }
