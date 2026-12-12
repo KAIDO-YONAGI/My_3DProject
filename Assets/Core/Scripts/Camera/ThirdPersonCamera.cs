@@ -45,6 +45,11 @@ namespace Core.Scripts.Camera
         [Tooltip("俯仰角上限，正值为俯视；每帧夹取当前俯仰角。")] [SerializeField]
         private float maxPitch = 80f;
 
+        // 仰视升高起点在脚部平面与观察焦点之间的比例，0 取脚部平面，1 取焦点。
+        [Tooltip("仰视升高起点的比例：0 取玩家碰撞体底面，1 取观察焦点；仰视到竖直时镜头升到碰撞体顶部。")]
+        [SerializeField, Range(0f, 1f)]
+        private float lookUpBase01 = 1f;
+
         // smoothSpeed 同时控制位置偏移和旋转的追随速度。
         [Tooltip("镜头位置偏移与旋转的追随速度，越小越柔和。")] [SerializeField, Min(0.01f)]
         private float smoothSpeed = 10f;
@@ -84,7 +89,7 @@ namespace Core.Scripts.Camera
         /// <summary>本相机的障碍避让器及可复用命中缓冲。</summary>
         private readonly CameraCollisionResolver collision = new();
         /// <summary>
-        /// 跟随目标根节点上的碰撞体，用作脚部水平面与头顶高度的基准。
+        /// 跟随目标根节点上的碰撞体，用作脚部水平面的基准。
         /// 目标没有碰撞体时不做高度限位。
         /// </summary>
         private Collider bodyCollider;
@@ -217,13 +222,14 @@ namespace Core.Scripts.Camera
             float maxOffsetY = float.PositiveInfinity;
             if (bodyCollider != null)
             {
-                // 高度限位以玩家碰撞体为基准：底面是脚部水平面，顶面是仰视时镜头升高的上限。
+                // 脚部平面取玩家碰撞体底面，仰视升高的上限取碰撞体顶部。
                 Bounds body = bodyCollider.bounds;
                 minOffsetY = body.min.y - focus.y;
                 maxOffsetY = body.max.y - focus.y;
             }
 
-            Vector3 candidate = orbit.Advance(distance, minOffsetY, maxOffsetY, smoothSpeed, deltaTime);
+            Vector3 candidate = orbit.Advance(
+                distance, minOffsetY, maxOffsetY, lookUpBase01, smoothSpeed, deltaTime);
             Vector3 resolved = collision.Resolve(focus, candidate, target, collisionRadius, collisionLayers);
             orbit.CommitOffset(candidate, resolved);
             transform.SetPositionAndRotation(focus + resolved, orbit.WorldRotation);

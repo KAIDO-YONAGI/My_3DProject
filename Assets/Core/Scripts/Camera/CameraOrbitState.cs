@@ -33,25 +33,28 @@ namespace Core.Scripts.Camera
         }
 
         /// <summary>
-        /// 按期望距离与高度限位计算本帧候选偏移，并推进轨道世界旋转。
-        /// 仰视时竖直分量取反，镜头随俯仰升高，最高到 <paramref name="maxOffsetY"/>；
-        /// 其余方向只受 <paramref name="minOffsetY"/> 约束。
+        /// 按期望距离与高度范围计算本帧候选偏移，并推进轨道世界旋转。
+        /// 仰视时从 <paramref name="lookUpBase01"/> 选定的起点升到 <paramref name="maxOffsetY"/>，
+        /// 平视与俯视时在同一起点上按轨道抬高，下限是 <paramref name="minOffsetY"/>。
+        /// 高度范围未给出时保持原轨道。
         /// </summary>
         public Vector3 Advance(
-            float distance, float minOffsetY, float maxOffsetY, float smoothSpeed, float deltaTime)
+            float distance, float minOffsetY, float maxOffsetY, float lookUpBase01, float smoothSpeed, float deltaTime)
         {
             Quaternion desiredRotation = Quaternion.Euler(Pitch, Yaw, 0f);
 
-            // 先按期望距离算出目标偏移，再平滑当前偏移得到本帧候选；候选位置随后交给避让器检测。
+            // 先按期望距离算出目标偏移；候选位置随后交给避让器检测。
             Vector3 desiredOffset = -(desiredRotation * Vector3.forward) * distance;
 
-            // 仰视时镜头升高而不是下沉，升高范围止于玩家碰撞体顶部；脚部平面下限在两个方向都生效。
-            float vertical = desiredOffset.y;
-            if (Pitch < 0f)
+            // 高度范围由玩家碰撞体给出：仰视升到碰撞体顶部，平视与俯视从起点按轨道抬高。
+            if (!float.IsNegativeInfinity(minOffsetY) && !float.IsPositiveInfinity(maxOffsetY))
             {
-                vertical = Mathf.Min(-vertical, maxOffsetY);
+                float baseOffsetY = Mathf.Lerp(minOffsetY, 0f, lookUpBase01);
+                desiredOffset.y = Pitch < 0f
+                    ? Mathf.Lerp(baseOffsetY, maxOffsetY, Mathf.Clamp01(-Pitch / 90f))
+                    : baseOffsetY + desiredOffset.y;
+                desiredOffset.y = Mathf.Max(desiredOffset.y, minOffsetY);
             }
-            desiredOffset.y = Mathf.Max(vertical, minOffsetY);
 
             // 只平滑相对偏移，避免角色速度改变镜头与角色之间的距离。
             float rate = Mathf.Max(0.01f, smoothSpeed);

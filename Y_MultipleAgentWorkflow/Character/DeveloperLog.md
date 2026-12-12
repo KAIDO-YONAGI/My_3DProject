@@ -4,6 +4,29 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-12：仰视升高起点默认取观察焦点
+
+- `ThirdPersonCamera.lookUpBase01` 默认取观察焦点：平视时镜头停在焦点高度、视线穿过焦点，角色头顶落在画面中心；仰视时从焦点升到碰撞体顶部，俯视时在焦点上按轨道抬高。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:51`。
+- 验证：以 Unity 2022.3.62f3 的 `DotNetSdkRoslyn\csc.dll` 按 `Assembly-CSharp.rsp` 与 `Core.Camera.PlayModeTests.rsp` 编译到临时目录，退出码均为 `0`，仅保留既有 `AutoStartClient.autoConnectInPlayer` 未使用字段警告。未运行 EditMode 与 PlayMode 测试。
+- 文档与计数：`Character_Guide.md` 的相机与移动方向同步；Character 维护计数 `2/5 → 3/5`。
+
+## 2026-12-12：仰视升高改为脚部平面到碰撞体顶部的折中
+
+- `CameraOrbitState.Advance` 增加升高起点参数：仰视时从脚部平面与焦点之间的起点升到碰撞体顶部，平视与俯视时在同一起点上按轨道抬高，起点下限仍是脚部平面；没有高度范围时保持原轨道。依据：`Assets/Core/Scripts/Camera/CameraOrbitState.cs:41`–`:57`。
+- `ThirdPersonCamera` 新增 `lookUpBase01`（`0` 取碰撞体底面、`1` 取焦点），并把碰撞体底面与顶面同时传给轨道。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:48`–`:51`、`:217`–`:235`。
+- 测试改为 `CameraRotationMathTests.UpwardPitchRaisesTheEyeFromTheBaseToTheColliderTop`、`CameraRotationMathTests.LevelViewSitsAtTheLookUpBase` 与 `ThirdPersonCameraBehaviourTests.UpwardLookRaisesCameraToColliderTop`；抬高路径用例把升高起点压到碰撞体底面。依据：`Assets/Tests/PlayMode/Camera/CameraRotationMathTests.cs:107`、`:124`；`Assets/Tests/PlayMode/Camera/ThirdPersonCameraBehaviourTests.cs:101`、`:119`。
+- 验证：以 Unity 2022.3.62f3 的 `DotNetSdkRoslyn\csc.dll` 按 `Assembly-CSharp.rsp` 与 `Core.Camera.PlayModeTests.rsp` 编译到临时目录，退出码均为 `0`，仅保留既有 `AutoStartClient.autoConnectInPlayer` 未使用字段警告。未运行 EditMode 与 PlayMode 测试。
+- 文档与计数：`Character_Guide.md` 的相机与移动方向、验证覆盖两节同步；Character 维护计数 `1/5 → 2/5`。
+
+## 2026-12-12：仰视改回降到脚部平面
+
+- `CameraOrbitState.Advance` 去掉仰视竖直取反与碰撞体顶部上限，恢复按轨道下沉并用脚部平面下限夹取；仰视到竖直时镜头降到碰撞体底面，水平偏移收拢到正上方。依据：`Assets/Core/Scripts/Camera/CameraOrbitState.cs:39`–`:45`。
+- `ThirdPersonCamera` 只从目标根节点碰撞体的底面取脚部平面，不再读取顶面。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:216`–`:223`。
+- 测试改为 `CameraRotationMathTests.UpwardPitchDropsTheEyeToTheFeetPlane`、`CameraRotationMathTests.HeightLimitStillLiftsTheEyeWithoutUpwardPitch` 与 `ThirdPersonCameraBehaviourTests.UpwardLookDropsCameraToFeetPlane`。依据：`Assets/Tests/PlayMode/Camera/CameraRotationMathTests.cs:107`、`:123`；`Assets/Tests/PlayMode/Camera/ThirdPersonCameraBehaviourTests.cs:118`。
+- 现状核对：`CharacterRig.prefab` 把相机 `collisionLayers` 覆盖为 `0`，避让实际关闭，`collisionRadius` 不参与高度限位；脚部平面取碰撞体底面，`CharacterController` 中心 `0.78`、高度 `1.55`，底面在角色根节点上方 `0.005`。
+- 验证：以 Unity 2022.3.62f3 的 `DotNetSdkRoslyn\csc.dll` 按 `Assembly-CSharp.rsp` 与 `Core.Camera.PlayModeTests.rsp` 编译到临时目录，退出码均为 `0`，仅保留既有 `AutoStartClient.autoConnectInPlayer` 未使用字段警告。未运行 EditMode 与 PlayMode 测试。
+- 文档与计数：`Character_Guide.md` 的相机与移动方向、验证覆盖两节同步；Character 维护计数 `0/5 → 1/5`。
+
 ## 2026-12-11：角色预制体拆分为共享骨架与 Prefab Variant
 
 - 新增 `Assets/Core/Prefabs/Characters/CharacterRig.prefab`：根节点保存 `CharacterController`、`CharacterVisual`、`PlayerCharacterController`、`PlayerSpawnPointReceiver`，下挂 `Assets/Core/Prefabs/System/Main Camera.prefab` 与 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab` 两个嵌套实例。依据：`Assets/Core/Prefabs/Characters/CharacterRig.prefab:10`、`:135`、`:246`。

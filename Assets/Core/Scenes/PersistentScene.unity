@@ -1246,6 +1246,10 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: 5
       objectReference: {fileID: 0}
+    - target: {fileID: 2701869924262529838, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
+      propertyPath: lookUpBase01
+      value: 0.7
+      objectReference: {fileID: 0}
     - target: {fileID: 2799884101124989967, guid: db3e9d4b9b42464c845a578b7cd27f1d, type: 3}
       propertyPath: m_Enabled
       value: 1

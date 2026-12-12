@@ -96,8 +96,9 @@ public class ThirdPersonCameraBehaviourTests
     [UnityTest]
     public IEnumerator RaisedCandidateUsesItsActualCollisionPath()
     {
-        // 把玩家碰撞体底面放到焦点上方两米，使初始轨道已处于抬高路径，断言不依赖单帧平滑进度。
+        // 把玩家碰撞体底面放到焦点上方两米，并把升高起点压到碰撞体底面，使初始轨道已处于抬高路径。
         SetField("targetOffset", Vector3.zero);
+        SetField("lookUpBase01", 0f);
         BoxCollider body = targetObject.AddComponent<BoxCollider>();
         body.center = new Vector3(0f, 2.5f, 0f);
         body.size = new Vector3(1f, 1f, 1f);
@@ -137,7 +138,7 @@ public class ThirdPersonCameraBehaviourTests
         Assert.That(cameraObject.transform.position.y,
             Is.EqualTo(targetObject.transform.position.y + 2f).Within(0.02f), "仰视到竖直时镜头应升到玩家碰撞体顶部。");
         Assert.That(cameraObject.transform.position.z,
-            Is.EqualTo(targetObject.transform.position.z).Within(0.05f), "仰视到竖直时镜头应落在头顶正上方。");
+            Is.EqualTo(targetObject.transform.position.z).Within(0.05f), "仰视到竖直时镜头应落在碰撞体正上方。");
         Assert.That(Vector3.Angle(cameraObject.transform.forward, Vector3.up), Is.LessThan(0.5f),
             "仰视到竖直时镜头朝向正上方。");
     }
