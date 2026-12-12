@@ -10,7 +10,7 @@
 
 ### 维护触发
 
-修改 Unity 或包版本、渲染管线、着色器、资产目录布局、Addressables 配置目录与分组、Player Settings、Prefab 组件组成、角色数组或移动配置时更新本文档。共用动画 Controller、角色覆盖资产、Prefab 动画绑定、角色 FBX 导入、Humanoid Avatar 映射或模型 GUID 引用变化时，同时维护本文档与 `../Character/Character_Guide.md`。场景内容归 `../Scene/Scene_Guide.md`，Mirror 与 KCP 参数归 `Mirror_KCP_Config.md`。
+修改 Unity 或包版本、渲染管线、着色器、资产目录布局、Addressables 配置目录与分组、Player Settings、Prefab 组件组成、角色列表或移动配置时更新本文档。共用动画 Controller、角色覆盖资产、Prefab 动画绑定、角色 FBX 导入、Humanoid Avatar 映射或模型 GUID 引用变化时，同时维护本文档与 `../Character/Character_Guide.md`。场景内容归 `../Scene/Scene_Guide.md`，Mirror 与 KCP 参数归 `Mirror_KCP_Config.md`。
 
 经典石材来源、Blender 制作入口、预切 Cube 层级、圆形平台分组与合批方式、材质映射或粒子渲染依赖变化时更新本文档；平台与资源预览场景的引用与分组变化时，同时维护 `../Scene/Scene_Guide.md`。
 
@@ -293,7 +293,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 常驻 `NetworkManager` 对象上的 `AutoStartClient` 字段显示中文 Tooltip，说明自动连接的运行环境、地址配置入口和重试间隔。连接地址统一填写在 Mirror `NetworkManager` 的 `Network Address`，使用 IP 或主机名。自动连接和 HUD 连接共用 `networkAddress`，端口由同一对象上的 `KcpTransport.Port` 提供。
 
-`PersistentScene` 中 `NetworkCharacterManager` 的 `characters` 数组与默认编号显示中文 Tooltip。数组下标从 `0` 开始，每个位置配置一份完整角色 Prefab；单机、联机本地和远程身份共用该位置的 Prefab。
+`PersistentScene` 中 `NetworkCharacterManager` 的 `characters` 列表与默认编号显示中文 Tooltip。列表下标从 `0` 开始，每个位置配置一份完整角色 Prefab；单机、联机本地和远程身份共用该位置的 Prefab。
 
 `standalonePlayer` 引用常驻场景内的单机角色实例，通过该引用直接启停单机角色。单机相机、控制器和监听器的引用当前均绑定该角色内的 `Main Camera`。新加入的单机角色与相机需要手动配置引用。
 
@@ -303,5 +303,5 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ## 验证覆盖
 
-`Core.EditorTests` 覆盖单机角色引用绑定、表现模式切换、两份完整角色 Prefab、出生点高度、两份角色动画覆盖资产的完整性和 `characters` 数组绑定。`Core.Networking.PlayModeTests` 覆盖共享角色 Prefab 在单机、联机本地和远程身份下的组件启停、模型延迟挂载后的 Controller 绑定与初始化。场景与 Prefab 的序列化引用均可解析。构建输出根目录为 `D:/Unity/Releases/3D_MultiplayerGame/`，客户端与专用服务器分别输出到 `Client/` 与 `Server/`。
+`Core.EditorTests` 覆盖单机角色引用绑定、表现模式切换、两份完整角色 Prefab、出生点高度、两份角色动画覆盖资产的完整性和 `characters` 列表绑定。`Core.Networking.PlayModeTests` 覆盖共享角色 Prefab 在单机、联机本地和远程身份下的组件启停、模型延迟挂载后的 Controller 绑定与初始化。场景与 Prefab 的序列化引用均可解析。构建输出根目录为 `D:/Unity/Releases/3D_MultiplayerGame/`，客户端与专用服务器分别输出到 `Client/` 与 `Server/`。
 

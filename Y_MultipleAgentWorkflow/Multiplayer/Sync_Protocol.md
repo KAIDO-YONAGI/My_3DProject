@@ -77,7 +77,7 @@ OnStartLocalPlayer 上报本机默认编号 / SetLocalCharacter 提交角色选�
   → 各客户端重新装配对应表现
 ```
 
-Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色选择。服务器在 `OnStartServer` 写入的默认编号是客户端未上报时的兜底值，收到上报后按角色 Prefab 数组校验，拒收未通过校验的编号并记录警告。表现由 SyncVar hook 驱动，客户端装配状态按实例、编号、来源 Prefab 和本地身份判断复用与刷新。
+Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色选择。服务器在 `OnStartServer` 写入的默认编号是客户端未上报时的兜底值，收到上报后按角色 Prefab 列表校验，拒收未通过校验的编号并记录警告。表现由 SyncVar hook 驱动，客户端装配状态按实例、编号、来源 Prefab 和本地身份判断复用与刷新。
 
 ### 运动表现
 

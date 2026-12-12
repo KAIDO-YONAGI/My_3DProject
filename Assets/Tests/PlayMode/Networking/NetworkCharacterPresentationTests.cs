@@ -317,7 +317,7 @@ public class NetworkCharacterPresentationTests
         GameObject auxiliary = CreateObject("AuxiliaryCamera");
         auxiliary.transform.SetParent(localPrefab.transform, false);
         Camera first = auxiliary.AddComponent<Camera>();
-        SetField(visual, "cameras", new[] { first, primary });
+        SetField(visual, "cameras", new List<Camera> { first, primary });
         SetLocal(true);
 
         Apply();
@@ -393,10 +393,11 @@ public class NetworkCharacterPresentationTests
         SetField(configuration, "standaloneController", movement);
         SetField(configuration, "movementCollider", movementCollider);
         SetField(configuration, "inputCamera", cameraComponent);
-        SetField(configuration, "cameras", new[] { cameraComponent });
-        SetField(configuration, "listeners", new[] { listener });
-        Array controllers = Array.CreateInstance(RuntimeType("ThirdPersonCamera"), 1);
-        controllers.SetValue(cameraController, 0);
+        SetField(configuration, "cameras", new List<Camera> { cameraComponent });
+        SetField(configuration, "listeners", new List<AudioListener> { listener });
+        var controllers = (IList)Activator.CreateInstance(
+            typeof(List<>).MakeGenericType(RuntimeType("ThirdPersonCamera")));
+        controllers.Add(cameraController);
         SetField(configuration, "cameraControllers", controllers);
         SetField(GetField(configuration, "ponytailFollower"), "enabled", false);
         return visual;
@@ -404,7 +405,7 @@ public class NetworkCharacterPresentationTests
 
     private void ConfigureCharacters(GameObject[] prefabs)
     {
-        SetField(manager, "characters", prefabs);
+        SetField(manager, "characters", new List<GameObject>(prefabs));
     }
 
     private GameObject CreateObject(string name)

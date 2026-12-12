@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Core.Scripts.Camera;
 using Core.Scripts.Character;
 using Core.Scripts.Character.Presentation;
@@ -13,9 +14,9 @@ namespace Core.Scripts.Networking.CharacterPresentation
         // 最近一次相机配置使用的本地身份，用于判断后续回调是否需要刷新。
         public bool CameraIsLocal;
         public GameObject SourcePrefab;
-        public UnityEngine.Camera[] Cameras;
-        public AudioListener[] Listeners;
-        public ThirdPersonCamera[] CameraControllers;
+        public List<UnityEngine.Camera> Cameras;
+        public List<AudioListener> Listeners;
+        public List<ThirdPersonCamera> CameraControllers;
         public CharacterVisual Visual;
         // 本地玩家装配的玩法模块实例；远程玩家为 null。
         public GameplayModule GameplayModule;

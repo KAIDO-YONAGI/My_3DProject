@@ -90,7 +90,7 @@ CharacterInputReader（PlayerControls.inputactions）
 
 每份资产覆盖 22 个槽位：`__Idle`、`__Jump`、十个 `__Run_` 方向槽位和十个 `__Sprint_` 方向槽位，全部绑定有效片段。对应角色的完整角色 Prefab 的 Animator 引用该覆盖资产。替换角色动画时选择覆盖资产，在 Inspector 的对应槽位指定片段；调整混合或转换规则时编辑共用 Controller。
 
-`CharacterVisual` 保存 Animator、主输入相机、相机数组、监听器数组、相机控制器、单机角色控制器、运动碰撞体与骨骼跟随配置。`PlayerCharacterController` 只保留运动依赖与动画驱动入口；模型重绑直接读取视觉 Prefab 已配置的 Animator 和相机参考。Controller 资产生命周期归资源系统管理，同一覆盖资产可供多个 Animator 使用，各实例独立维护动画参数。
+`CharacterVisual` 保存 Animator、主输入相机、相机列表、监听器列表、相机控制器列表、单机角色控制器、运动碰撞体与骨骼跟随配置。`PlayerCharacterController` 只保留运动依赖与动画驱动入口；模型重绑直接读取视觉 Prefab 已配置的 Animator 和相机参考。Controller 资产生命周期归资源系统管理，同一覆盖资产可供多个 Animator 使用，各实例独立维护动画参数。
 
 两份完整角色 Prefab 都是 `Assets/Core/Prefabs/Characters/CharacterRig.prefab` 的 Prefab Variant。`CharacterRig` 保存 `CharacterController`、`CharacterVisual`、`PlayerCharacterController`、`PlayerSpawnPointReceiver`，以及 `Main Camera` 与 `LocalGamePlayModule` 两个嵌套 Prefab 实例；Variant 只保存模型层级、根节点 `Animator` 与模型相关覆盖，即 Animator 的 Avatar 与 Controller、`CharacterVisual` 的发辫骨骼与初始姿势、`PlayerCharacterController` 的 Animator 引用和 `CharacterController.center`。相机、控制器与出生点接收逻辑只在 `CharacterRig` 维护一份。
 

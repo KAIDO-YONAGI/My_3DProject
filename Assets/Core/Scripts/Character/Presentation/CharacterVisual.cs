@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Core.Scripts.Camera;
 using UnityEngine;
@@ -11,9 +10,9 @@ namespace Core.Scripts.Character.Presentation
     {
         [SerializeField] private Animator animator;
         [SerializeField] private UnityEngine.Camera inputCamera;
-        [SerializeField] private UnityEngine.Camera[] cameras = Array.Empty<UnityEngine.Camera>();
-        [SerializeField] private AudioListener[] listeners = Array.Empty<AudioListener>();
-        [SerializeField] private ThirdPersonCamera[] cameraControllers = Array.Empty<ThirdPersonCamera>();
+        [SerializeField] private List<UnityEngine.Camera> cameras = new();
+        [SerializeField] private List<AudioListener> listeners = new();
+        [SerializeField] private List<ThirdPersonCamera> cameraControllers = new();
         [SerializeField] private PlayerCharacterController standaloneController;
         [SerializeField] private CharacterController movementCollider;
 
@@ -23,9 +22,9 @@ namespace Core.Scripts.Character.Presentation
 
         public Animator Animator => animator;
         public UnityEngine.Camera InputCamera => inputCamera;
-        public UnityEngine.Camera[] Cameras => cameras;
-        public AudioListener[] Listeners => listeners;
-        public ThirdPersonCamera[] CameraControllers => cameraControllers;
+        public List<UnityEngine.Camera> Cameras => cameras;
+        public List<AudioListener> Listeners => listeners;
+        public List<ThirdPersonCamera> CameraControllers => cameraControllers;
         public PlayerCharacterController StandaloneController => standaloneController;
         public CharacterController MovementCollider => movementCollider;
 
@@ -52,16 +51,16 @@ namespace Core.Scripts.Character.Presentation
             if (!ValidateReferences(cameras) || !ValidateReferences(listeners)
                 || !ValidateReferences(cameraControllers))
             {
-                issue = "相机组件数组包含空项、重复项或层级外引用";
+                issue = "相机组件列表包含空项、重复项或层级外引用";
                 return false;
             }
-            if (inputCamera != null && System.Array.IndexOf(cameras, inputCamera) < 0)
+            if (inputCamera != null && !cameras.Contains(inputCamera))
             {
-                issue = "主输入相机必须包含在 Camera 数组中";
+                issue = "主输入相机必须包含在相机列表内";
                 return false;
             }
             if (requireCamera && (inputCamera == null || !inputCamera.CompareTag("MainCamera")
-                || listeners.Length == 0 || cameraControllers.Length == 0))
+                || listeners.Count == 0 || cameraControllers.Count == 0))
             {
                 issue = "本地视觉需要主输入相机、MainCamera 标签、监听器和相机控制器";
                 return false;
@@ -81,7 +80,7 @@ namespace Core.Scripts.Character.Presentation
             return true;
         }
 
-        private bool ValidateReferences<T>(T[] references) where T : Component
+        private bool ValidateReferences<T>(IReadOnlyList<T> references) where T : Component
         {
             if (references == null) return false;
             var unique = new HashSet<T>();
@@ -100,10 +99,10 @@ namespace Core.Scripts.Character.Presentation
         private void Reset()
         {
             animator = GetComponentInChildren<Animator>(true);
-            cameras = GetComponentsInChildren<UnityEngine.Camera>(true);
-            listeners = GetComponentsInChildren<AudioListener>(true);
-            cameraControllers = GetComponentsInChildren<ThirdPersonCamera>(true);
-            inputCamera = cameras.Length == 1 ? cameras[0] : null;
+            cameras = new List<UnityEngine.Camera>(GetComponentsInChildren<UnityEngine.Camera>(true));
+            listeners = new List<AudioListener>(GetComponentsInChildren<AudioListener>(true));
+            cameraControllers = new List<ThirdPersonCamera>(GetComponentsInChildren<ThirdPersonCamera>(true));
+            inputCamera = cameras.Count == 1 ? cameras[0] : null;
             standaloneController = GetComponentInChildren<PlayerCharacterController>(true);
             movementCollider = GetComponentInChildren<CharacterController>(true);
         }

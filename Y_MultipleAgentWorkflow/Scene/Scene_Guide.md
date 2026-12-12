@@ -67,7 +67,7 @@ Mirror 的 `onlineScene` 为空，在线场景切换不经过 NetworkManager，�
 
 场景根为 `Managers` 与 `Canvases` 两组与单机开发角色 `LocalCharacter` 的 Prefab 实例：`Managers` 收纳单例服务、网络管理与 UI 事件系统，`Canvases` 收纳 HUD（准星、血量文本）、快捷栏画布、`TestCanvas` 与 `GameOverCanvas`。
 
-`NetworkCharacterManager` 以 `NetworkClient.isConnected` 判断表现模式：连接尝试期间保留场景中的单机角色和相机，连接完成后收起单机角色，把表现交给 Mirror 创建的网络玩家。单机、联机本地和远程角色使用 `characters` 数组中同一编号的完整角色 Prefab，身份差异由运行时组件启停处理。
+`NetworkCharacterManager` 以 `NetworkClient.isConnected` 判断表现模式：连接尝试期间保留场景中的单机角色和相机，连接完成后收起单机角色，把表现交给 Mirror 创建的网络玩家。单机、联机本地和远程角色使用 `characters` 列表中同一编号的完整角色 Prefab，身份差异由运行时组件启停处理。
 
 `AudioPlayerManager` 与 `AudioTriggerManager` 位于常驻层。单机触发器从 `NetworkCharacterManager.StandalonePlayer` 取得当前单机角色，角色替换后继续使用新实例；联机时从 `NetworkClient.localPlayer` 取得本地网络玩家。
 

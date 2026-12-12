@@ -66,7 +66,7 @@ AutoStartClient.StartClient
 1. 服务器在 `CharacterIdSync.OnStartServer` 写入服务器配置的默认 `characterId`，作为客户端未上报时的兜底编号随初始 Spawn 下发。
 2. 客户端在 `OnStartLocalPlayer` 把本机 `NetworkCharacterManager.defaultCharacterId` 通过 `CommandSetCharacter` 上报一次，服务器校验通过后覆盖 `characterId`。
 3. 客户端在 `OnStartClient` 和 `OnStartLocalPlayer` 应用角色编号。
-4. `NetworkCharacterManager` 根据 `CharacterIdSync.characterId` 从 `characters` 数组取得完整角色 Prefab。
+4. `NetworkCharacterManager` 根据 `CharacterIdSync.characterId` 从 `characters` 列表取得完整角色 Prefab。
 5. 单机直接使用完整 Prefab；联机本地和远程实例化同一份 Prefab。
 6. 视觉实例成为网络根子对象，局部位置和旋转归零。
 7. 联机实例上的 `PlayerCharacterController` 与 `CharacterController` 停用，网络根负责输入、运动和碰撞。
@@ -78,7 +78,7 @@ AutoStartClient.StartClient
 
 角色条目使用下标表达角色编号，每个下标保存一份完整角色 Prefab。默认编号取客户端本机 `NetworkCharacterManager.defaultCharacterId`，由本地玩家启动时上报；服务器自身的配置值是客户端未上报或上报编号无效时的兜底。角色资源对照见 `../Project/Project_Guide.md`。
 
-每个网络玩家在 `presentations` 字典中对应一条 `CharacterPresentationState`，保存视觉实例、角色编号、来源 Prefab、已配置的本地身份以及相机组件数组。实例有效、编号和来源 Prefab 相同时复用该状态；身份相同时直接返回，身份变化时使用缓存组件重新配置相机和输入参考空间。编号或来源 Prefab 变化时替换实例，已销毁的实例重新装配。
+每个网络玩家在 `presentations` 字典中对应一条 `CharacterPresentationState`，保存视觉实例、角色编号、来源 Prefab、已配置的本地身份以及相机组件列表。实例有效、编号和来源 Prefab 相同时复用该状态；身份相同时直接返回，身份变化时使用缓存组件重新配置相机和输入参考空间。编号或来源 Prefab 变化时替换实例，已销毁的实例重新装配。
 
 装配时读取视觉 Prefab 的显式 `CharacterVisual` 引用，停用不属于当前用途的 Camera、`AudioListener` 和 `ThirdPersonCamera`，再配置本地相机目标；视觉的 Animator 与输入相机通过 `BindModel` 交给网络根控制器。角色视觉 Prefab 是 `CharacterRig` 的 Variant，相机与控制器组件随 Variant 继承。角色组件不通过运行时层级扫描补齐模型配置。
 
@@ -88,7 +88,7 @@ AutoStartClient.StartClient
 
 ## 表现模式与相机收拢
 
-单机角色通过管理器的场景序列化引用切换激活状态，单机相机、控制器和监听器由对应的场景引用数组启停。`ApplyPresentationMode`、`SetStandalonePlayerEnabled`、`SetStandaloneCameraEnabled` 均为实例方法，新增场景组件必须显式配置。动态生成的网络表现仍在装配时缓存自身子层级组件。
+单机角色通过管理器的场景序列化引用切换激活状态，单机相机、控制器和监听器由对应的场景引用列表启停。`ApplyPresentationMode`、`SetStandalonePlayerEnabled`、`SetStandaloneCameraEnabled` 均为实例方法，新增场景组件必须显式配置。动态生成的网络表现仍在装配时缓存自身子层级组件。
 
 `NetworkCharacterManager` 在 `NetworkClient.isConnected=true` 后进入联机表现模式：
 

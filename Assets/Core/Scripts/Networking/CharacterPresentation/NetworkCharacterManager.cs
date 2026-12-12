@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Core.Scripts.Camera;
 using Core.Scripts.Character.Presentation;
@@ -19,7 +18,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
         // 下标对应角色编号，本地拥有者从这里取得模型、动画配置和本地相机。
         [Tooltip("每个编号配置一个完整角色 Prefab。单机、本地联机和远程联机共用它，运行时按身份启停组件。")]
         [SerializeField]
-        private GameObject[] characters = Array.Empty<GameObject>();
+        private List<GameObject> characters = new();
 
         [Tooltip("服务端生成玩家时写入 SyncVar 的初始角色编号，对应角色资源条目下标。")] [SerializeField, Min(0)]
         private int defaultCharacterId;
@@ -31,13 +30,13 @@ namespace Core.Scripts.Networking.CharacterPresentation
         private GameObject standalonePlayer;
 
         [Header("场景单机相机")] [Tooltip("需要随单机模式启停的场景 Camera，直接引用组件。")] [SerializeField]
-        private UnityEngine.Camera[] standaloneCameras = Array.Empty<UnityEngine.Camera>();
+        private List<UnityEngine.Camera> standaloneCameras = new();
 
         [Tooltip("需要随单机模式启停的场景 ThirdPersonCamera。")] [SerializeField]
-        private ThirdPersonCamera[] standaloneCameraControllers = Array.Empty<ThirdPersonCamera>();
+        private List<ThirdPersonCamera> standaloneCameraControllers = new();
 
         [Tooltip("需要随单机模式启停的场景 AudioListener。")] [SerializeField]
-        private AudioListener[] standaloneListeners = Array.Empty<AudioListener>();
+        private List<AudioListener> standaloneListeners = new();
 
         // 当前离线模式使用的角色编号，-1 表示场景实例对应的编号尚未记录。
         private int standaloneCharacterId = -1;
@@ -53,7 +52,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
         /// <summary>
         /// 供 CharacterIdSync.OnStartServer 读取的初始角色编号。
         /// 服务器将编号写入 characterId，由 Mirror 同步给客户端。
-        /// 客户端根据编号和本地玩家身份，从对应数组装配角色表现。
+        /// 客户端根据编号和本地玩家身份，从对应列表装配角色表现。
         /// </summary>
         public int DefaultCharacterId => defaultCharacterId;
 
@@ -72,10 +71,10 @@ namespace Core.Scripts.Networking.CharacterPresentation
         // 角色资源是必填配置：缺失时按下标断言，表现装配流程直接解引用。
         private void ValidateReferences()
         {
-            Debug.Assert(characters != null && characters.Length > 0,
+            Debug.Assert(characters != null && characters.Count > 0,
                 $"{nameof(characters)} 未配置：角色生成与切换都不可用。", this);
 
-            for (int index = 0; index < characters.Length; index++)
+            for (int index = 0; index < characters.Count; index++)
             {
                 Debug.Assert(characters[index] != null,
                     $"{nameof(characters)}[{index}] 为空：该角色编号不可用。", this);
@@ -92,19 +91,19 @@ namespace Core.Scripts.Networking.CharacterPresentation
             Debug.Assert(standaloneListeners != null,
                 $"{nameof(standaloneListeners)} 未配置：单机 AudioListener 不会随表现模式启停。", this);
 
-            for (int index = 0; index < standaloneCameras.Length; index++)
+            for (int index = 0; index < standaloneCameras.Count; index++)
             {
                 Debug.Assert(standaloneCameras[index] != null,
                     $"{nameof(standaloneCameras)}[{index}] 为空：该相机不会随表现模式启停。", this);
             }
 
-            for (int index = 0; index < standaloneCameraControllers.Length; index++)
+            for (int index = 0; index < standaloneCameraControllers.Count; index++)
             {
                 Debug.Assert(standaloneCameraControllers[index] != null,
                     $"{nameof(standaloneCameraControllers)}[{index}] 为空：该相机控制器不会随表现模式启停。", this);
             }
 
-            for (int index = 0; index < standaloneListeners.Length; index++)
+            for (int index = 0; index < standaloneListeners.Count; index++)
             {
                 Debug.Assert(standaloneListeners[index] != null,
                     $"{nameof(standaloneListeners)}[{index}] 为空：该监听器不会随表现模式启停。", this);
@@ -146,7 +145,7 @@ namespace Core.Scripts.Networking.CharacterPresentation
         public bool IsValidCharacterId(int requestedCharacterId)
         {
             return requestedCharacterId >= 0
-                   && requestedCharacterId < characters.Length;
+                   && requestedCharacterId < characters.Count;
         }
 
         /// <summary>校验角色条目，返回该编号对应的完整角色 Prefab。</summary>

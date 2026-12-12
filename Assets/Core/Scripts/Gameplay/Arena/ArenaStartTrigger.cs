@@ -17,14 +17,18 @@ namespace Core.Scripts.Gameplay.Arena
     {
         [SerializeField] private Rigidbody platform;
         [SerializeField] private GameObject fence;
-        [Tooltip("划出破坏区域的标记碰撞体，留空时使用子物体上的碰撞体。")]
-        [SerializeField] private Collider[] regions = System.Array.Empty<Collider>();
-        [Tooltip("碎块从生成起保持碰撞的时长，单位为秒，到期后关闭碰撞。")]
-        [SerializeField] private float collisionDuration = 0.25f;
-        [Tooltip("触发一次后忽略后续事件，平台重建碰撞体后不会重复破坏。")]
-        [SerializeField] private bool oneShot = true;
-        [Tooltip("玩家进入触发器时广播的开局事件，留空时只做破坏结算。")]
-        [SerializeField] private VoidEventSO gameStartEventSO;
+
+        [Tooltip("划出破坏区域的标记碰撞体，留空时使用子物体上的碰撞体。")] [SerializeField]
+        private List<Collider> regions = new();
+
+        [Tooltip("碎块从生成起保持碰撞的时长，单位为秒，到期后关闭碰撞。")] [SerializeField]
+        private float collisionDuration = 0.25f;
+
+        [Tooltip("触发一次后忽略后续事件，平台重建碰撞体后不会重复破坏。")] [SerializeField]
+        private bool oneShot = true;
+
+        [Tooltip("玩家进入触发器时广播的开局事件，留空时只做破坏结算。")] [SerializeField]
+        private VoidEventSO gameStartEventSO;
 
         private readonly List<Collider> resolved = new();
         private bool fired;
@@ -45,7 +49,7 @@ namespace Core.Scripts.Gameplay.Arena
                 $"{nameof(fence)} 未指定：触发后无法开启围栏。", this);
 
             // regions 留空时退到子物体碰撞体；配置后每一项都必须有效。
-            for (int index = 0; index < regions.Length; index++)
+            for (int index = 0; index < regions.Count; index++)
             {
                 Debug.Assert(regions[index] != null,
                     $"{nameof(regions)}[{index}] 为空：破坏区域收集中断。", this);
@@ -53,6 +57,7 @@ namespace Core.Scripts.Gameplay.Arena
         }
 
         private int countInReadyZone = 0;
+
         /// <summary>玩家进入时广播开局事件、结算区域破坏并切换平台状态。</summary>
         private void OnTriggerEnter(Collider other)
         {
@@ -91,7 +96,7 @@ namespace Core.Scripts.Gameplay.Arena
         private void CollectRegions(List<Collider> results)
         {
             results.Clear();
-            if (regions.Length > 0)
+            if (regions.Count > 0)
             {
                 foreach (Collider region in regions)
                     results.Add(region);
