@@ -1,7 +1,7 @@
 using Mirror;
 using UnityEngine;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>掉落物共有的触发判定、本地玩家过滤、拾取锁定与回收入口。</summary>
     public abstract class LootBase : MonoBehaviour

@@ -1,6 +1,6 @@
 using Core.Scripts.SO;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>一个槽位的状态：物品与数量。</summary>
     [System.Serializable]

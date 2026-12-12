@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>立体字朝向本地相机并在拾取位置轻微浮动。</summary>
     public class LootPresentation : MonoBehaviour

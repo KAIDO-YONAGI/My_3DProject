@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Core.Scripts.Scene
+namespace Core.Scripts.Gameplay.Arena
 {
     /// <summary>
     /// 浮空告示牌：绕竖轴朝向本地相机，并做上下浮动。

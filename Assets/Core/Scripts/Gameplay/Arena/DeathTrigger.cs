@@ -2,7 +2,7 @@ using Core.Scripts.Character.Stats;
 using Core.Scripts.SO;
 using UnityEngine;
 
-namespace Core.Scripts.Scene
+namespace Core.Scripts.Gameplay.Arena
 {
     public class DeathTrigger : MonoBehaviour
     {

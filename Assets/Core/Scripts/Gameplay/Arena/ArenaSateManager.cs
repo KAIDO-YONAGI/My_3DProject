@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Core.Scripts.VoxelPlatform.Data;
 using UnityEngine;
 
-namespace Core.Scripts.Gameplay
+namespace Core.Scripts.Gameplay.Arena
 {
     public class ArenaSateManager : MonoBehaviour
     {

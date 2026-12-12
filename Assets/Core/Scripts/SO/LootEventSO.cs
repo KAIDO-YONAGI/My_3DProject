@@ -1,5 +1,5 @@
 using System;
-using Core.Scripts.Inventory;
+using Core.Scripts.Gameplay.Inventory;
 using UnityEngine;
 
 namespace Core.Scripts.SO

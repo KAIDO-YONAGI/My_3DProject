@@ -1,7 +1,7 @@
 using Core.Scripts.SO;
 using UnityEngine;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>快捷栏显示层：把 <see cref="InventoryManager"/> 的槽位状态刷新到控件上。</summary>
     public class InventoryCanvasView : MonoBehaviour

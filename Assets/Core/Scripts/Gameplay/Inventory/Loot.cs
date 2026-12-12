@@ -1,7 +1,7 @@
 using Core.Scripts.SO;
 using UnityEngine;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>
     /// 世界中的掉落物：本地玩家进入触发器时经 <see cref="LootEventSO"/> 发出拾取请求。

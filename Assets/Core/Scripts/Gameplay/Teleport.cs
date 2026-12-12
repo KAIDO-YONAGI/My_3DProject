@@ -1,8 +1,9 @@
 using System.Collections.Generic;
+using Core.Scripts.Scene;
 using Core.Scripts.SO;
 using UnityEngine;
 
-namespace Core.Scripts.Scene
+namespace Core.Scripts.Gameplay
 {
     /// <summary>
     /// 关卡内传送触发器：玩家进入二维触发区域后，通过 SceneChanger 唯一入口切换完整场景组。

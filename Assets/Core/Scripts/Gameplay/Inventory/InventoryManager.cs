@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using SceneChanger = Core.Scripts.Scene.SceneChanger;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     /// <summary>
     /// 快捷栏的运行时状态管理器：槽位内容、堆叠、拾取、丢弃与使用都从这里进入。

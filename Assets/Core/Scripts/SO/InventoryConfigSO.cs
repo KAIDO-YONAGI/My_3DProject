@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Core.Scripts.Inventory;
+using Core.Scripts.Gameplay.Inventory;
 using UnityEngine;
 
 namespace Core.Scripts.SO

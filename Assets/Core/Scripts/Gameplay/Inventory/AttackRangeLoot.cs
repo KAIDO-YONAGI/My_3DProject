@@ -1,7 +1,7 @@
 using Core.Scripts.Character.Stats;
 using UnityEngine;
 
-namespace Core.Scripts.Inventory
+namespace Core.Scripts.Gameplay.Inventory
 {
     public enum AttackRangeOperation
     {
