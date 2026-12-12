@@ -4,6 +4,20 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：岩石碎裂音效导入与登记
+
+- 音效位于 `Assets/Materials/SFX/岩石碎裂/岩石碎裂.wav`，为 48 kHz 单声道 16 位 PCM。素材选用 OpenGameArt 的 `bfh1_rock_breaking_01.ogg`，来自 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
+- `AudioType` 在 `Run` 之后新增 `RockBroken`，`AudioConfig.asset` 按 `type: 15` 登记该片段。依据：`Assets/Core/Scripts/Audio/AudioEnums.cs:21`、`Assets/Core/SO/Audio/AudioConfig.asset:78`。
+- 导入设置与 `Explosion.wav` 一致：PCM、关闭预加载、启用 normalize。
+- 维护计数保持 `0/5`。本条对应素材导入与配置登记，音频链路机制未变。
+
+## 2026-12-14：爆炸特效与音效资产
+
+- `Tools/Explosion/Explosion.blend` 内嵌爆炸源图集，Unity 图集和材质位于 `Assets/Materials/Particles/Explosion/`，空间音效位于 `Assets/Materials/SFX/Explosion/`。
+- `Assets/Core/Prefabs/GamePlay/Effects/Explosion.prefab` 配置一次性粒子、空间音效和销毁行为。素材来源、许可和导入流程见 `Project_Guide.md` 的「爆炸特效与音效导入」。
+- Unity 2022.3.62f3 导入图集为 4096 × 4096，音效为 44.1 kHz 单声道。预览场景在三个时间点渲染出不同帧，粒子模拟结束时数量归零，音频片段有有效 PCM 信号。
+- 维护计数保持 `0/5`。本条对应独立表现资产与文档。
+
 ## 2026-12-11：角色骨架抽取与 Prefab 目录分组
 
 - `Assets/Core/Prefabs/` 按用途分为 `Characters/`、`GamePlay/`、`System/`、`Voxel/`：网络玩家 Prefab 位于 `Assets/Core/Prefabs/System/NetworkPlayer.prefab`，网络与本地玩法模块位于 `Characters/`，物品栏与范围拾取物位于 `GamePlay/Inventory/`。

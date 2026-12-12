@@ -17,7 +17,16 @@ namespace Core.Scripts.Audio
         Jump,
         PickUp,
         PressurePlate,
-        Run
+        Run,
+        RockBroken,
+        BarrelExplosion
+    }
+
+    /// <summary>音效片段选取方式：Random 按权重随机，Sequential 按片段顺序循环。</summary>
+    public enum SFXPlaybackMode
+    {
+        Random,
+        Sequential
     }
 
     /// <summary>背景音乐类型：与 AudioConfigSO 的 BGMEntry 一一对应</summary>

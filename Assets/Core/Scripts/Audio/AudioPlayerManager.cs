@@ -6,6 +6,7 @@ using Core.Scripts.SO;
 using Mirror;
 using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine.SceneManagement;
 
 namespace Core.Scripts.Audio
 {
@@ -16,7 +17,7 @@ namespace Core.Scripts.Audio
     /// </summary>
     public class AudioPlayerManager : YSingleton<AudioPlayerManager>
     {
-        [Header("配置")] [Tooltip("按音效与背景音乐枚举查找片段，同类型的多个片段由配置表按权重选取。")] [FormerlySerializedAs("config")] [SerializeField]
+        [Header("配置")] [Tooltip("按音效与背景音乐枚举查找片段；音效条目按配置的随机或顺序方式选取片段。")] [FormerlySerializedAs("config")] [SerializeField]
         private AudioConfigSO audioConfig;
 
         [Tooltip("按需扩容时使用的播放器总数上限，包含正在播放与池内空闲的实例。")] [FormerlySerializedAs("maxPoolSize")] [SerializeField]
@@ -51,7 +52,11 @@ namespace Core.Scripts.Audio
 
         // 队列保存待复用的音效播放器；总创建数还包含正在播放的实例。
         private Queue<AudioPlayer> availableAudioPlayers = new();
+        private readonly HashSet<AudioPlayer> activeExplosions = new();
         private int createdAudioPlayerCount;
+
+        // 顺序模式按音效类型累计播放序号，随机模式读取后忽略。
+        private readonly Dictionary<AudioType, int> sfxSequenceIndices = new();
 
         // 记录最近一次接受的背景音乐类型与当前切换协程。
         private BGMType currentBgmType;
@@ -86,6 +91,7 @@ namespace Core.Scripts.Audio
         {
             sceneLoadedEvent.SceneLoadedEvent += OnSceneLoaded;
             audioRequestEvent.AudioRequested += OnAudioRequested;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
         }
 
         private void Start()
@@ -103,6 +109,17 @@ namespace Core.Scripts.Audio
         {
             sceneLoadedEvent.SceneLoadedEvent -= OnSceneLoaded;
             audioRequestEvent.AudioRequested -= OnAudioRequested;
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+        }
+
+        /// <summary>卸载场景时回收绑定世界命中点的爆炸音源，保留其他音效和音乐。</summary>
+        /// <param name="scene">触发清理的卸载场景。</param>
+        private void OnSceneUnloaded(UnityEngine.SceneManagement.Scene scene)
+        {
+            // 播放器归还时同步从集合移除，使用快照避免遍历期间修改集合。
+            if (activeExplosions.Count == 0) return;
+            foreach (AudioPlayer player in new List<AudioPlayer>(activeExplosions))
+                player.StopAndReturn();
         }
 
         /// <summary>播放收到的音效请求，并在联机时交由本地玩家同步给其他客户端。</summary>
@@ -111,7 +128,19 @@ namespace Core.Scripts.Audio
             // 先由统一管理器本地播放，保证反馈不等待网络往返。
             PlaySfx(request.AudioType, request.WorldPosition);
 
-            ForwardAudioRequestToNetworkPlayer(request);
+            // 破坏表现与拾取反馈只在本机播放，再转发会重复或在其他客户端产生不存在的拾取。
+            if (!IsLocalOnlyAudio(request.AudioType))
+                ForwardAudioRequestToNetworkPlayer(request);
+        }
+
+        /// <summary>只在本机播放的音效：破坏表现由各客户端各自发布，拾取是客户端本地反馈。</summary>
+        /// <param name="audioType">本次播放请求的音效类型。</param>
+        /// <returns>音效位置已随命中消息同步或只属于本机时为真。</returns>
+        private static bool IsLocalOnlyAudio(AudioType audioType)
+        {
+            return audioType == AudioType.BarrelExplosion
+                   || audioType == AudioType.RockBroken
+                   || audioType == AudioType.PickUp;
         }
 
         /// <summary>按本地玩家身份刷新网络组件缓存，并将音效请求转交给网络播放器。</summary>
@@ -150,14 +179,23 @@ namespace Core.Scripts.Audio
         /// <param name="worldPosition">传入世界坐标时在该位置播放 3D 音效，省略时播放 2D 音效。</param>
         public void PlaySfx(AudioType audioType, Vector3? worldPosition = null)
         {
-            AudioClip sfxClip = audioConfig.GetSFXClip(audioType);
+            AudioClip sfxClip = audioConfig.GetSFXClip(audioType, TakeSequenceIndex(audioType));
             if (sfxClip == null)
                 return;
 
             AudioPlayer audioPlayer = GetPlayer();
             if (audioPlayer == null)
                 return;
+            if (audioType == AudioType.BarrelExplosion) activeExplosions.Add(audioPlayer);
             audioPlayer.Play(sfxClip, sfxVolume, worldPosition: worldPosition);
+        }
+
+        /// <summary>取出该音效类型的下一个播放序号，并推进按类型维护的游标。</summary>
+        private int TakeSequenceIndex(AudioType audioType)
+        {
+            sfxSequenceIndices.TryGetValue(audioType, out int sequenceIndex);
+            sfxSequenceIndices[audioType] = sequenceIndex + 1;
+            return sequenceIndex;
         }
 
         /// <summary>停止子节点中的所有音效播放器，并通过播放器自身的流程归还对象池。</summary>
@@ -293,6 +331,7 @@ namespace Core.Scripts.Audio
             }
 
             // 结束播放器的等待协程后再入队，避免等待结束回调再次归还同一实例。
+            activeExplosions.Remove(audioPlayer);
             audioPlayer.StopAllCoroutines();
             audioPlayer.gameObject.SetActive(false);
             audioPlayer.transform.SetParent(transform);

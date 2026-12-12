@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8410000000000000002}
   - component: {fileID: 8410000000000000006}
   - component: {fileID: 8410000000000000003}
+  - component: {fileID: 8410000000000000009}
   m_Layer: 0
   m_Name: LocalGamePlayModule
   m_TagString: Untagged
@@ -63,3 +64,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   attack: {fileID: 8410000000000000003}
+--- !u!114 &8410000000000000009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8410000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9428b88f45744849bfb002afc842bd3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  audioRequestEvent: {fileID: 11400000, guid: eb537b2f9071f244fb09d086d5cecdcb, type: 2}
+  playerDamagedEvent: {fileID: 11400000, guid: 01e4a775bd78400fa072cb5ecd83fdb1, type: 2}
+  runStepInterval: 0.4
+  sprintStepInterval: 0.3

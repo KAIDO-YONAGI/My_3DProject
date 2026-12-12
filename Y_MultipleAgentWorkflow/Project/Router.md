@@ -19,6 +19,7 @@
 | xLua、Lua 运行环境、Rider Lua 插件与依赖验证 | `Project_Guide.md`、`Assets/Plugins/XLua/README.md` |
 | Player Settings、输入系统开关与旧输入 API 边界 | `Project_Guide.md` |
 | 音效请求与攻击表现事件、空间坐标和播放器对象池 | `Project_Guide.md`、`../Multiplayer/Sync_Protocol.md` |
+| 爆炸图集、Blender 导出、空间音效和一次性表现 Prefab | [Project_Guide.md](Project_Guide.md#爆炸特效与音效导入) |
 | Prefab 组件组成 | `Project_Guide.md` |
 | 范围掉落物基类、Blender 立体字、攻击范围倍率与脚底箭头资产 | `Project_Guide.md`、`../Character/Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Inventory/`、`Assets/Core/Editor/RangeLoot/` 与 `Tools/RangeLoot/` |
 | 经典石材、Blender、Cell Fracture、不规则预切 Cube 与粒子材质 | `Project_Guide.md`；资源预览同时读取 `../Scene/Scene_Guide.md` |

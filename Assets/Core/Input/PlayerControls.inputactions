@@ -7,6 +7,24 @@
             "id": "b0a1b2c3-0001-0001-0001-000000000001",
             "actions": [
                 {
+                    "name": "Hotbar1",
+                    "type": "Button",
+                    "id": "a79eae92-7336-4251-983d-0263aba56fb1",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Hotbar2",
+                    "type": "Button",
+                    "id": "a79eae92-7336-4251-983d-0263aba56fb2",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Hotbar3",
+                    "type": "Button",
+                    "id": "a79eae92-7336-4251-983d-0263aba56fb3",
+                    "expectedControlType": "Button"
+                },
+                {
                     "name": "Move",
                     "type": "Value",
                     "id": "b0a1b2c3-0002-0002-0002-000000000001",
@@ -98,6 +116,21 @@
                 }
             ],
             "bindings": [
+                {
+                    "id": "b37468fe-9df5-44a0-84a2-03a99b551171",
+                    "path": "<Keyboard>/1",
+                    "action": "Hotbar1"
+                },
+                {
+                    "id": "b37468fe-9df5-44a0-84a2-03a99b551172",
+                    "path": "<Keyboard>/2",
+                    "action": "Hotbar2"
+                },
+                {
+                    "id": "b37468fe-9df5-44a0-84a2-03a99b551173",
+                    "path": "<Keyboard>/3",
+                    "action": "Hotbar3"
+                },
                 {
                     "name": "WASD",
                     "id": "b0a1b2c3-0003-0003-0003-000000000001",

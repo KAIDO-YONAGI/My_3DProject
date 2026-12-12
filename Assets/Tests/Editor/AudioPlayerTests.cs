@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 public class AudioPlayerTests
@@ -131,6 +132,136 @@ public class AudioPlayerTests
         Assert.That(AvailableCount(), Is.EqualTo(1));
         Assert.That(audioPlayer.gameObject.activeSelf, Is.False);
         Assert.That(audioPlayer.transform.parent, Is.EqualTo(audioManager.transform));
+    }
+
+    [Test]
+    public void SequentialEntryPlaysItsClipsInOrderAndWraps()
+    {
+        AudioClip first = CreateClip("SequenceFirst");
+        AudioClip second = CreateClip("SequenceSecond");
+        SetField(audioManager, "audioConfig", CreateSequentialConfig("Walk", first, second));
+
+        Play(Type.Missing);
+        Assert.That(CurrentClipName(), Is.EqualTo("SequenceFirst"));
+        Invoke(GetAudioPlayer(), "StopAndReturn");
+
+        Play(Type.Missing);
+        Assert.That(CurrentClipName(), Is.EqualTo("SequenceSecond"));
+        Invoke(GetAudioPlayer(), "StopAndReturn");
+
+        Play(Type.Missing);
+        Assert.That(CurrentClipName(), Is.EqualTo("SequenceFirst"));
+    }
+
+    [Test]
+    public void RunEntryIsSequentialAndCyclesItsFourClips()
+    {
+        ScriptableObject config = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+            "Assets/Core/SO/Audio/AudioConfig.asset");
+        Assert.That(config, Is.Not.Null);
+
+        object runType = Enum.Parse(RuntimeType("AudioType"), "Run");
+        object runEntry = FindSFXEntry(config, runType);
+        Assert.That(runEntry, Is.Not.Null);
+        Assert.That(Field(runEntry, "playbackMode").ToString(), Is.EqualTo("Sequential"));
+
+        MethodInfo getClip = config.GetType().GetMethod("GetSFXClip", InstanceMembers, null,
+            new[] { RuntimeType("AudioType"), typeof(int) }, null);
+        Assert.That(getClip, Is.Not.Null, "AudioConfigSO.GetSFXClip 接受类型与顺序序号。");
+
+        string[] expected =
+        {
+            "跑步01", "跑步02", "跑步03", "跑步04", "跑步01"
+        };
+        var order = new List<string>();
+        for (int index = 0; index < expected.Length; index++)
+        {
+            var clip = (AudioClip)getClip.Invoke(config, new[] { runType, (object)index });
+            Assert.That(clip, Is.Not.Null, expected[index]);
+            order.Add(clip.name);
+        }
+
+        // 真实配置的片段顺序以资产为准，测试校验循环顺序。
+        for (int index = 0; index < expected.Length; index++)
+        {
+            Assert.That(order[index], Is.EqualTo(expected[index]), "跑步片段按顺序循环。");
+        }
+    }
+
+    [Test]
+    public void CharacterAndDestructionAudioClipsResolve()
+    {
+        ScriptableObject config = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+            "Assets/Core/SO/Audio/AudioConfig.asset");
+        Assert.That(config, Is.Not.Null);
+
+        MethodInfo getClip = config.GetType().GetMethod("GetSFXClip", InstanceMembers, null,
+            new[] { RuntimeType("AudioType"), typeof(int) }, null);
+        Assert.That(getClip, Is.Not.Null);
+
+        foreach (string typeName in new[] { "Jump", "Hurt", "Run", "PickUp", "RockBroken" })
+        {
+            object type = Enum.Parse(RuntimeType("AudioType"), typeName);
+            AudioClip clip = (AudioClip)getClip.Invoke(config, new[] { type, (object)0 });
+            Assert.That(clip, Is.Not.Null, typeName);
+        }
+    }
+
+    private AudioClip CreateClip(string clipName)
+    {
+        AudioClip clip = AudioClip.Create(clipName, 4410, 1, 44100, false);
+        objects.Add(clip);
+        return clip;
+    }
+
+    private ScriptableObject CreateSequentialConfig(string typeName, params AudioClip[] clips)
+    {
+        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("AudioConfigSO"));
+        objects.Add(config);
+
+        object type = Enum.Parse(RuntimeType("AudioType"), typeName);
+        Array items = Array.CreateInstance(RuntimeType("AudioItem"), clips.Length);
+        for (int index = 0; index < clips.Length; index++)
+        {
+            object item = Activator.CreateInstance(RuntimeType("AudioItem"));
+            SetField(item, "clip", clips[index]);
+            SetField(item, "weight", 1f);
+            items.SetValue(item, index);
+        }
+
+        object entry = Activator.CreateInstance(RuntimeType("SFXEntry"));
+        SetField(entry, "type", type);
+        SetField(entry, "items", items);
+        SetField(entry, "playbackMode", Enum.Parse(RuntimeType("SFXPlaybackMode"), "Sequential"));
+        Array entries = Array.CreateInstance(RuntimeType("SFXEntry"), 1);
+        entries.SetValue(entry, 0);
+        SetField(config, "sfxEntries", entries);
+        return config;
+    }
+
+    private static object FindSFXEntry(ScriptableObject config, object audioType)
+    {
+        var entries = (Array)config.GetType().GetField("sfxEntries", InstanceMembers).GetValue(config);
+        foreach (object entry in entries)
+        {
+            object type = Field(entry, "type");
+            if (Convert.ToInt32(type) == Convert.ToInt32(audioType))
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    private string CurrentClipName()
+    {
+        return GetAudioPlayer().GetComponent<AudioSource>().clip.name;
+    }
+
+    private static object Field(object target, string name)
+    {
+        return target.GetType().GetField(name, InstanceMembers).GetValue(target);
     }
 
     private static readonly IEqualityComparer<Vector3> Vector3Comparer =

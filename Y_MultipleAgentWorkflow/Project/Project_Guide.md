@@ -24,6 +24,7 @@
   - [圆形平台资源](#圆形平台资源)
   - [Blender 制作入口](#blender-制作入口)
   - [粒子表现资源](#粒子表现资源)
+- [爆炸特效与音效导入](#爆炸特效与音效导入)
 - [音效播放与回收](#音效播放与回收)
 - [Addressables](#addressables)
 - [Lua 开发环境](#lua-开发环境)
@@ -185,6 +186,23 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 `Assets/Materials/Particles/Materials/` 中的 `Particle`、`Trails` 与 `Ground Particles` 使用 `Universal Render Pipeline/Particles/Unlit`。受击与拖尾材质引用 URP 默认粒子贴图，地面粒子材质使用白色贴图。预览入口及样本分组职责见 `../Scene/Scene_Guide.md` 的 `MinecraftClassicPreview`。
 
+## 爆炸特效与音效导入
+
+`Assets/Core/Prefabs/GamePlay/Effects/Explosion.prefab` 是独立的一次性表现 Prefab。在爆炸位置实例化时，根节点的 Particle System 播放朝向相机的逐帧动画，AudioSource 同时播放空间音效。粒子系统的持续时间覆盖音效尾音，播放结束后销毁根对象。播放和距离设置以 Prefab 的 Inspector 为准。
+
+| 资产 | 位置 | 职责 |
+|---|---|---|
+| Blender 源文件 | `Tools/Explosion/Explosion.blend` | 内嵌透明图集，提供逐帧预览 |
+| 图集与材质 | `Assets/Materials/Particles/Explosion/` | 存放 Unity 使用的透明 PNG 和 URP 粒子材质 |
+| 音效 | `Assets/Materials/SFX/Explosion/Explosion.wav` | 存放供 3D AudioSource 使用的单声道 PCM |
+
+素材为 CC0 1.0。视觉选用 Sinestesia 的 `explosion 2.png`，来源为 [2D Explosion Animations - Frame by Frame](https://opengameart.org/content/2d-explosion-animations-frame-by-frame)。音效选用 Iwan Gabovitch（qubodup）的 `synthetic_explosion_1.flac`，来源为 [Synthesized explosion](https://opengameart.org/content/synthesized-explosion)。
+
+1. 在 Blender 中打开 `Explosion.blend`，通过相机和时间轴确认开头、峰值与尾帧。导入同类素材时，将透明 PNG 载入 Image Texture，根据图集网格校对从左到右、从上到下的帧顺序。将图集打包进 `.blend`，通过 `File > External Data > Unpack Resources` 导出原分辨率 PNG，并放入 `Assets/Materials/Particles/<效果名>/`。
+2. 在 Unity 的 Texture Import Settings 中保留输入 Alpha，将 Max Size 设为图集原尺寸，并在预览里检查实际导入尺寸。复制项目的透明 URP 粒子材质，将 Base Map 指向图集。在 Particle System 的 Texture Sheet Animation 中配置网格，按源帧顺序取样，通过 Frame over Time 略过开头空帧并限制在尾帧内。
+3. 将音源转换为单声道 PCM WAV，保留源采样率并放入 `Assets/Materials/SFX/<效果名>/`。在 Prefab 的根节点配置 3D AudioSource 与单次粒子发射。两者在实例启用时播放，粒子系统的 Stop Action 设为 Destroy，持续时间覆盖音效长度。
+4. 将装配后的 Prefab 保存到 `Assets/Core/Prefabs/GamePlay/Effects/`。在预览场景实例化，检查首帧、峰值和尾帧的透明渲染，核对音频引用，并确认实体在音效结束后回收。
+
 ## 音效播放与回收
 
 `AudioPlayerManager.PlaySfx(AudioType audioType, Vector3? worldPosition = null)` 从 `AudioConfigSO` 选取片段，再交给 `AudioPlayer` 播放。省略坐标时使用 2D 音效；传入世界坐标时将音源放到该位置，使用 3D 音效。传入角色的 `transform.position` 表示调用时的角色位置。
@@ -194,6 +212,8 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 `FeedbackEventSO` 是跨模块的音效请求入口，`AudioRequest` 携带音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅并负责本地播放；联网时再将请求交给本地玩家的 `NetworkAudioPlayer`，由其通过 Command 和排除拥有者的 ClientRpc 转发给其他观察者。省略坐标的请求在所有客户端都按 2D 音效播放。
 
 音效请求事件资产为 `Assets/Core/SO/Events/FeedbackEventSO.asset`，常驻场景将其配置在 `AudioPlayerManager`。`Assets/Core/SO/Events/DestructionEventSO.asset` 是攻击结算后的表现通知，由 `Attack` 在本地结算后及 `DestructionSync` 在远端 RPC 结算后发布，载荷包括攻击类型、世界位置和水平半径，供粒子与音效订阅者使用；`Attack` 以 `NetworkClient.localPlayer` 为键缓存 `DestructionSync` 并直接调用 `CommandAttack`。链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
+
+岩石碎裂音效位于 `Assets/Materials/SFX/岩石碎裂/`，为单声道 PCM 片段，按 `AudioType.RockBroken` 登记在 `AudioConfigSO`。素材选用 OpenGameArt 上 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
 
 `Assets/Tests/Editor/AudioPlayerTests.cs` 覆盖世界原点、带位移与旋转的管理器下的世界坐标、不同位置间复用、3D 切回 2D、重复停止与播放结束回收。
 
