@@ -2,7 +2,7 @@
 
 文档 ID：`PROJECT-GUIDE`
 状态：`Active`
-最后核验：`2026-12-01`
+最后核验：`2026-12-14`
 
 ## 维护规则
 
@@ -83,7 +83,7 @@
 
 - `Assets/Plugins/` 收纳 `Mirror/`、`ParrelSync/`、`TextMesh Pro/`、`AddressableAssetsData/`、`DynamicBone/`、`Toon/`、`XLua/` 与 `x86_64/`。Mirror 的脚本模板位于 `Assets/Plugins/Mirror/MirrorScriptTemplates/`。
 - 自写代码包括 `Assets/Plugins/Toon/` 的三渲二着色器、调参说明与 `ToonEditor/` 下的管线与材质迁移工具。
-- 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与场景数据类型位于 `SO/`，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
+- 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与数据类型位于 `SO/` 的功能域子目录，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
 - `Assets/Core/Scripts/Gameplay/Inventory/` 中的 `Loot` 负责生成锁定、本地玩家过滤、拾取和回收。`InventoryManager` 从 `Assets/Core/SO/Inventory/InventoryInitConfig.asset` 初始化快捷栏，收到 `LootEventSO` 请求后优先补齐同类堆叠，再填空槽，余量留在场景。`InventoryChangedEvent.asset` 通知视图刷新。
 - `InventorySlot.prefab` 左上显示键号，右下显示堆叠数量，选中时显示红框。键盘数字键与槽位左键共用 `UseSlot`，右键丢弃。`InventoryCanvasView` 按悬停延迟显示 `ItemTooltip`，详情与使用入口按 `ItemSO.attributes` 的顺序筛选有效属性。即时道具经 `StatsManager` 结算，持续时间控制生命上限、速度和伤害增益的还原。
 - `ThrowableLoot` 继承 `Loot`，油桶引用 `BarrelItem.asset`。`ThrowableItemSO` 提供最大同高射程、重力、出手偏移、纵轴转速、基础半径、寿命、模型、轨迹材质和攻击类型。选中时显示轨迹，投出成功时消耗一个，取消瞄准保留数量。飞行和命中见 `../Character/Character_Guide.md` 的准心交互章节。
@@ -195,7 +195,7 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 |---|---|---|
 | Blender 源文件 | `Tools/Explosion/Explosion.blend` | 内嵌透明图集，提供逐帧预览 |
 | 图集与材质 | `Assets/Materials/Particles/Explosion/` | 存放 Unity 使用的透明 PNG 和 URP 粒子材质 |
-| 音效 | `Assets/Materials/SFX/Explosion/Explosion.wav` | 存放供 3D AudioSource 使用的单声道 PCM |
+| 音效 | `Assets/Materials/SFX/Explosion.wav` | 存放供 3D AudioSource 使用的单声道 PCM |
 
 素材为 CC0 1.0。视觉选用 Sinestesia 的 `explosion 2.png`，来源为 [2D Explosion Animations - Frame by Frame](https://opengameart.org/content/2d-explosion-animations-frame-by-frame)。音效选用 Iwan Gabovitch（qubodup）的 `synthetic_explosion_1.flac`，来源为 [Synthesized explosion](https://opengameart.org/content/synthesized-explosion)。
 
@@ -206,17 +206,21 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 ## 音效播放与回收
 
-`AudioPlayerManager.PlaySfx(AudioType audioType, Vector3? worldPosition = null)` 从 `AudioConfigSO` 选取片段，再交给 `AudioPlayer` 播放。省略坐标时使用 2D 音效；传入世界坐标时将音源放到该位置，使用 3D 音效。传入角色的 `transform.position` 表示调用时的角色位置。
+`AudioPlayerManager.PlaySfx(AudioType audioType, Vector3? worldPosition = null)` 从 `AudioConfigSO` 选取片段，再交给 `AudioPlayer` 播放。`AudioType` 当前包含 `None`、`Jump`、`Run`、`Hurt`、`PickUp`、`RockBroken`、`BarrelExplosion` 与 `LoadScene`，与配置表的 `type` 取值一一对应。省略坐标时使用 2D 音效；传入世界坐标时将音源放到该位置，使用 3D 音效。传入角色的 `transform.position` 表示调用时的角色位置。
 
 `SFXEntry.playbackMode` 决定同类型多片段的选取方式：`Random` 按权重随机取一条，`Sequential` 按 `items` 数组顺序循环并忽略权重。`AudioPlayerManager` 按 `AudioType` 维护顺序游标，`Run` 使用顺序模式。
 
-每个 `AudioPlayer` 管理一个带 `AudioSource` 的场景 GameObject，预热与按需创建的对象统一位于 `AudioPlayerManager` 节点下。每次播放都重新设置位置与 `spatialBlend`，同一实例可以交替承载 2D 与 3D 音效。播放结束或主动停止时，管理器停用对象并将其归还空闲队列；重复停止保持每个实例只入队一次。背景音乐使用管理器上的独立循环音源。
+每个 `AudioPlayer` 管理一个带 `AudioSource` 的场景 GameObject，预热与按需创建的对象统一位于 `AudioPlayerManager` 节点下。每次播放都重新设置位置与 `spatialBlend`，同一实例可以交替承载 2D 与 3D 音效。播放结束或主动停止时，管理器停用对象并将其归还空闲队列；重复停止保持每个实例只入队一次。音效池上限 `maxAudioPlayerCount` 为 48、预热 `prewarmAudioPlayerCount` 为 12；满容量时按播放顺序链表回收最早的声音。空间音效的滚降模式与距离由 `sfxRolloffMode`、`sfxMinDistance`、`sfxMaxDistance` 配置，`AudioPlayer` 创建音源时读取；常驻场景取 `Linear`、3 米与 60 米。背景音乐使用管理器上的独立循环音源。
 
 `FeedbackEventSO` 是跨模块的音效请求入口，`AudioRequest` 携带音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅并负责本地播放；联网时再将请求交给本地玩家的 `NetworkAudioPlayer`，由其通过 Command 和排除拥有者的 ClientRpc 转发给其他观察者。省略坐标的请求在所有客户端都按 2D 音效播放。
 
 `Assets/Core/SO/Events/FeedbackEvent.asset` 和 `DestructionEvent.asset` 分别传递音效请求与命中通知。油桶命中由 `BarrelFlight` 和 `DestructionSync` 分别在投掷端和观察端发布。`AudioTriggerManager` 订阅命中通知并按攻击类型映射音效：普通攻击的破坏请求 `AudioType.RockBroken`，油桶爆炸请求 `AudioType.BarrelExplosion`，位置都取自命中包的世界命中点。`InventoryManager` 在实际拾取到物品后按掉落物位置请求 `AudioType.PickUp`。命中音效与拾取音效都只在本机播放，不进入网络音频转发。链路见 `../Multiplayer/Sync_Protocol.md` 的「音频事件」与「破坏事件」章节。
 
-岩石碎裂音效位于 `Assets/Materials/SFX/岩石碎裂/`，为单声道 PCM 片段，按 `AudioType.RockBroken` 登记在 `AudioConfigSO`。素材选用 OpenGameArt 上 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
+`AudioItem` 为每个片段保存局部音量 `volume`，实际音量等于该值乘以管理器总音量；背景音乐的实际音量等于 `bgmVolume` 乘以当前片段的局部音量，播放中修改总音量或配置表都会在 `Update` 里同步到音源。
+
+岩石碎裂音效为 `Assets/Materials/SFX/岩石碎裂.wav`，单声道 PCM，按 `AudioType.RockBroken` 登记在 `AudioConfigSO`。素材选用 OpenGameArt 上 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
+
+音效素材由 `Tools/AudioTools/normalize_sfx.py` 统一规范化后写回 `Assets/Materials/SFX/`；背景音乐位于 `Assets/Materials/SFX/BGM/`，`MonkeysSpinningMonkeys.ogg` 为 Kevin MacLeod 的 CC BY 4.0 曲目，来源、转码与响度处理见同目录 `BGM_CREDITS.md`。
 
 `Assets/Tests/Editor/AudioPlayerTests.cs` 覆盖世界原点、带位移与旋转的管理器下的世界坐标、不同位置间复用、3D 切回 2D、重复停止、播放结束回收、顺序选取与真实配置的跑步片段循环。`AudioEventRoutingTests` 覆盖命中与拾取音效的本地播放及攻击类型映射，`CharacterAudioEmitterTests` 覆盖音效组件接线与起跳边沿判定。
 
@@ -287,7 +291,7 @@ Rider 的 Lua 编辑支持由 EmmyLua2 提供，并依赖 LSP4IJ。本机 Rider 
 
 ### 角色动画 Controller
 
-`Assets/Materials/Models/Resources/CharacterLocomotion.controller` 是共用逻辑资产，Animator 窗口维护 Grounded 内的 Direct 混合树、Run 与 Sprint 的方向混合树，以及 Grounded 与 Jump 之间的转换。参数、过渡时长和落地行为见 `../Character/Character_Guide.md` 的“编辑器动画配置”。
+`Assets/Materials/Models/Resources/CharacterLocomotion.controller` 是共用逻辑资产，Animator 窗口维护 Grounded 内的 Direct 混合树、Run 与 Sprint 的方向混合树，以及 Grounded 与 Jump 之间的转换。参数、过渡时长和落地过渡的中断行为见 `../Character/Character_Guide.md` 的“编辑器动画配置”。两份完整角色 Prefab 的根 Animator 使用 Normal 更新模式，在 Update 阶段采样动画参数，与运动写入的接地信号同帧。
 
 | 角色 | Animator Controller 引用 |
 |---|---|

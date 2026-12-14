@@ -2,7 +2,7 @@
 
 文档 ID：`CHARACTER-GUIDE`
 状态：`Active`
-最后核验：`2026-12-12`
+最后核验：`2026-12-14`
 
 ## 维护规则
 
@@ -80,7 +80,8 @@ CharacterInputReader（PlayerControls.inputactions）
 
 - Grounded 的 Direct 混合树使用 `IdleWeight`、`RunWeight`、`SprintWeight`，运行时三者之和为 `1`。
 - Run 与 Sprint 均为 `2D Freeform Directional`，使用 `MoveX`、`MoveY`，各有十个方向采样点。
-- `Grounded` 布尔参数为 false 时进入 Jump，为 true 时返回 Grounded。两个转换均使用固定过渡时长并关闭 Exit Time，时长见共用 Controller 资产。
+- `Grounded` 布尔参数为 false 时进入 Jump，为 true 时返回 Grounded。两个转换均使用固定过渡时长并关闭 Exit Time，时长见共用 Controller 资产。返回转换以目标状态为中断源，落地过渡期间再次起跳时由 Grounded 上的起跳转换当帧中断返回过渡，不等过渡播完。
+- 两份完整角色 Prefab 的根 Animator 使用 Normal 更新模式，在 Update 阶段采样动画参数，与 Update 中写入的运动和接地信号同帧，不会因物理固定步长采样错过单帧落地信号。
 
 每个角色的动画片段在对应 `AnimatorOverrideController` 的 Inspector 中配置：
 

@@ -4,6 +4,14 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：落地过渡允许起跳中断
+
+- `Assets/Materials/Models/Resources/CharacterLocomotion.controller` 的 Jump → Grounded 转换把中断源从无改为目标状态，落地过渡期间再次起跳时由 Grounded 上的起跳转换当帧中断返回过渡，不再等待过渡播完；过渡时长、Exit Time 与中断有序设置保持不变。依据：`Assets/Materials/Models/Resources/CharacterLocomotion.controller:1385`。
+- 两份完整角色 Prefab 的根 Animator 更新模式从物理步进改为 Normal，动画在 Update 阶段采样，与 Update 中写入的运动和接地信号同帧；跑动中连续起跳不再因物理固定步长采样错过仅一帧的落地信号。依据：`Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab:18679`、`Assets/Core/Prefabs/Characters/娜娜莉（华丽飞踢）.prefab:17660`。
+- 验证：`git diff --check` 退出码 `0`；与 `HEAD` 逐行比较，控制器仅中断源字段 1 行差异，两份角色 Prefab 各仅 Animator 更新模式字段 1 行差异。目标转换条件仍为 `Grounded == true`，反向 Grounded → Jump 转换保持中断源无。主代理独立验收：Unity 2022.3.62f3 临时平地工程使用工程控制器的同哈希副本、10 份同哈希脚本与 `Jmp_Base_B`，单机与网络玩家两组碰撞参数 × 原地/跑步/冲刺 × 30/60/120 FPS × 落地后第 1、2、4、8 帧共 72 组均再次起跳当帧开始切回 Jump、轨迹不变，单跳与空中连按 18 组对照一致；该验收不是完整联机实测。
+- 跑动连跳复验使用 Unity 2022.3.62f3 独立平地工程的 Play Mode。运动层持续接收前进输入，分别按固定间隔和落地后一帧模拟按下跳跃。120 FPS 下，按物理步长采样的对照组在第 189 帧落地、第 190 帧再次起跳时沿用上一跳的播放进度。两份实际角色 Prefab 在 30、60、120 FPS 下共记录 178 次再次起跳，均在当帧进入新一轮 Jump 过渡。八处骨骼同时保持姿势最长一帧，最低前进速度为 6.8 米/秒。无头测试强制动画持续求值，覆盖本地运动与动画时序。
+- 维护计数：`0/5 → 1/5`。
+
 ## 2026-12-14：起跳、跑步与受伤音效
 
 - 新增 `Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs`，挂在 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab`。组件读取 `PlayerCharacterController.CurrentMotion` 的相邻两帧，在 `Rising` 边沿请求 `AudioType.Jump`，在 `Run`/`Sprint` 期间按间隔请求 `AudioType.Run`，并订阅 `PlayerDamagedEventSO` 请求 `AudioType.Hurt`。依据：`Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs:57`、`:79`、`:89`、`:109`；`Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab:76`。

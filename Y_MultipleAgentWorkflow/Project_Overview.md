@@ -65,7 +65,7 @@ InitialScene
 - `Assets/Core/Scripts/Audio/`：音频配置资产类型、播放器对象池与触发器。
 - `Assets/Core/Scripts/Effects/` 管理粒子配置、命中触发与播放器对象池。
 - `Assets/Core/Scripts/Gameplay/` 管理准心攻击、投掷、传送、死亡触发、漂浮标牌与快捷栏。
-- `Assets/Core/Scripts/SO/`：场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型。
+- `Assets/Core/Scripts/SO/`：按 `Common/`、`Scene/`、`Item/`、`Player/`、`UI/`、`Effects/`、`Platform/` 分目录存放事件通道与 ScriptableObject 数据类型。
 - `Assets/Core/Scripts/Common/`：单例基类与通用枚举。
 - `Assets/Plugins/Mirror/`：Mirror 96.11.2 与 KCP 源码。
 - `Assets/Plugins/DynamicBone/`：骨骼跟随的第三方实现。
@@ -89,7 +89,7 @@ Assets/Core/Scripts/
 │  ├─ StateMachine/        HierarchicalState、HierarchicalStateMachine
 │  └─ Stats/               StatsManager、HealthController、PlayerStatsModel
 ├─ Common/                 YSingleton、CommonEnums
-├─ Effects/                ParticleConfigSO、ParticlePlayer、ParticlePlayerManager、ParticleTriggerManager
+├─ Effects/                ParticlePlayer、ParticlePlayerManager、ParticleTriggerManager
 ├─ Gameplay/               Teleport、FloatingSignboard、DeathTrigger
 │  ├─ Interactions/        Attack、BarrelFlight
 │  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、ItemTooltip、Loot、ThrowableLoot、LootPresentation
@@ -98,7 +98,14 @@ Assets/Core/Scripts/
 │  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、DestructionSync、AttackSync
 │  └─ CharacterPresentation/ NetworkCharacterManager、CharacterPresentationService、EnemyFootTracker
 ├─ Scene/                  SceneChanger、InitialLoad、PersistentSceneRegistry、TimeManager
-├─ SO/                     场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型
+├─ SO/                     事件通道与 ScriptableObject 数据类型
+│  ├─ Common/              VoidEventSO
+│  ├─ Scene/               GameSceneSO、SceneLoadEventSO、SceneLoadedEventSO、PlayerSpawnEventSO
+│  ├─ Item/                ItemSO、ThrowableItemSO、InventoryConfigSO、LootEventSO
+│  ├─ Player/              PlayerStatsSO、PlayerDamagedEventSO
+│  ├─ UI/                  ToggleCanvasEventSO
+│  ├─ Effects/             ParticleConfigSO、ParticleEventSO、FeedbackEventSO
+│  └─ Platform/            PlatformRegisterEventSO、DestructionEventSO
 ├─ UI/                     ICanvasManager、UIManager 与画布管理器、按钮组件
 └─ VoxelPlatform/          VoxelPlatformRenderer、VoxelPlatformRuntime、VoxelPlatformResources、VoxelPlatformManager、VoxelPlatformRegister
    ├─ Baking/              VoxelPlatformSourceSync、VoxelPlatformBakeExclusion

@@ -4,6 +4,31 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：音效素材规范化与背景音乐接入
+
+- `Tools/AudioTools/normalize_sfx.py` 统一处理 `Assets/Materials/SFX/` 的素材：mp3 重新编码，`Explosion.wav` 与 `岩石碎裂.wav` 移到 SFX 根目录，`.meta` 随文件移动。
+- `AudioType` 精简为 `None`、`Jump`、`Run`、`Hurt`、`PickUp`、`RockBroken`、`BarrelExplosion` 与 `LoadScene`，`AudioConfig.asset` 的 `type` 与条目同步。
+- 音量：`AudioItem` 增加 `volume`；`AudioConfigSO` 提供 `GetSFXItem`、`GetBGMItem` 与 `GetBGMItemVolume`；背景音乐实际音量为 `bgmVolume` 乘当前片段局部音量，播放中修改在 `Update` 同步。
+- 空间音效：`AudioPlayer` 创建音源时读取 `sfxRolloffMode`、`sfxMinDistance`、`sfxMaxDistance`；常驻场景取 `Linear`、3 米与 60 米。
+- 音效池：上限 48、预热 12，满容量时按播放顺序链表回收最早的声音。
+- 背景音乐素材位于 `Assets/Materials/SFX/BGM/`，`MonkeysSpinningMonkeys.ogg` 为 Kevin MacLeod 的 CC BY 4.0 曲目，来源与处理见 `BGM_CREDITS.md`。
+- 维护计数：`3/5 → 4/5`。
+
+## 2026-12-14：SO 脚本按功能域分目录
+
+- `Assets/Core/Scripts/SO/` 的 17 个脚本按功能域移入 `Common/`、`Scene/`、`Item/`、`Player/`、`UI/`、`Effects/`、`Platform/`，命名空间同步改为 `Core.Scripts.SO.<功能域>`。依据：`Assets/Core/Scripts/SO/Item/ItemSO.cs:4`、`Assets/Core/Scripts/SO/Platform/DestructionEventSO.cs:5`。
+- 38 个引用文件的 `using` 按实际用到的类型改为分域导入，例如 `Assets/Core/Scripts/Gameplay/Inventory/InventoryManager.cs:6` 至 `:8`。`Assets/Tests/` 的反射类型名同步改为完整路径，例如 `Assets/Tests/PlayMode/Camera/RangeLootBehaviourTests.cs:130` 的 `SO.Item.ItemSO`、`Assets/Tests/PlayMode/Camera/AttackServiceBehaviourTests.cs:34` 的 `Core.Scripts.SO.Player.PlayerStatsSO`。
+- 脚本 `.meta` 随文件移动，GUID 与 `HEAD` 一致；Unity 刷新记录为 `moved=17`，`Assets/Core/SO/` 下的资产引用未变。
+- 验证：`dotnet build Assembly-CSharp-Editor.csproj` 退出码 `0`，0 错误；反射字符串与 23 个声明类型逐个比对，全部命中。
+- 维护计数：保持 `3/5`。本条只调整目录与命名空间，行为不变。
+
+## 2026-12-14：共用动画 Controller 落地过渡中断配置
+
+- `Assets/Materials/Models/Resources/CharacterLocomotion.controller` 的落地返回转换允许目标状态中断，落地过渡期间再次起跳不等待过渡播完；反向过渡与过渡时长不变。依据：`Assets/Materials/Models/Resources/CharacterLocomotion.controller:1385`。
+- 两份角色 Prefab 的根 Animator 更新模式改为 Normal，动画在 Update 阶段采样，与 Update 中的运动和接地信号同帧。依据：`Assets/Core/Prefabs/Characters/娜娜莉（学园之星）.prefab:18679`、`Assets/Core/Prefabs/Characters/娜娜莉（华丽飞踢）.prefab:17660`。
+- 验证：`git diff --check` 退出码 `0`；与 `HEAD` 逐行比较，控制器与两份 Prefab 各仅对应字段 1 行差异。独立验收结果见 `Character/DeveloperLog.md` 的「落地过渡允许起跳中断」。
+- 维护计数：`2/5 → 3/5`。
+
 ## 2026-12-14：音频顺序播放与攻击破坏音效
 
 - `AudioConfigSO` 增加 `SFXPlaybackMode` 与带顺序序号的 `GetSFXClip`：`Sequential` 按 `items` 顺序循环，`Random` 保持权重随机；`AudioPlayerManager` 按音效类型维护顺序游标。依据：`Assets/Core/Scripts/Audio/AudioEnums.cs:26`、`Assets/Core/Scripts/Audio/AudioConfigSO.cs:48`、`Assets/Core/Scripts/Audio/AudioPlayerManager.cs:180`。
