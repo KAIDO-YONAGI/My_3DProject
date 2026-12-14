@@ -1,5 +1,6 @@
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Common;
+using Core.Scripts.SO.Player;
 using UnityEngine;
 
 namespace Core.Scripts.Character.Stats

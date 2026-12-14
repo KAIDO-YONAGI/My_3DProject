@@ -2,7 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using Core.Scripts.Common;
 using Core.Scripts.Networking.Sync;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Effects;
+using Core.Scripts.SO.Scene;
 using Mirror;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -21,10 +22,30 @@ namespace Core.Scripts.Audio
         private AudioConfigSO audioConfig;
 
         [Tooltip("按需扩容时使用的播放器总数上限，包含正在播放与池内空闲的实例。")] [FormerlySerializedAs("maxPoolSize")] [SerializeField]
-        private int maxAudioPlayerCount = 16;
+        private int maxAudioPlayerCount = 48;
 
         [Tooltip("启动时预先创建的音效播放器数量。预热按此数量执行，请与池容量配合配置。")] [FormerlySerializedAs("warmupCount")] [SerializeField]
-        private int prewarmAudioPlayerCount = 4;
+        private int prewarmAudioPlayerCount = 12;
+
+        [Header("空间音效")]
+        [Tooltip("空间音效的衰减曲线。Linear 在近场到上限之间线性降低，远距离的爆炸与破碎不会迅速消失。")]
+        [SerializeField]
+        private AudioRolloffMode sfxRolloffMode = AudioRolloffMode.Linear;
+
+        [Tooltip("空间音效的近场距离（米），小于该距离保持满音量。")] [Min(0.1f)] [SerializeField]
+        private float sfxMinDistance = 5f;
+
+        [Tooltip("空间音效的最大可听距离（米），Linear 曲线在此处衰减到零。")] [Min(1f)] [SerializeField]
+        private float sfxMaxDistance = 80f;
+
+        /// <summary>空间音效衰减曲线，由池内播放器创建音源时读取。</summary>
+        public AudioRolloffMode SfxRolloffMode => sfxRolloffMode;
+
+        /// <summary>空间音效近场距离，由池内播放器创建音源时读取。</summary>
+        public float SfxMinDistance => sfxMinDistance;
+
+        /// <summary>空间音效最大可听距离，由池内播放器创建音源时读取。</summary>
+        public float SfxMaxDistance => sfxMaxDistance;
 
         [Header("背景音乐")]
         [Tooltip("旧音乐淡出与新音乐淡入各自的时长，单位为秒，随游戏时间缩放。")]
@@ -44,8 +65,9 @@ namespace Core.Scripts.Audio
         [Header("音量")] [Tooltip("音效开始播放时使用的音量。")] [Range(0f, 1f)]
         public float sfxVolume = 0.5f;
 
-        [Tooltip("背景音乐淡入的目标音量，淡入完成后保留该音量。")] [Range(0f, 1f)]
-        public float bgmVolume = 0.5f;
+        [Tooltip("背景音乐总音量，玩家侧的调节入口；实际音量 = 该值 × 配置表里当前片段的 volume。")]
+        [Range(0f, 1f)]
+        public float bgmVolume = 1f;
 
         // 背景音乐独占一个循环音源，切换时先淡出旧片段，再淡入新片段。
         private AudioSource bgmSource;
@@ -53,6 +75,9 @@ namespace Core.Scripts.Audio
         // 队列保存待复用的音效播放器；总创建数还包含正在播放的实例。
         private Queue<AudioPlayer> availableAudioPlayers = new();
         private readonly HashSet<AudioPlayer> activeExplosions = new();
+
+        // 播放顺序链表：满容量时从头部回收最早的声音，稀有音效不会被静默丢弃。
+        private readonly LinkedList<AudioPlayer> playingAudioPlayers = new();
         private int createdAudioPlayerCount;
 
         // 顺序模式按音效类型累计播放序号，随机模式读取后忽略。
@@ -102,6 +127,35 @@ namespace Core.Scripts.Audio
             if (startupBgmType != BGMType.Default)
             {
                 PlayBGM(startupBgmType);
+            }
+        }
+
+        /// <summary>BGM 实际音量：总音量乘以配置表中当前片段的局部音量，两处改动都能在播放中生效。</summary>
+        private float BgmTargetVolume
+        {
+            get
+            {
+                if (audioConfig == null || bgmSource == null || bgmSource.clip == null)
+                {
+                    return bgmVolume;
+                }
+
+                return bgmVolume * audioConfig.GetBGMItemVolume(currentBgmType, bgmSource.clip);
+            }
+        }
+
+        /// <summary>把实际 BGM 音量同步到音源；淡入淡出进行时由协程按帧写入，不在此处覆盖。</summary>
+        private void Update()
+        {
+            if (bgmFadeCoroutine != null || bgmSource == null)
+            {
+                return;
+            }
+
+            float targetVolume = BgmTargetVolume;
+            if (!Mathf.Approximately(bgmSource.volume, targetVolume))
+            {
+                bgmSource.volume = targetVolume;
             }
         }
 
@@ -179,15 +233,16 @@ namespace Core.Scripts.Audio
         /// <param name="worldPosition">传入世界坐标时在该位置播放 3D 音效，省略时播放 2D 音效。</param>
         public void PlaySfx(AudioType audioType, Vector3? worldPosition = null)
         {
-            AudioClip sfxClip = audioConfig.GetSFXClip(audioType, TakeSequenceIndex(audioType));
-            if (sfxClip == null)
+            AudioItem item = audioConfig.GetSFXItem(audioType, TakeSequenceIndex(audioType));
+            if (item.clip == null)
                 return;
 
             AudioPlayer audioPlayer = GetPlayer();
             if (audioPlayer == null)
                 return;
             if (audioType == AudioType.BarrelExplosion) activeExplosions.Add(audioPlayer);
-            audioPlayer.Play(sfxClip, sfxVolume, worldPosition: worldPosition);
+            playingAudioPlayers.AddLast(audioPlayer);
+            audioPlayer.Play(item.clip, sfxVolume * item.volume, worldPosition: worldPosition);
         }
 
         /// <summary>取出该音效类型的下一个播放序号，并推进按类型维护的游标。</summary>
@@ -216,11 +271,14 @@ namespace Core.Scripts.Audio
                 return;
             }
 
-            AudioClip bgmClip = audioConfig.GetBGMClip(bgmType);
-            if (bgmClip == null)
+            AudioItem item = audioConfig.GetBGMItem(bgmType);
+            if (item.clip == null)
             {
                 return;
             }
+
+            // 先记录类型，淡入过程中按该类型读取配置表里的局部音量。
+            currentBgmType = bgmType;
 
             // 新请求接替正在执行的切换，从音源当前音量继续淡出。
             if (bgmFadeCoroutine != null)
@@ -228,8 +286,7 @@ namespace Core.Scripts.Audio
                 StopCoroutine(bgmFadeCoroutine);
             }
 
-            bgmFadeCoroutine = StartCoroutine(CrossfadeBGM(bgmClip));
-            currentBgmType = bgmType;
+            bgmFadeCoroutine = StartCoroutine(CrossfadeBGM(item.clip));
         }
 
         /// <summary>中止背景音乐切换并立即停止当前音乐。</summary>
@@ -270,12 +327,12 @@ namespace Core.Scripts.Audio
             while (fadeInElapsed < bgmFadeDuration)
             {
                 fadeInElapsed += Time.deltaTime;
-                bgmSource.volume = Mathf.Lerp(0f, bgmVolume, fadeInElapsed / bgmFadeDuration);
+                bgmSource.volume = Mathf.Lerp(0f, BgmTargetVolume, fadeInElapsed / bgmFadeDuration);
                 yield return null;
             }
 
             // 循环退出时明确写入目标音量，消除逐帧插值的尾差。
-            bgmSource.volume = bgmVolume;
+            bgmSource.volume = BgmTargetVolume;
             bgmFadeCoroutine = null;
         }
 
@@ -295,30 +352,75 @@ namespace Core.Scripts.Audio
             }
         }
 
-        /// <summary>优先复用池内播放器，容量允许时创建新实例。</summary>
-        /// <returns>可用播放器；池内无可用实例且容量已满时返回空，跳过本次音效。</returns>
+        /// <summary>优先复用池内播放器，容量允许时创建新实例，容量已满时回收最早播放的实例。</summary>
+        /// <returns>可立即播放的实例；没有任何实例可回收时返回空，跳过本次音效。</returns>
         private AudioPlayer GetPlayer()
         {
-            if (availableAudioPlayers.Count > 0)
+            AudioPlayer audioPlayer = TakeAvailablePlayer();
+            if (audioPlayer != null)
             {
-                var audioPlayer = availableAudioPlayers.Dequeue();
-                if (audioPlayer != null)
-                {
-                    return audioPlayer;
-                }
+                return audioPlayer;
             }
 
             if (createdAudioPlayerCount < maxAudioPlayerCount)
             {
                 var audioPlayerObject = new GameObject("AudioPlayer");
                 audioPlayerObject.transform.SetParent(transform);
-                var audioPlayer = audioPlayerObject.AddComponent<AudioPlayer>();
+                audioPlayer = audioPlayerObject.AddComponent<AudioPlayer>();
                 audioPlayer.Init(this);
                 createdAudioPlayerCount++;
                 return audioPlayer;
             }
 
+            // 满容量时回收最早的声音，避免新请求（尤其是稀有的爆炸音效）被静默丢弃。
+            ReleaseOldestPlayingPlayer();
+            return TakeAvailablePlayer();
+        }
+
+        /// <summary>取出一个池内空闲实例，跳过已销毁的空引用。</summary>
+        private AudioPlayer TakeAvailablePlayer()
+        {
+            while (availableAudioPlayers.Count > 0)
+            {
+                AudioPlayer audioPlayer = availableAudioPlayers.Dequeue();
+                if (audioPlayer != null)
+                {
+                    return audioPlayer;
+                }
+            }
+
             return null;
+        }
+
+        /// <summary>回收最早播放的实例为后续请求腾出槽位；爆炸音效短且关键，优先保留到没有其他候选时。</summary>
+        private void ReleaseOldestPlayingPlayer()
+        {
+            LinkedListNode<AudioPlayer> node = playingAudioPlayers.First;
+            AudioPlayer fallback = null;
+            while (node != null)
+            {
+                LinkedListNode<AudioPlayer> next = node.Next;
+                AudioPlayer candidate = node.Value;
+
+                // 已结束或已停用的条目直接移出链表，不占用回收顺序。
+                if (candidate == null || !candidate.gameObject.activeSelf)
+                {
+                    playingAudioPlayers.Remove(node);
+                }
+                else if (!activeExplosions.Contains(candidate))
+                {
+                    candidate.StopAndReturn();
+                    return;
+                }
+                else if (fallback == null)
+                {
+                    fallback = candidate;
+                }
+
+                node = next;
+            }
+
+            fallback?.StopAndReturn();
         }
 
         /// <summary>由 AudioPlayer 在播放结束或主动停止时调用，停用实例并归还队列。</summary>
@@ -332,6 +434,7 @@ namespace Core.Scripts.Audio
 
             // 结束播放器的等待协程后再入队，避免等待结束回调再次归还同一实例。
             activeExplosions.Remove(audioPlayer);
+            playingAudioPlayers.Remove(audioPlayer);
             audioPlayer.StopAllCoroutines();
             audioPlayer.gameObject.SetActive(false);
             audioPlayer.transform.SetParent(transform);

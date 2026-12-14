@@ -4,7 +4,9 @@ using Core.Scripts.Common;
 using Core.Scripts.Gameplay.Inventory;
 using Mirror;
 using Core.Scripts.Networking.Sync;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Common;
+using Core.Scripts.SO.Item;
+using Core.Scripts.SO.Platform;
 using Core.Scripts.VoxelPlatform.Destruction;
 using UnityEngine;
 

@@ -1,7 +1,7 @@
 using Core.Scripts.Character.Stats;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Player
 {
     /// <summary>
     /// 玩家数值的初始值资产。运行时通过 CreateInitialData 导出一份拷贝放进

@@ -1,7 +1,8 @@
 using Core.Scripts.Audio;
 using Core.Scripts.Character.Animation;
 using Core.Scripts.Character.Movement.States;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Effects;
+using Core.Scripts.SO.Player;
 using UnityEngine;
 using AudioType = Core.Scripts.Audio.AudioType;
 

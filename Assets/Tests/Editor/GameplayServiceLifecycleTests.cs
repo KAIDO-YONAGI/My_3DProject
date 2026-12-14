@@ -15,8 +15,8 @@ public class GameplayServiceLifecycleTests
     [SetUp]
     public void SetUp()
     {
-        gameStart = CreateEvent("VoidEventSO");
-        retry = CreateEvent("VoidEventSO");
+        gameStart = CreateEvent("SO.Common.VoidEventSO");
+        retry = CreateEvent("SO.Common.VoidEventSO");
     }
 
     [TearDown]
@@ -87,7 +87,7 @@ public class GameplayServiceLifecycleTests
         SetField(attack, "playerRoot", owner.transform);
         SetField(attack, "gameStartEventSO", gameStart);
         SetField(attack, "retryEventSO", retry);
-        SetField(attack, "destructionEventSO", CreateEvent("DestructionEventSO"));
+        SetField(attack, "destructionEventSO", CreateEvent("SO.Platform.DestructionEventSO"));
         Invoke(attack, "Awake");
         Invoke(attack, "OnEnable");
         attacks.Add(attack);
@@ -104,7 +104,7 @@ public class GameplayServiceLifecycleTests
 
     private ScriptableObject CreateEvent(string name)
     {
-        var asset = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO." + name));
+        var asset = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts." + name));
         objects.Add(asset);
         return asset;
     }

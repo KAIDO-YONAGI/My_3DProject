@@ -18,6 +18,10 @@ namespace Core.Scripts.Audio
             audioSource = GetComponent<AudioSource>();
             audioSource.playOnAwake = false;
             audioSource.loop = false;
+            // 竞技场尺度衰减：近距离满音量、远距离线性降低，爆炸与破碎不会在十米外就沉到音乐之下。
+            audioSource.rolloffMode = playerManager.SfxRolloffMode;
+            audioSource.minDistance = playerManager.SfxMinDistance;
+            audioSource.maxDistance = playerManager.SfxMaxDistance;
             gameObject.SetActive(false);
         }
 

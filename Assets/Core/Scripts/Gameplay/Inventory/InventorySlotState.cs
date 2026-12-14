@@ -1,4 +1,4 @@
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
 
 namespace Core.Scripts.Gameplay.Inventory
 {

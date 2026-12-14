@@ -31,16 +31,16 @@ public class AttackServiceBehaviourTests
         mouse = InputSystem.AddDevice<Mouse>();
         GameObject statsObject = CreateObject("AttackTestStats");
         Component stats = statsObject.AddComponent(RuntimeType("Core.Scripts.Character.Stats.StatsManager"));
-        ScriptableObject statsConfig = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO.PlayerStatsSO"));
+        ScriptableObject statsConfig = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO.Player.PlayerStatsSO"));
         objects.Add(statsConfig);
         SetField(stats, "statsConfig", statsConfig);
-        SetField(stats, "healthChangedEvent", CreateEvent("VoidEventSO"));
-        SetField(stats, "statsChangedEvent", CreateEvent("VoidEventSO"));
+        SetField(stats, "healthChangedEvent", CreateEvent("SO.Common.VoidEventSO"));
+        SetField(stats, "statsChangedEvent", CreateEvent("SO.Common.VoidEventSO"));
         statsObject.SetActive(true);
         GameObject managerObject = CreateObject("AttackTestPlatformManager");
         managerObject.AddComponent(RuntimeType("Core.Scripts.VoxelPlatform.VoxelPlatformManager"));
         managerObject.SetActive(true);
-        ScriptableObject registration = CreateEvent("PlatformRegisterEventSO");
+        ScriptableObject registration = CreateEvent("SO.Platform.PlatformRegisterEventSO");
         GameObject destructionObject = CreateObject("AttackTestDestruction");
         Component destruction = destructionObject.AddComponent(RuntimeType(
             "Core.Scripts.VoxelPlatform.Destruction.VoxelPlatformDestruction"));
@@ -58,9 +58,9 @@ public class AttackServiceBehaviourTests
         Invoke(surface, "Rebuild");
         Invoke(registration, "RaisePlatformRegistration", surface, PlatformId, platform.scene);
 
-        gameStart = CreateEvent("VoidEventSO");
-        ScriptableObject retry = CreateEvent("VoidEventSO");
-        presentation = CreateEvent("DestructionEventSO");
+        gameStart = CreateEvent("SO.Common.VoidEventSO");
+        ScriptableObject retry = CreateEvent("SO.Common.VoidEventSO");
+        presentation = CreateEvent("SO.Platform.DestructionEventSO");
         counter = new EventCounter { Source = intact };
         EventInfo presentationEvent = presentation.GetType().GetEvent("DestructionEvent");
         presentationEvent.AddEventHandler(presentation, Delegate.CreateDelegate(
@@ -208,7 +208,7 @@ public class AttackServiceBehaviourTests
         Type server = MirrorType("NetworkServer");
         object connection = StaticProperty(server, "localConnection");
         object bridge = Field(attack, "network");
-        object request = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.AttackRequestPack"));
+        object request = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.Platform.AttackRequestPack"));
         object observer = Activator.CreateInstance(MirrorType("NetworkConnectionToClient"),
             new object[] { 1, "localhost" });
         SetField(observer, "isAuthenticated", true);
@@ -365,7 +365,7 @@ public class AttackServiceBehaviourTests
     /// <returns>含运动学刚体和胶囊触发器引用的投掷配置。</returns>
     private ScriptableObject CreateBarrel()
     {
-        var item = CreateEvent("ThrowableItemSO");
+        var item = CreateEvent("SO.Item.ThrowableItemSO");
         var root = CreateObject("TestBarrel");
         // 模板保留激活状态以便克隆，将其移出测试区域以免参与接触。
         root.transform.position = Vector3.one * 20000;
@@ -386,18 +386,18 @@ public class AttackServiceBehaviourTests
     public void NumberKeysSelectAndThrowWithoutCrosshairAttack()
     {
         var item = CreateBarrel();
-        var config = CreateEvent("InventoryConfigSO");
+        var config = CreateEvent("SO.Item.InventoryConfigSO");
         var slots = Array.CreateInstance(RuntimeType("Core.Scripts.Gameplay.Inventory.InventorySlotState"), 3);
         SetField(config, "hotbarSlots", slots);
-        var lootEvent = CreateEvent("LootEventSO");
+        var lootEvent = CreateEvent("SO.Item.LootEventSO");
         var template = CreateObject("Drop").AddComponent(RuntimeType("Core.Scripts.Gameplay.Inventory.Loot"));
         SetField(template, "lootEvent", lootEvent);
         var root = CreateObject("Hotbar");
         var inventory = root.AddComponent(RuntimeType("Core.Scripts.Gameplay.Inventory.InventoryManager"));
         SetField(inventory, "inventoryConfig", config);
         SetField(inventory, "lootEvent", lootEvent);
-        SetField(inventory, "inventoryChangedEvent", CreateEvent("VoidEventSO"));
-        SetField(inventory, "feedbackEvent", CreateEvent("FeedbackEventSO"));
+        SetField(inventory, "inventoryChangedEvent", CreateEvent("SO.Common.VoidEventSO"));
+        SetField(inventory, "feedbackEvent", CreateEvent("SO.Effects.FeedbackEventSO"));
         SetField(inventory, "lootPrefab", template);
         root.SetActive(true);
         Invoke(inventory, "AddItem", item, 3);
@@ -518,7 +518,7 @@ public class AttackServiceBehaviourTests
         Assert.IsFalse(flight.GetComponent<Collider>().enabled);
         Invoke(flight, "OnTriggerEnter", intact.GetComponent<Collider>());
         Assert.Zero(counter.Count);
-        object hit = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.AttackRequestPack"));
+        object hit = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.Platform.AttackRequestPack"));
         SetField(hit, "AttackType", Field(launch, "AttackType"));
         SetField(hit, "ProjectileId", 10u);
         SetField(hit, "WorldHitPoint", Vector3.left);
@@ -564,7 +564,7 @@ public class AttackServiceBehaviourTests
     }
     private ScriptableObject CreateEvent(string name)
     {
-        var asset = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts.SO." + name));
+        var asset = ScriptableObject.CreateInstance(RuntimeType("Core.Scripts." + name));
         objects.Add(asset);
         return asset;
     }

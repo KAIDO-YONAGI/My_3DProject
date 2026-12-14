@@ -2,7 +2,7 @@ using System;
 using Core.Scripts.Audio;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Effects
 {
     /// <summary>向音频管理器发布统一音效播放请求。</summary>
     [CreateAssetMenu(fileName = "FeedbackEventSO", menuName = "Events/FeedbackEventSO", order = 0)]

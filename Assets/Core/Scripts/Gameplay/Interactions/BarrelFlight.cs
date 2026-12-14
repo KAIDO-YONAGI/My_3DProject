@@ -1,5 +1,6 @@
 using Core.Scripts.Networking.Sync;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
+using Core.Scripts.SO.Platform;
 using Core.Scripts.VoxelPlatform.Destruction;
 using Mirror;
 using UnityEngine;

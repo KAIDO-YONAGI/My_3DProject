@@ -1,5 +1,5 @@
 using System.Text;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
 using UnityEngine;
 using UnityEngine.UI;
 

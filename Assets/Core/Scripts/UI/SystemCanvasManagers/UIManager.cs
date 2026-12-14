@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Scene;
+using Core.Scripts.SO.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 

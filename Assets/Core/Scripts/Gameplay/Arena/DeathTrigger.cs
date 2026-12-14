@@ -1,5 +1,5 @@
 using Core.Scripts.Character.Stats;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Player;
 using UnityEngine;
 
 namespace Core.Scripts.Gameplay.Arena

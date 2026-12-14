@@ -1,4 +1,4 @@
-using Core.Scripts.SO;
+using Core.Scripts.SO.Scene;
 using Mirror;
 using UnityEngine;
 

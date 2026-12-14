@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Scene;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Scene
 {
     /// <summary>广播场景组加载完成及当前场景配置。</summary>
     [CreateAssetMenu(fileName = "SceneLoadedEventSO", menuName = "Events/SceneLoadedEventSO", order = 1)]

@@ -2,7 +2,7 @@ using System;
 using Core.Scripts.Gameplay.Inventory;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Item
 {
     /// <summary>掉落物被拾取时的请求事件：携带道具、数量与掉落物实例。</summary>
     [CreateAssetMenu(fileName = "LootEvent", menuName = "Events/LootEvent", order = 0)]

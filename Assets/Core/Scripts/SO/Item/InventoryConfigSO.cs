@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Core.Scripts.Gameplay.Inventory;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Item
 {
     /// <summary>
     /// 快捷栏的初始槽位配置。InventoryManager 在常驻场景初始化时读取一次并复制成运行态，

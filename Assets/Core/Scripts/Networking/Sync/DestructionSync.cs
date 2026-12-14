@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using Core.Scripts.Common;
 using Core.Scripts.Gameplay.Interactions;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
+using Core.Scripts.SO.Platform;
 using Core.Scripts.VoxelPlatform.Destruction;
 using Mirror;
 using UnityEngine;

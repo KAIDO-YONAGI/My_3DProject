@@ -1,7 +1,8 @@
 using Core.Scripts.Character.Input;
 using Core.Scripts.Common;
 using Core.Scripts.Networking.CharacterPresentation;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Effects;
+using Core.Scripts.SO.Platform;
 using Mirror;
 using UnityEngine;
 

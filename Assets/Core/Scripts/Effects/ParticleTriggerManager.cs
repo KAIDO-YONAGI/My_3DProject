@@ -1,5 +1,6 @@
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Effects;
+using Core.Scripts.SO.Platform;
 using UnityEngine;
 
 namespace Core.Scripts.Effects

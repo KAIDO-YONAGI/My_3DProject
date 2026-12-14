@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Item
 {
     /// <summary>道具效果的序列化类型，顺序对应详情面板中的属性名称。</summary>
     public enum ItemAttributeType

@@ -1,4 +1,4 @@
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
 using UnityEngine;
 
 namespace Core.Scripts.Gameplay.Inventory

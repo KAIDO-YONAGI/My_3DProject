@@ -1,6 +1,7 @@
 using Core.Scripts.Common;
 using Core.Scripts.Scene;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Scene;
+using Core.Scripts.SO.UI;
 using UnityEngine;
 
 namespace Core.Scripts.UI.SystemCanvasManagers

@@ -19,9 +19,9 @@ public class RangeLootBehaviourTests
     [SetUp]
     public void SetUp()
     {
-        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("SO.PlayerStatsSO"));
-        ScriptableObject health = ScriptableObject.CreateInstance(RuntimeType("SO.VoidEventSO"));
-        ScriptableObject changed = ScriptableObject.CreateInstance(RuntimeType("SO.VoidEventSO"));
+        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("SO.Player.PlayerStatsSO"));
+        ScriptableObject health = ScriptableObject.CreateInstance(RuntimeType("SO.Common.VoidEventSO"));
+        ScriptableObject changed = ScriptableObject.CreateInstance(RuntimeType("SO.Common.VoidEventSO"));
         objects.Add(config); objects.Add(health); objects.Add(changed);
         changed.GetType().GetEvent("VoidEvent").AddEventHandler(changed, (Action)OnStatsChanged);
         GameObject service = NewObject("RangeStats");
@@ -33,16 +33,16 @@ public class RangeLootBehaviourTests
         GameObject player = NewObject("RangePlayer");
         player.tag = "Player";
         playerCollider = player.AddComponent<BoxCollider>();
-        pickup = NewData("SO.LootEventSO");
-        var init = NewData("SO.InventoryConfigSO");
+        pickup = NewData("SO.Item.LootEventSO");
+        var init = NewData("SO.Item.InventoryConfigSO");
         var slots = Array.CreateInstance(RuntimeType("Gameplay.Inventory.InventorySlotState"), 3);
         init.GetType().GetField("hotbarSlots", Members).SetValue(init, slots);
         GameObject manager = NewObject("Inventory");
         inventory = manager.AddComponent(RuntimeType("Gameplay.Inventory.InventoryManager"));
         SetField(inventory, "inventoryConfig", init);
-        SetField(inventory, "inventoryChangedEvent", NewData("SO.VoidEventSO"));
+        SetField(inventory, "inventoryChangedEvent", NewData("SO.Common.VoidEventSO"));
         SetField(inventory, "lootEvent", pickup);
-        SetField(inventory, "feedbackEvent", NewData("SO.FeedbackEventSO"));
+        SetField(inventory, "feedbackEvent", NewData("SO.Effects.FeedbackEventSO"));
         var template = NewObject("Drop").AddComponent(RuntimeType("Gameplay.Inventory.Loot"));
         SetField(template, "lootEvent", pickup);
         SetField(inventory, "lootPrefab", template);
@@ -127,10 +127,10 @@ public class RangeLootBehaviourTests
         body.useGravity = false;
         root.AddComponent<SphereCollider>().isTrigger = true;
         Component loot = root.AddComponent(RuntimeType("Gameplay.Inventory.Loot"));
-        var item = NewData("SO.ItemSO");
-        var attribute = Activator.CreateInstance(RuntimeType("SO.ItemAttribute"));
+        var item = NewData("SO.Item.ItemSO");
+        var attribute = Activator.CreateInstance(RuntimeType("SO.Item.ItemAttribute"));
         attribute.GetType().GetField("type").SetValue(attribute,
-            Enum.Parse(RuntimeType("SO.ItemAttributeType"), operation == 0 ? "RangeMultiply" : "RangeAdd"));
+            Enum.Parse(RuntimeType("SO.Item.ItemAttributeType"), operation == 0 ? "RangeMultiply" : "RangeAdd"));
         attribute.GetType().GetField("value").SetValue(attribute, value);
         ((IList)item.GetType().GetField("attributes").GetValue(item)).Add(attribute);
         SetField(loot, "item", item);
@@ -162,8 +162,8 @@ public class RangeLootBehaviourTests
     [Test]
     public void ParticlePoolReusesInstancesAfterSceneCleanup()
     {
-        var config = NewData("Effects.ParticleConfigSO");
-        var entryType = RuntimeType("Effects.ParticleConfigSO+Entry");
+        var config = NewData("SO.Effects.ParticleConfigSO");
+        var entryType = RuntimeType("SO.Effects.ParticleConfigSO+Entry");
         var entry = Activator.CreateInstance(entryType);
         var effect = NewObject("Template").AddComponent<ParticleSystem>();
         var main = effect.main;
@@ -175,14 +175,14 @@ public class RangeLootBehaviourTests
         var entries = Array.CreateInstance(entryType, 1);
         entries.SetValue(entry, 0);
         config.GetType().GetField("entries").SetValue(config, entries);
-        var request = NewData("SO.ParticleEventSO");
+        var request = NewData("SO.Effects.ParticleEventSO");
         var root = NewObject("Particles");
         var service = root.AddComponent(RuntimeType("Effects.ParticlePlayerManager"));
         SetField(service, "config", config);
         SetField(service, "particleEvent", request);
         root.SetActive(true);
         Assert.AreEqual(1, root.GetComponentsInChildren<ParticleSystem>(true).Length);
-        object[] args = { Enum.ToObject(RuntimeType("Effects.ParticleType"), 0), Vector3.right };
+        object[] args = { Enum.ToObject(RuntimeType("SO.Effects.ParticleType"), 0), Vector3.right };
         var play = request.GetType().GetMethod("Request");
         // 超过容量的请求不得创建第三个实例。
         for (int i = 0; i < 3; i++) play.Invoke(request, args);
@@ -202,7 +202,7 @@ public class RangeLootBehaviourTests
     [Test]
     public void FullHotbarSelectionCancellationAndSingleConsumption()
     {
-        var barrel = NewData("SO.ThrowableItemSO");
+        var barrel = NewData("SO.Item.ThrowableItemSO");
         barrel.GetType().GetField("stackableSize").SetValue(barrel, 2);
         var type = inventory.GetType();
         Assert.AreEqual(1, type.GetMethod("AddItem").Invoke(inventory, new object[] { barrel, 7 }));

@@ -65,7 +65,7 @@ public class RangeLootTests
     [Test]
     public void DetailsRespectAttributeOrderAndCanvasEdges()
     {
-        var item = ScriptableObject.CreateInstance(RuntimeType("SO.ItemSO"));
+        var item = ScriptableObject.CreateInstance(RuntimeType("SO.Item.ItemSO"));
         objects.Add(item);
         var data = new SerializedObject(item);
         data.FindProperty("itemName").stringValue = "范围测试";
@@ -114,7 +114,7 @@ public class RangeLootTests
     [TestCase(-30f)]
     public void ThrowVelocityUsesConfiguredRange(float pitch)
     {
-        var item = ScriptableObject.CreateInstance(RuntimeType("SO.ThrowableItemSO"));
+        var item = ScriptableObject.CreateInstance(RuntimeType("SO.Item.ThrowableItemSO"));
         objects.Add(item);
         item.GetType().GetField("maxRange").SetValue(item, 32f);
         item.GetType().GetField("gravity").SetValue(item, 8f);
@@ -123,7 +123,7 @@ public class RangeLootTests
         Assert.That(Vector3.Distance(velocity, forward * 16), Is.LessThan(0.0001f));
         if (pitch != 45f) return;
         // 从竖直分量求回到出手高度的时刻，再用实际轨迹函数核对水平位移。
-        var launch = Activator.CreateInstance(RuntimeType("SO.ProjectileLaunchPack"));
+        var launch = Activator.CreateInstance(RuntimeType("SO.Platform.ProjectileLaunchPack"));
         launch.GetType().GetField("Velocity").SetValue(launch, velocity);
         launch.GetType().GetField("Gravity").SetValue(launch, 8f);
         var point = (Vector3)launch.GetType().GetMethod("Position").Invoke(launch, new object[] { velocity.y / 4f });
@@ -186,9 +186,9 @@ public class RangeLootTests
     [Test]
     public void PickupIgnoresObjectsWithoutPlayerIdentityAndKeepsTheSpawnLockOnExit()
     {
-        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("SO.PlayerStatsSO"));
-        ScriptableObject health = ScriptableObject.CreateInstance(RuntimeType("SO.VoidEventSO"));
-        ScriptableObject changed = ScriptableObject.CreateInstance(RuntimeType("SO.VoidEventSO"));
+        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("SO.Player.PlayerStatsSO"));
+        ScriptableObject health = ScriptableObject.CreateInstance(RuntimeType("SO.Common.VoidEventSO"));
+        ScriptableObject changed = ScriptableObject.CreateInstance(RuntimeType("SO.Common.VoidEventSO"));
         objects.Add(config); objects.Add(health); objects.Add(changed);
         GameObject service = NewObject("RangeStats");
         Component stats = service.AddComponent(RuntimeType("Character.Stats.StatsManager"));

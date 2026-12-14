@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Core.Scripts.Effects
+namespace Core.Scripts.SO.Effects
 {
     /// <summary>粒子播放请求与对象池配置共用的效果标识。</summary>
     public enum ParticleType { BarrelExplosion }

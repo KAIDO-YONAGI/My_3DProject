@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityScene = UnityEngine.SceneManagement.Scene;
 using Core.Scripts.VoxelPlatform;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Platform
 {
     /// <summary>向场景常驻的破坏管理器发布平台、跨客户端一致的平台 ID 与所属场景。</summary>
     [CreateAssetMenu(fileName = "PlatformRegisterEvent", menuName = "Events/Platform Register")]

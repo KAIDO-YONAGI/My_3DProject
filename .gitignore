@@ -67,3 +67,9 @@ scripts/push.sh
 /Assets/Plugins/AddressableAssetsData/
 /Assets/Plugins/EventPipelineGraph/
 /Assets/Plugins/EventPipelineGraph.meta
+
+# 音频规范化工具的缓存与临时文件
+/Tools/AudioTools/__pycache__/
+/Tools/AudioTools/temp/
+/Tools/AudioTools/backup/
+/Tools/AudioTools/probe/

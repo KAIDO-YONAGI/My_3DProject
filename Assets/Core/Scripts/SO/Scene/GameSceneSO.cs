@@ -5,7 +5,7 @@ using UnityEditor;
 #endif
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Scene
 {
     /// <summary>保存场景资源、场景类型与初始位置。</summary>
     [CreateAssetMenu(fileName = "GameSceneSO", menuName = "GameSceneSO/SceneSO", order = 0)]

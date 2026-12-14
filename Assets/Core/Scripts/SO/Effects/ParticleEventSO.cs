@@ -2,7 +2,7 @@ using System;
 using Core.Scripts.Effects;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Effects
 {
     /// <summary>在本机传递粒子请求，使命中表现与播放器生命周期相互独立。</summary>
     [CreateAssetMenu(menuName = "Events/Particle Event")]

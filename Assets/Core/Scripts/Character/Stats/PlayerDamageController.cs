@@ -1,5 +1,6 @@
 using Core.Scripts.Scene;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Common;
+using Core.Scripts.SO.Player;
 using Core.Scripts.UI;
 using UnityEngine;
 

@@ -30,10 +30,11 @@ public class AudioPlayerTests
         objects.Add(audioClip);
         ScriptableObject audioConfig = ScriptableObject.CreateInstance(RuntimeType("AudioConfigSO"));
         objects.Add(audioConfig);
-        audioType = Enum.Parse(RuntimeType("AudioType"), "Walk");
+        audioType = Enum.Parse(RuntimeType("AudioType"), "Hurt");
         object audioItem = Activator.CreateInstance(RuntimeType("AudioItem"));
         SetField(audioItem, "clip", audioClip);
         SetField(audioItem, "weight", 1f);
+        SetField(audioItem, "volume", 1f);
         Array items = Array.CreateInstance(RuntimeType("AudioItem"), 1);
         items.SetValue(audioItem, 0);
         object entry = Activator.CreateInstance(RuntimeType("SFXEntry"));
@@ -72,6 +73,20 @@ public class AudioPlayerTests
         Assert.That(audioPlayer.transform.position, Is.EqualTo(worldPosition).Using(Vector3Comparer));
         Assert.That(audioPlayer.GetComponent<AudioSource>().spatialBlend, Is.EqualTo(1f));
         Assert.That(audioPlayer.gameObject.activeSelf, Is.True);
+    }
+
+    [Test]
+    public void SpatialFalloffUsesArenaScaleFromManager()
+    {
+        SetField(audioManager, "prewarmAudioPlayerCount", 1);
+        SetField(audioManager, "sfxMinDistance", 5f);
+        SetField(audioManager, "sfxMaxDistance", 80f);
+        Invoke(audioManager, "Prewarm");
+
+        AudioSource source = GetAudioPlayer().GetComponent<AudioSource>();
+        Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear), "远距离音效按线性衰减。");
+        Assert.That(source.minDistance, Is.EqualTo(5f).Within(0.001f));
+        Assert.That(source.maxDistance, Is.EqualTo(80f).Within(0.001f));
     }
 
     [Test]
@@ -120,6 +135,75 @@ public class AudioPlayerTests
     }
 
     [Test]
+    public void BgmVolumeChangeAppliesToAudioSourceImmediately()
+    {
+        var sourceObject = new GameObject("BgmSourceForTest");
+        objects.Add(sourceObject);
+        AudioSource bgmSource = sourceObject.AddComponent<AudioSource>();
+        SetField(audioManager, "bgmSource", bgmSource);
+        SetField(audioManager, "bgmVolume", 0.25f);
+
+        Invoke(audioManager, "Update");
+
+        Assert.That(bgmSource.volume, Is.EqualTo(0.25f).Within(0.001f),
+            "运行中修改 BGM 音量直接同步到音源。");
+    }
+
+    [Test]
+    public void FullPoolRecyclesOldestSoundInsteadOfDroppingNewRequest()
+    {
+        SetField(audioManager, "maxAudioPlayerCount", 1);
+        SetField(audioManager, "prewarmAudioPlayerCount", 1);
+        Invoke(audioManager, "Prewarm");
+
+        // 模拟唯一的实例正在播放：移出空闲队列、保持启用、登记到播放顺序链表。
+        object available = Field(audioManager, "availableAudioPlayers");
+        var busy = (Component)available.GetType().GetMethod("Dequeue").Invoke(available, null);
+        busy.gameObject.SetActive(true);
+        object playing = Field(audioManager, "playingAudioPlayers");
+        playing.GetType().GetMethod("AddLast").Invoke(playing, new object[] { busy });
+        SetField(audioManager, "createdAudioPlayerCount", 1);
+
+        Play(Type.Missing);
+
+        Assert.That(busy.GetComponent<AudioSource>().clip, Is.Not.Null,
+            "池满时回收最早的声音继续播放，新请求不会被丢弃。");
+    }
+
+    [Test]
+    public void SfxVolumeMultipliesMasterAndLocalVolume()
+    {
+        SetField(audioManager, "sfxVolume", 0.5f);
+        SetFirstItemVolume(0.6f);
+
+        Play(Type.Missing);
+
+        AudioSource source = GetAudioPlayer().GetComponent<AudioSource>();
+        Assert.That(source.volume, Is.EqualTo(0.3f).Within(0.001f),
+            "音效实际音量 = 总音量 × 配置表局部音量。");
+    }
+
+    [Test]
+    public void BgmTargetVolumeMultipliesMasterAndLocalVolume()
+    {
+        AudioClip clip = CreateClip("BgmVolumeClip");
+        SetField(audioManager, "audioConfig", CreateBgmConfig("Gaming", clip, 0.6f));
+        SetField(audioManager, "bgmVolume", 0.5f);
+        SetField(audioManager, "currentBgmType", Enum.Parse(RuntimeType("BGMType"), "Gaming"));
+
+        var sourceObject = new GameObject("BgmTargetSource");
+        objects.Add(sourceObject);
+        AudioSource source = sourceObject.AddComponent<AudioSource>();
+        source.clip = clip;
+        SetField(audioManager, "bgmSource", source);
+
+        Invoke(audioManager, "Update");
+
+        Assert.That(source.volume, Is.EqualTo(0.3f).Within(0.001f),
+            "BGM 实际音量 = 总音量 × 配置表局部音量。");
+    }
+
+    [Test]
     public void PlaybackCompletionReturnsAudioPlayerToManagerPool()
     {
         Play(Vector3.one);
@@ -139,7 +223,7 @@ public class AudioPlayerTests
     {
         AudioClip first = CreateClip("SequenceFirst");
         AudioClip second = CreateClip("SequenceSecond");
-        SetField(audioManager, "audioConfig", CreateSequentialConfig("Walk", first, second));
+        SetField(audioManager, "audioConfig", CreateSequentialConfig("Hurt", first, second));
 
         Play(Type.Missing);
         Assert.That(CurrentClipName(), Is.EqualTo("SequenceFirst"));
@@ -214,6 +298,38 @@ public class AudioPlayerTests
         return clip;
     }
 
+    private void SetFirstItemVolume(float volume)
+    {
+        var config = (ScriptableObject)Field(audioManager, "audioConfig");
+        var entries = (Array)Field(config, "sfxEntries");
+        object entry = entries.GetValue(0);
+        var items = (Array)Field(entry, "items");
+        object item = items.GetValue(0);
+        SetField(item, "volume", volume);
+        items.SetValue(item, 0);
+    }
+
+    private ScriptableObject CreateBgmConfig(string typeName, AudioClip clip, float volume)
+    {
+        ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("AudioConfigSO"));
+        objects.Add(config);
+
+        object item = Activator.CreateInstance(RuntimeType("AudioItem"));
+        SetField(item, "clip", clip);
+        SetField(item, "weight", 1f);
+        SetField(item, "volume", volume);
+        Array items = Array.CreateInstance(RuntimeType("AudioItem"), 1);
+        items.SetValue(item, 0);
+
+        object entry = Activator.CreateInstance(RuntimeType("BGMEntry"));
+        SetField(entry, "type", Enum.Parse(RuntimeType("BGMType"), typeName));
+        SetField(entry, "items", items);
+        Array entries = Array.CreateInstance(RuntimeType("BGMEntry"), 1);
+        entries.SetValue(entry, 0);
+        SetField(config, "bgmEntries", entries);
+        return config;
+    }
+
     private ScriptableObject CreateSequentialConfig(string typeName, params AudioClip[] clips)
     {
         ScriptableObject config = ScriptableObject.CreateInstance(RuntimeType("AudioConfigSO"));
@@ -226,6 +342,7 @@ public class AudioPlayerTests
             object item = Activator.CreateInstance(RuntimeType("AudioItem"));
             SetField(item, "clip", clips[index]);
             SetField(item, "weight", 1f);
+            SetField(item, "volume", 1f);
             items.SetValue(item, index);
         }
 

@@ -1,5 +1,5 @@
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Scene;
 using UnityEngine;
 
 namespace Core.Scripts.UI

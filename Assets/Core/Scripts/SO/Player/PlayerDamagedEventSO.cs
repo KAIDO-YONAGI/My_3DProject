@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Player
 {
     /// <summary>
     /// 本地玩家受击广播：伤害源只上报伤害值，

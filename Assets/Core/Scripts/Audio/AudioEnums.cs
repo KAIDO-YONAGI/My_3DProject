@@ -4,22 +4,13 @@ namespace Core.Scripts.Audio
     public enum AudioType
     {
         None,
-        Walk,
-        IceBroken,
-        IceFreeze,
-        Hurt,
-        SpikeLaunch,
-        LoadScene,
-        Dead,
-        SpringBounce,
-        SpeedUp,
-        Land,
         Jump,
-        PickUp,
-        PressurePlate,
         Run,
+        Hurt,
+        PickUp,
         RockBroken,
-        BarrelExplosion
+        BarrelExplosion,
+        LoadScene
     }
 
     /// <summary>音效片段选取方式：Random 按权重随机，Sequential 按片段顺序循环。</summary>

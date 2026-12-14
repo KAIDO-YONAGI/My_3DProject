@@ -1,7 +1,7 @@
 using Core.Scripts.Common;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Item
 {
     /// <summary>投掷道具配置，提供出手偏移、弹道参数、破坏范围和表现资源。</summary>
     [CreateAssetMenu(menuName = "Data/Throwable Item")]

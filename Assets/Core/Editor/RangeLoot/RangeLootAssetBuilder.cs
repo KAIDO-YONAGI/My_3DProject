@@ -1,6 +1,6 @@
 using System.IO;
 using Core.Scripts.Gameplay.Inventory;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Item;
 using UnityEditor;
 using UnityEngine;
 

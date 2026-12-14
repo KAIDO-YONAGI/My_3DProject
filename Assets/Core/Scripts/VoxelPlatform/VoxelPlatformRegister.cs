@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityScene = UnityEngine.SceneManagement.Scene;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Platform;
 
 namespace Core.Scripts.VoxelPlatform
 {

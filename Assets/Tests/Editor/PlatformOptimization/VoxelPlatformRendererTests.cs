@@ -1015,11 +1015,11 @@ public class VoxelPlatformRendererTests
         statsObject.SetActive(false);
         serviceObjects.Add(statsObject);
         Component stats = statsObject.AddComponent(Type.GetType("Core.Scripts.Character.Stats.StatsManager, Assembly-CSharp"));
-        ScriptableObject statsConfig = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts.SO.PlayerStatsSO, Assembly-CSharp"));
+        ScriptableObject statsConfig = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts.SO.Player.PlayerStatsSO, Assembly-CSharp"));
         serviceObjects.Add(statsConfig);
         SetField(stats, "statsConfig", statsConfig);
-        SetField(stats, "healthChangedEvent", CreateEvent("VoidEventSO"));
-        SetField(stats, "statsChangedEvent", CreateEvent("VoidEventSO"));
+        SetField(stats, "healthChangedEvent", CreateEvent("SO.Common.VoidEventSO"));
+        SetField(stats, "statsChangedEvent", CreateEvent("SO.Common.VoidEventSO"));
         stats.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stats, null);
         stats.GetType().GetMethod("MultiplyAttackRange").Invoke(stats, new object[] { 3f });
         AddCubeWithFragments(Vector3.zero);
@@ -1036,9 +1036,9 @@ public class VoxelPlatformRendererTests
         attackObject.transform.forward = Vector3.down;
         SetField(attack, "playerRoot", attackObject.transform);
         SetField(attack, "aimSource", attackObject.transform);
-        SetField(attack, "gameStartEventSO", CreateEvent("VoidEventSO"));
-        SetField(attack, "retryEventSO", CreateEvent("VoidEventSO"));
-        ScriptableObject presentation = CreateEvent("DestructionEventSO");
+        SetField(attack, "gameStartEventSO", CreateEvent("SO.Common.VoidEventSO"));
+        SetField(attack, "retryEventSO", CreateEvent("SO.Common.VoidEventSO"));
+        ScriptableObject presentation = CreateEvent("SO.Platform.DestructionEventSO");
         SetField(attack, "destructionEventSO", presentation);
         var counter = new DestructionCounter();
         EventInfo presentationEvent = presentation.GetType().GetEvent("DestructionEvent");
@@ -1516,7 +1516,7 @@ public class VoxelPlatformRendererTests
             managerObject.SetActive(true);
             InitializeSingleton(manager);
 
-            registerEvent = CreateEvent("PlatformRegisterEventSO");
+            registerEvent = CreateEvent("SO.Platform.PlatformRegisterEventSO");
             var destructionObject = new GameObject("DestructionUnderTest");
             destructionObject.SetActive(false);
             serviceObjects.Add(destructionObject);
@@ -1546,7 +1546,7 @@ public class VoxelPlatformRendererTests
 
     private ScriptableObject CreateEvent(string name)
     {
-        var asset = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts.SO." + name + ", Assembly-CSharp"));
+        var asset = ScriptableObject.CreateInstance(Type.GetType("Core.Scripts." + name + ", Assembly-CSharp"));
         serviceObjects.Add(asset);
         return asset;
     }

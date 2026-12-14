@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Common;
 using Core.Scripts.VoxelPlatform.Destruction;
 using Mirror;
 using UnityEngine;

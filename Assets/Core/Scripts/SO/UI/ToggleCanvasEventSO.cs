@@ -2,7 +2,7 @@ using System;
 using Core.Scripts.Common;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.UI
 {
 // 创建后登记到 UIManager 的 toggleCanvasEvents 列表才能由 UIManager 主动开关；
 // 需要按键切换时，再把画布类型加入 inputBindings。

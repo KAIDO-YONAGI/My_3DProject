@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Scene
 {
     /// <summary>玩家出生位置广播：场景加载完成后由 SceneChanger 广播，玩家侧自行应用位置。</summary>
     [CreateAssetMenu(fileName = "PlayerSpawnEvent", menuName = "Events/PlayerSpawnEvent", order = 0)]

@@ -2,7 +2,7 @@ using System;
 using Core.Scripts.Common;
 using UnityEngine;
 
-namespace Core.Scripts.SO
+namespace Core.Scripts.SO.Platform
 {
     /// <summary>投掷者和观察者共用的飞行快照，编号在所属玩家的同步组件内解析。</summary>
     public struct ProjectileLaunchPack

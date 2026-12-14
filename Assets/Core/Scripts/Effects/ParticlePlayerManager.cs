@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Core.Scripts.Common;
-using Core.Scripts.SO;
+using Core.Scripts.SO.Effects;
 using UnityEngine;
 using UnityEngine.Pool;
 using UnityEngine.SceneManagement;

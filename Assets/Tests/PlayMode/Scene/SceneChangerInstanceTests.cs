@@ -42,7 +42,7 @@ public class SceneChangerInstanceTests
         root.SetActive(false);
         changer = root.AddComponent(RuntimeType("Scene.SceneChanger"));
         ((Behaviour)changer).enabled = false;
-        SetField("retryEventSO", CreateAsset("SO.VoidEventSO"));
+        SetField("retryEventSO", CreateAsset("SO.Common.VoidEventSO"));
         SetField("objectsToUnableWhileMenuOrReset", new UnityEngine.Object[0]);
         SetField("fadeDuration", 0f);
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -144,7 +144,7 @@ public class SceneChangerInstanceTests
 
     private ScriptableObject CreateSceneAsset(string sceneName)
     {
-        ScriptableObject asset = CreateAsset("SO.GameSceneSO");
+        ScriptableObject asset = CreateAsset("SO.Scene.GameSceneSO");
         asset.GetType().GetField("sceneName").SetValue(asset, sceneName);
         return asset;
     }
