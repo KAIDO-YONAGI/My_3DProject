@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "distributionName": "Y_MultipleAgentWorkflow",
-  "packageVersion": "development",
-  "skillVersion": "development",
-  "workflowTemplateVersion": "development",
+  "packageVersion": "1.1.0",
+  "skillVersion": "1.1.0",
+  "workflowTemplateVersion": "1.1.0",
   "workflowRootName": "Y_MultipleAgentWorkflow",
   "projectValidationMode": "None",
   "categories": [
@@ -16,23 +16,23 @@
     "Project"
   ],
   "installedAtUtc": "2026-09-20T17:33:37.3899306Z",
-  "updatedAtUtc": "2026-09-29T18:12:00Z",
+  "updatedAtUtc": "2026-12-14T12:45:54.7941937Z",
   "managedFiles": [
     {
       "path": "Workflow/Scripts/WorkingAgent.ps1",
-      "installedHash": "d5938657519980b3f856a7020ae2537a7c249e295cc359c7e48e20501cdc115f"
+      "installedHash": "16138077ff1f585fc300ca04010836f7c8d5166dd10521228e765ac453bd377c"
     },
     {
       "path": "Workflow/Scripts/Test-WorkingAgent.ps1",
-      "installedHash": "8a776fbd2a031a5ab3309a8d0a14941840e381f2e83ffddcbe6e838c5cf3768f"
+      "installedHash": "638fa3c2aea53c3d742549784df7ffe0d41564c6f0ba4d0b726c251d2a363ee8"
     },
     {
       "path": "Workflow/Templates/BusinessRouter.template.md",
-      "installedHash": "b18dc760305e151f005dc127ec276400a9152f51e2526edd91830192b45bbbc0"
+      "installedHash": "e49e35f7df84d4c66bdf246bc8d9248b305ff17956c87385c27a47117ee3174e"
     },
     {
       "path": "Workflow/Templates/DeveloperLog.template.md",
-      "installedHash": "69ad56b8242fa96facc56ffe3f313d7a5c695c7baee6d84c720597f77592f7f5"
+      "installedHash": "988d11696856ece0b51ed89289b95db7067a0fc02978a336a06dacba97d00e68"
     },
     {
       "path": "WorkingAgent/.gitignore",
