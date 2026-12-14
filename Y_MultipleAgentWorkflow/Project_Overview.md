@@ -63,7 +63,8 @@ InitialScene
 - `Assets/Core/Scripts/VoxelPlatform/`：平台注册、平台运行状态、烘焙、碰撞、破坏、碎块与渲染。
 - `Assets/Core/Scripts/UI/`：画布管理器、焦点栈与按钮。
 - `Assets/Core/Scripts/Audio/`：音频配置资产类型、播放器对象池与触发器。
-- `Assets/Core/Scripts/Gameplay/`：准心攻击、传送、死亡触发、漂浮标牌与物品栏。
+- `Assets/Core/Scripts/Effects/` 管理粒子配置、命中触发与播放器对象池。
+- `Assets/Core/Scripts/Gameplay/` 管理准心攻击、投掷、传送、死亡触发、漂浮标牌与快捷栏。
 - `Assets/Core/Scripts/SO/`：场景、事件通道、物品、战绩与平台注册的 ScriptableObject 类型。
 - `Assets/Core/Scripts/Common/`：单例基类与通用枚举。
 - `Assets/Plugins/Mirror/`：Mirror 96.11.2 与 KCP 源码。
@@ -88,9 +89,10 @@ Assets/Core/Scripts/
 │  ├─ StateMachine/        HierarchicalState、HierarchicalStateMachine
 │  └─ Stats/               StatsManager、HealthController、PlayerStatsModel
 ├─ Common/                 YSingleton、CommonEnums
+├─ Effects/                ParticleConfigSO、ParticlePlayer、ParticlePlayerManager、ParticleTriggerManager
 ├─ Gameplay/               Teleport、FloatingSignboard、DeathTrigger
-│  ├─ Interactions/        Attack
-│  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、Loot、LootBase、AttackRangeLoot、LootPresentation
+│  ├─ Interactions/        Attack、BarrelFlight
+│  └─ Inventory/           InventoryManager、InventorySlot、InventorySlotState、InventoryCanvasView、ItemTooltip、Loot、ThrowableLoot、LootPresentation
 ├─ Networking/
 │  ├─ Connection/            AutoStartClient、NetworkSpawnManager
 │  ├─ Sync/                  CharacterIdSync、CharacterMotionSync、NetworkAudioPlayer、DestructionSync、AttackSync
@@ -113,7 +115,8 @@ Assets/Core/Scripts/
 | 模块 | 实际代码或资源边界 | 当前职责 |
 |---|---|---|
 | `Character` | `Assets/Core/Scripts/Character/`、`Assets/Core/Scripts/Camera/`、`Assets/Core/Input/`、角色 Prefab | 输入、移动、重力、动画、本地视角和骨骼表现 |
-| `Gameplay` | `Assets/Core/Scripts/Gameplay/` | 准心攻击的输入读取、拒绝状态与破坏提交 |
+| `Gameplay` | `Assets/Core/Scripts/Gameplay/` | 快捷栏、道具拾取与使用、准心攻击、投掷轨迹和命中结算 |
+| `Effects` | `Assets/Core/Scripts/Effects/` | 命中粒子请求与播放器复用 |
 | `Multiplayer` | `Assets/Core/Scripts/Networking/`、Mirror 组件、服务器构建 | 自动连接、玩家身份、角色编号、表现装配、同步协议和专用服务器 |
 | `Scene` | `Assets/Core/Scenes/`、`Assets/Core/SO/`、`Assets/Core/Scripts/Scene/`、`Assets/Core/Scripts/VoxelPlatform/` | 场景引导、常驻层、玩法层、加载链路、表现模式切换和体素平台 |
 | `Project` | `ProjectSettings/`、`Packages/`、Prefab、Addressables 配置 | Unity 配置、包依赖、资产布局、组件序列化和构建产物 |

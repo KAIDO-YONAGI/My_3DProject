@@ -4,6 +4,17 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：命中音效本地播放与音频事件来源
+
+- `Sync_Protocol.md` 的「音频事件」补充：`BarrelExplosion`、`RockBroken` 与 `PickUp` 由各自客户端就地播放，不进入 `NetworkAudioPlayer`；起跳、跑步与受伤请求由本地玩家的 `CharacterAudioEmitter` 发布并沿用既有转发链路。网络线格式未变。
+- 维护计数保持 `2/5`。本条只同步文档，音频转发策略的代码归 Project 域。
+
+## 2026-12-14：投掷快照与命中同步
+
+- `Assets/Core/Scripts/Networking/Sync/DestructionSync.cs` 按身份和编号重播飞行，使用 `Assets/Core/Scripts/SO/DestructionEventSO.cs` 中的命中载荷发布表现。
+- Unity PlayMode 任务 `a54f397cbdb944c9a0222795b3d7bb8d` 中的 `RemoteFlightIgnoresTriggersAndUsesPacketEvenWithoutPlatform` 覆盖远端碰撞禁用、平台缺失和重复消息。
+- 维护计数：`1/5 → 2/5`。
+
 ## 2026-12-10：脚底示踪组件迁入玩法模块
 
 - `EnemyFootTracker` 与箭头子对象 `EnemyFootArrow` 从 `NetworkPlayer.prefab` 根节点移入内嵌的 `NetworkGamePlayModule.prefab`；网络根保持 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync`、`PlayerSpawnPointReceiver` 共 8 个组件。依据：`Assets/Core/Prefabs/NetworkPlayer.prefab:10`、`Assets/Core/Prefabs/NetworkGamePlayModule.prefab:89`。

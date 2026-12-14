@@ -2,8 +2,8 @@
 
 文档 ID：`BUS-CHARACTER`
 状态：`Active`
-维护计数：`3/5`
-最后更新：`2026-12-12`
+维护计数：`0/5`
+最后更新：`2026-12-14`
 
 ## 维护规则
 
@@ -22,6 +22,7 @@
 | 准心攻击、相机射线与方块破坏交互 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Interactions/`、`Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab` 与 `Assets/Core/Scripts/VoxelPlatform/Destruction/` |
 | 攻击与相机组件的实例归属、输入生命周期与状态延续 | `Character_Guide.md`、`../Architecture/Composition/Composition_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Interactions/` 与 `Assets/Core/Scripts/Camera/` |
 | 玩家生命值、伤害、死亡与数值配置 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Character/Stats/`、`Assets/Core/SO/Stats/PlayerStats.asset` 与 `Assets/Core/SO/Events/PlayerDamagedEvent.asset` |
+| 起跳、跑步、受伤音效发布与本地玩法模块发声 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs` 与 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab` |
 | 攻击范围倍率、乘算与加算拾取物 | `Character_Guide.md`、`../Project/Project_Guide.md`，并读取 `Assets/Core/Scripts/Gameplay/Inventory/` 与 `Assets/Core/Scripts/Character/Stats/` |
 | 相机组件、轨道状态、世界姿态、最终候选避让与转向积分 | `Character_Guide.md`，并读取 `Assets/Core/Scripts/Camera/` 与相机回归测试 |
 | 本地攻击距离、命中层与破坏半径配置 | `Character_Guide.md`、`../Scene/Scene_Guide.md`，并读取 `Assets/Core/Scenes/PersistentScene.unity` 的 `VoxelPlatformDestruction` |
@@ -46,6 +47,7 @@
 - `Assets/Core/Scripts/Character/Movement/States/`
 - `Assets/Core/Scripts/Character/StateMachine/`
 - `Assets/Core/Scripts/Character/Stats/`
+- `Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs`
 - `Assets/Core/Scripts/Gameplay/Interactions/`
 - `Assets/Core/Scripts/VoxelPlatform/Destruction/`
 - `Assets/Core/Scripts/UI/GameOverCanvas.cs`

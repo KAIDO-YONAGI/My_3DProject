@@ -6,6 +6,10 @@
 
 跨知识域结构变更和根索引维护记录在此；业务证据记录到对应知识域的 `DeveloperLog.md`。
 
+## 2026-12-14：快捷栏、投掷与表现模块索引
+
+- `Project_Overview.md` 的模块地图列出 `Gameplay/Inventory`、`Gameplay/Interactions` 与 `Effects` 的职责。业务验证分别见 Project、Character、Scene 和 Multiplayer 开发记录。
+
 ## 2026-12-10：新增 Gameplay 代码目录与同步类改名
 
 - 新增 `Assets/Core/Scripts/Gameplay/`，`Interactions/` 下放 `Attack`，该组件从 `Assets/Core/Scripts/Character/` 迁出，`Character/Interactions/` 目录删除。

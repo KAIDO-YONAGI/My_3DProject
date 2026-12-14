@@ -39,7 +39,7 @@ UDP Datagram
   → CharacterIdSync 角色编号
   → CharacterMotionSync 运动快照
   → NetworkAudioPlayer 音频事件
-  → DestructionSync 破坏事件
+  → DestructionSync 投掷发射与命中事件
 ```
 
 ## 传输层
@@ -100,7 +100,7 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 ### 音频事件
 
-反馈不作为持续状态同步。其他模块通过 `FeedbackEventSO.RequestAudio` 发布 `AudioRequest`，载荷包含 `AudioType` 和可选 `WorldPosition`。`AudioPlayerManager` 统一订阅请求，先本地播放；联网且存在本地玩家时，再将请求交给本地 `NetworkAudioPlayer`：
+其他模块通过 `FeedbackEventSO.RequestAudio` 发布 `AudioRequest`，载荷包含 `AudioType` 和可选 `WorldPosition`。命中消息驱动的音效（`BarrelExplosion` 与 `RockBroken`）由各端就地播放；拾取音效 `PickUp` 属于客户端本地反馈。三者都不进入 `NetworkAudioPlayer`。普通音效请求由 `AudioPlayerManager` 本地播放后交给本地 `NetworkAudioPlayer`：
 
 ```text
 本地输入
@@ -115,24 +115,30 @@ Host 和远端客户端通过同一个 `CommandSetCharacter` 入口提交角色�
 
 `AudioPlayerManager` 是音频事件的唯一订阅者，网络组件不持有事件资产或订阅生命周期。`NetworkAudioPlayer` 只允许本地拥有者在客户端 Ready 后发送 Command；远端 ClientRpc 保持拥有者排除，避免本地即时播放重复。无世界坐标的请求远端仍按 2D 音效播放。
 
+起跳、跑步与受伤请求由本地玩家的 `CharacterAudioEmitter` 发布，沿用上述转发链路；跑步片段由各客户端按 `AudioConfig` 的顺序模式循环选取。拾取成功由 `InventoryManager` 按掉落物位置请求 `PickUp`，只在本机播放。
+
 ### 破坏事件
 
-本地玩家的 `AttackRangeMultiplier` 由 `StatsManager` 管理，范围拾取物按乘法或加法修改当前倍率。`Attack` 在本地结算前将基础水平破坏半径乘以倍率，实际半径写入 `AttackRequestPack.Radius`，远端按这个世界半径复算。
+`StatsManager` 在道具使用时更新 `AttackRangeMultiplier`。普通攻击的半径在射线结算时计算，油桶的半径在投出时固定。两者都将含倍率的世界水平半径写入 `AttackRequestPack.Radius`。
 
-`Attack` 在本地执行 `DestroyFromAim` 并取得有效命中点、有效命中方块位置键与正平台 ID 后，经 `AttackSync` 提交 `CommandAttack` 网络请求。网络请求与表现事件共用 `AttackRequestPack`，字段包括攻击类型、相对目标平台根节点的真实命中点、相对目标平台根节点的命中方块位置键、伤害值、世界水平半径和平台 ID。位置键是烘焙数据里的整数，客户端与服务器看到的是同一个标识；平台 ID 来自 `VoxelPlatformDestruction` 的运行时登记表，两端取值必须一致，远端按 ID 确定平台，把位置键换算成世界中心后结算，真实命中点留给表现。`DestructionEventSO` 仍是表现通知管线，载荷复用该请求包，供粒子和音效订阅者使用。
+`DestructionSync` 位于 `NetworkPlayer` 的 `NetworkGamePlayModule`。`AttackSync` 使用本地玩家身份在客户端 Ready 时提交命令。两个消息共用 Mirror 默认可靠有序通道，服务器转发的 ClientRpc 均排除拥有者。
+
+| 消息 | 路径 | 载荷 |
+|---|---|---|
+| `ProjectileLaunchPack` | `CommandLaunch` → `RpcLaunch` | `Id`、`AttackType`、`Origin`、`Velocity`、`Gravity`、`RollSpeed`、`Lifetime`、`LaunchTime` |
+| `AttackRequestPack` | `CommandAttack` → `RpcRequestAttack` | `AttackType`、`ProjectileId`、`WorldHitPoint`、`HasPlatform`、`PlatformId`、`PlatformLocalPosition`、`PlatformLocalBlockKey`、`Radius`、`Damage` |
+
+`Explosion` 表示普通准心攻击，平台命中时直接结算。`BarrelExplosion` 表示油桶。投掷端在发射时同步轨迹，首次实体接触时同步命中。观察端用网络时间与 `LaunchTime` 的差值计算位置和横滚，禁用本地碰撞。双方飞行超时均直接回收。
 
 ```text
-本地攻击
-  → 本地 VoxelPlatformDestruction.RequiredInstance 按射线命中立即结算
-  → 本地 Attack 经 AttackSync 提交 CommandAttack
-  → 本地 Attack 在回路末尾发布 DestructionEventSO
-  → 服务器
-  → RpcRequestAttack(includeOwner = false)
-  → 远端按平台 ID、命中方块位置键与世界半径结算
-  → 远端结算有效时发布 DestructionEventSO
+投出 → CommandLaunch → 服务器 → RpcLaunch → 观察端创建飞行实例
+命中 → 本地结算并发布 DestructionEventSO
+     → CommandAttack → 服务器 → RpcRequestAttack
+     → 观察端按玩家身份和编号去重、结束飞行、按需复算平台
+     → DestructionEventSO → 各端音效池与粒子池
 ```
 
-`DestructionSync` 位于 `NetworkPlayer` 根节点下的 `NetworkGamePlayModule` 子对象，网络身份由根节点提供。`AttackSync` 只在网络已连接、组件属于本地玩家且客户端 Ready 时调用 `CommandAttack`。RPC 排除拥有者，避免本地即时结算重复；RPC 接收端先按请求的平台 ID、命中方块位置键与世界半径完成破坏，结算结果有有效中心时才将同一 `AttackRequestPack` 发布到 `DestructionEventSO`。该 SO 是表现通知管线，不承担网络请求路由。
+每个 `DestructionSync` 以本玩家的 `Id` 和 `ProjectileId` 关联两类消息，记录最近 256 个油桶命中编号。`HasPlatform` 为真时按平台登记 ID、局部整数方块键和世界半径复算破坏。普通攻击在复算有效时发布表现。油桶命中独立使用 `WorldHitPoint` 播放一次爆炸，包括方块消失、飞行实例已回收和非平台实体接触的情况。
 
 ## 兼容性规则
 

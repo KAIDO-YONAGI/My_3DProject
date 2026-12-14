@@ -4,6 +4,19 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：起跳、跑步与受伤音效
+
+- 新增 `Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs`，挂在 `Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab`。组件读取 `PlayerCharacterController.CurrentMotion` 的相邻两帧，在 `Rising` 边沿请求 `AudioType.Jump`，在 `Run`/`Sprint` 期间按间隔请求 `AudioType.Run`，并订阅 `PlayerDamagedEventSO` 请求 `AudioType.Hurt`。依据：`Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs:57`、`:79`、`:89`、`:109`；`Assets/Core/Prefabs/Characters/LocalGamePlayModule.prefab:76`。
+- 请求经 `FeedbackEventSO` 交给 `AudioPlayerManager` 的对象池播放，联机时沿用 `NetworkAudioPlayer` 的 Command 与 ClientRpc 转发。依据：`Assets/Core/Scripts/Character/Presentation/CharacterAudioEmitter.cs:115`、`Assets/Core/Scripts/Audio/AudioPlayerManager.cs:126`。
+- 验证：Unity 2022.3.62f3 于 18:18 重新编译 `Assembly-CSharp` 与 `Core.EditorTests`，`Editor.log` 无 `error CS`；新增 `AudioEventRoutingTests`、`CharacterAudioEmitterTests` 编译通过，未在 Test Runner 执行。csc 按 `Assembly-CSharp.rsp` 与 `Core.EditorTests.rsp` 编译到临时目录，退出码均为 `0`。
+- 维护计数：`4/5 → 5/5`。达到阈值后复核角色链路、运动状态、输入、相机、准星交互与验证覆盖章节，除音频条目按当前实现更新外结论为 `reviewed-no-change`，计数重置为 `0/5`。
+
+## 2026-12-14：快捷键与投掷输入
+
+- `Assets/Core/Input/PlayerControls.inputactions` 提供三个槽位动作，`Assets/Core/Scripts/Gameplay/Interactions/Attack.cs` 统一处理本地输入与预览。
+- Unity PlayMode 任务 `a54f397cbdb944c9a0222795b3d7bb8d` 通过 20 项，`NumberKeysSelectAndThrowWithoutCrosshairAttack` 覆盖数字键、投掷互斥和半径快照。
+- 维护计数：`3/5 → 4/5`。
+
 ## 2026-12-12：仰视升高起点默认取观察焦点
 
 - `ThirdPersonCamera.lookUpBase01` 默认取观察焦点：平视时镜头停在焦点高度、视线穿过焦点，角色头顶落在画面中心；仰视时从焦点升到碰撞体顶部，俯视时在焦点上按轨道抬高。依据：`Assets/Core/Scripts/Camera/ThirdPersonCamera.cs:51`。

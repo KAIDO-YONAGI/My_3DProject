@@ -4,6 +4,12 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：常驻快捷栏、粒子池与平台接触
+
+- Unity 场景查询确认 `PersistentScene` 中的 `HotbarCanvas` 持有三个槽位，音效和粒子订阅同一命中事件。`VoxelArena` 的三个油桶和四个倍率样本均引用道具配置与 `LootEvent`。
+- `Assets/Tests/PlayMode/Camera/AttackServiceBehaviourTests.cs` 的 `FlightPublishesOnceAtPlatformSurface` 和 `WallImpactHasNoPlatform` 通过，覆盖平台上下表面、侧面及非平台实体。
+- 维护计数：`4/5 → 5/5`。对照常驻场景、玩法场景和 `VoxelPlatformDestruction.DestroyFromContact` 复核 `Scene_Guide.md` 的快捷栏、表现和接触结算，计数归零为 `0/5`。
+
 ## 2026-12-10：VoxelArena 范围拾取物
 
 - `VoxelArena` 的 `AttackRangeLoot` 根节点包含乘算与加算拾取物样本，实例引用 `Assets/Core/Prefabs/Inventory/AttackRange/` 的 Prefab。模型、触发器与效果参数由 Prefab 提供。依据：`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 的 `PlaceArenaSamples`。

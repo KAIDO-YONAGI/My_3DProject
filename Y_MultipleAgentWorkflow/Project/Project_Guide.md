@@ -84,8 +84,9 @@
 - `Assets/Plugins/` 收纳 `Mirror/`、`ParrelSync/`、`TextMesh Pro/`、`AddressableAssetsData/`、`DynamicBone/`、`Toon/`、`XLua/` 与 `x86_64/`。Mirror 的脚本模板位于 `Assets/Plugins/Mirror/MirrorScriptTemplates/`。
 - 自写代码包括 `Assets/Plugins/Toon/` 的三渲二着色器、调参说明与 `ToonEditor/` 下的管线与材质迁移工具。
 - 场景与 UI 框架代码按功能域并入 `Assets/Core/Scripts/`：场景加载链路位于 `Scene/`，画布管理器与焦点栈位于 `UI/`，事件通道与场景数据类型位于 `SO/`，音频位于 `Audio/`，单例基类与通用枚举位于 `Common/`。
-- 物品栏与道具模块位于 `Assets/Core/Scripts/Gameplay/Inventory/`：`InventoryManager` 维护快捷栏槽位、堆叠、拾取、丢弃与使用；`LootBase` 统一处理本地玩家过滤、触发拾取、生成锁定与回收，`Loot` 继承该基类并通过 `LootEventSO` 事件资产把拾取请求交给物品栏；`InventoryCanvasView` 与 `InventorySlot` 负责槽位显示与左键使用、右键丢弃。道具与槽位配置资产为 `Assets/Core/SO/Inventory/BarrelItemSO.asset`（油桶，图标为 `Assets/Core/UI/Icons/BarrelIcon.png`，堆叠上限 5）与 `InventoryConfig.asset`（快捷栏 3 格），拾取事件资产为 `Assets/Core/SO/Events/LootEvent.asset`；快捷栏内容变化由 `Assets/Core/SO/Events/InventoryChangedEvent.asset`（`VoidEventSO`）通知 `InventoryCanvasView` 刷新；掉落物的道具与数量在预制体实例上配置。拾取只响应本地玩家，掉落物生成到当前玩法场景，道具效果结算到 `StatsManager`。
-- 物品栏资产位于 `Assets/Core/Prefabs/GamePlay/Inventory/`：`InventorySlot.prefab` 为快捷栏槽位，快捷栏画布内嵌在常驻场景的 `HUD` 下，不单独保存为预制件。槽位显示为空底占位：根 Image 为白色描边，内部 `Background` 为灰色半透明填充，物品无图标时不显示图标块。TMP 字体资产位于 `Assets/Core/UI/Fonts/`，`AmountFont` 的图集包含堆叠数量显示用的数字字形。
+- `Assets/Core/Scripts/Gameplay/Inventory/` 中的 `Loot` 负责生成锁定、本地玩家过滤、拾取和回收。`InventoryManager` 从 `Assets/Core/SO/Inventory/InventoryInitConfig.asset` 初始化快捷栏，收到 `LootEventSO` 请求后优先补齐同类堆叠，再填空槽，余量留在场景。`InventoryChangedEvent.asset` 通知视图刷新。
+- `InventorySlot.prefab` 左上显示键号，右下显示堆叠数量，选中时显示红框。键盘数字键与槽位左键共用 `UseSlot`，右键丢弃。`InventoryCanvasView` 按悬停延迟显示 `ItemTooltip`，详情与使用入口按 `ItemSO.attributes` 的顺序筛选有效属性。即时道具经 `StatsManager` 结算，持续时间控制生命上限、速度和伤害增益的还原。
+- `ThrowableLoot` 继承 `Loot`，油桶引用 `BarrelItem.asset`。`ThrowableItemSO` 提供最大同高射程、重力、出手偏移、纵轴转速、基础半径、寿命、模型、轨迹材质和攻击类型。选中时显示轨迹，投出成功时消耗一个，取消瞄准保留数量。飞行和命中见 `../Character/Character_Guide.md` 的准心交互章节。
 - 掉落物预制体分为通用预制体与专用预制体：`Assets/Core/Prefabs/GamePlay/Inventory/Loot.prefab` 为通用掉落物，根节点挂 `Loot` 组件、kinematic 刚体与 isTrigger CapsuleCollider，子物体 `Sprite` 在生成时显示道具图标，`InventoryManager` 的 `lootPrefab` 引用它；`BarrelLoot.prefab` 为油桶专用掉落物，在同一根结构上装配油桶模型（`ExplosiveBarrel` 材质）并配置油桶道具与数量。常驻场景 `PersistentScene` 的 `Managers` 下挂 `InventoryManager`，`HUD` 下挂内嵌的快捷栏画布 `HotbarCanvas`，`VoxelArena` 出生点附近放置 3 个 `BarrelLoot` 实例。
 - 分层状态机框架位于 `Assets/Core/Scripts/Character/StateMachine/`，带运行时程序集 `Core.FrameWork.StateMachine`，纯 C#、不依赖 `UnityEngine`，`autoReferenced: true`。它是工程内唯一的运行时自建程序集：预定义程序集 `Assembly-CSharp` 自动引用它，业务代码可直接引用其中的类型；测试程序集必须在自己配置的 `references` 中显式列出，`Core.EditorTests` 已加入该引用。
 - 程序集定义文件不能引用预定义程序集 `Assembly-CSharp`，`Assets/Tests/Editor/` 下多数测试因此通过 `Type.GetType("..., Assembly-CSharp")` 反射访问运行时代码。运行时代码需要被测试直接引用与继承时，把它从 `Assembly-CSharp` 移入自带 asmdef 的程序集。
@@ -96,9 +97,9 @@
 - 全局音频由 `Assets/Core/Scripts/Audio/` 的 `AudioPlayerManager`、`AudioPlayer` 与 `AudioConfigSO` 组成，配置资产位于 `Assets/Core/SO/Audio/`，音效与背景音乐素材位于 `Assets/Materials/SFX/`。
 - 测试程序集位于 `Assets/Tests/`：`Editor/` 为 `Core.EditorTests`，`PlayMode/Camera/` 为 `Core.Camera.PlayModeTests`，`PlayMode/Networking/` 为 `Core.Networking.PlayModeTests`，`PlayMode/Scene/` 为 `Core.Scene.PlayModeTests`。移动或重命名测试脚本时必须连同 `.meta` 一起移动。
 
-范围拾取物位于 `Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/`，包含乘算和加算两组立体字 Prefab。`AttackRangeLoot` 继承 `LootBase`，接触时通过 `StatsManager` 修改本机玩家当前范围倍率并回收。每个 Prefab 保存运算与数值、运动学刚体、球形触发器和模型引用，`LootPresentation` 使字面朝向本地相机并轻微浮动。生成锁定到期后，处于触发器内的玩家可以拾取。
+`Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/` 保存乘算和加算两组立体字。各预制体的 `Loot` 引用 `Assets/Core/SO/Inventory/AttackRange/` 中的独立 `ItemSO`。`LootPresentation` 使字面朝向本地相机并轻微浮动。使用道具时按 `RangeMultiply` 或 `RangeAdd` 修改本机玩家当前范围倍率。
 
-Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/Core/Models/RangeLoot/`，材质位于 `Assets/Core/Materials/RangeLoot/`。`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 装配范围拾取物、网络玩家脚底箭头与场景样本，并导出 `Tools/RangeLoot/preview.png` 模型预览。`NetworkPlayer` 内嵌 `NetworkGamePlayModule` 上的 `EnemyFootTracker` 以红色三角形标记高于本机玩家的远程角色脚底，显示条件由本地相机视口与双方高度决定，材质使用 `Assets/Core/Shaders/EnemyTrackingArrow.shader`。
+Blender 源文件与生成脚本位于 `Tools/RangeLoot/`，FBX 位于 `Assets/Core/Models/RangeLoot/`，材质位于 `Assets/Core/Materials/RangeLoot/`。菜单 `Tools/Inventory/Build Range Loot` 调用 `RangeLootAssetBuilder.Build`，读取 `Tools/RangeLoot/models.json`，从现有预制体渲染透明图标，写入道具属性并绑定拾取事件。`NetworkPlayer` 内嵌 `NetworkGamePlayModule` 上的 `EnemyFootTracker` 以红色三角形标记高于本机玩家的远程角色脚底，显示条件由本地相机视口与双方高度决定，材质使用 `Assets/Core/Shaders/EnemyTrackingArrow.shader`。
 
 ## 经典石材与不规则预切资源
 
@@ -166,7 +167,7 @@ Prefab 烘焙读取已保存的配对编辑用资源，输出运行用资源并�
 
 `ArenaStartTrigger` 是触发器驱动的开局入口：挂在带触发器碰撞体的物体上，玩家进入触发器时累计区内玩家数，达到 `NetworkManager.singleton.numPlayers` 时广播开局事件，随后放开平台刚体、开启围栏，并把标记碰撞体交给 `DestroyInRegions` 同步完成破坏。`regions` 留空时用子物体上的碰撞体，`collisionDuration` 传给区域结算，`oneShot` 打开时区域破坏只结算一次。触发器要与静态平台产生物理事件，触发器自身或进入它的物体上需要有 Rigidbody。
 
-触发器在 `OnTriggerEnter` 内先广播 `gameStartEventSO`，再调用 `Fire()`，订阅方在平台状态改变前收到通知；字段留空时只做区域结算。`Assets/Core/Scenes/VoxelArena.unity` 的 `GameStartTrigger` 引用 `Assets/Core/SO/Events/GameStartEventSO.asset`。
+触发器在 `OnTriggerEnter` 内先广播 `gameStartEventSO`，再调用 `SetInitPlatform()` 结算区域破坏，订阅方在平台状态改变前收到通知；字段留空时只做区域结算。`Assets/Core/Scenes/VoxelArena.unity` 的 `GameStartTrigger` 引用 `Assets/Core/SO/Events/GameStartEvent.asset`。
 
 破坏从纯碎块 Prefab 取得碎块实例：实例按来源 Prefab 分池，池空时实例化扩容，按 Cube 容器变换放置后启用 `Fragments`；恢复方块、寿命结束与平台清理都归还实例，平台停用销毁整池。碎块保留封闭网格、独立渲染器与凸 MeshCollider。碎块实例整体位于碎块层，层名由常驻层的 `VoxelPlatformManager` 提供，破坏检测按解析出的层掩码排除这些碰撞体；工程里没有该层时碎块保持原有层。碎块表现脚本挂在碎块 Prefab 的 `Fragments` 节点，通过 `OnEnable` 接管已就位的碎块，负责刚体分组、受力和寿命；指定 `collisionDuration` 时碎块生成即有碰撞并在到期后关闭，未指定时按 `escapeTime` 先关闭再恢复；寿命结束通过平台绑定的回收入口交还实例，复用时按首次记录复位预切片姿态与刚体状态。组件停用时清理临时网格并销毁碎块池，再次启用时恢复烘焙状态。源对象编辑流程通过 `Rebuild()` 收集完整方块，运行时状态通过 `RefreshChangedBlocks()` 刷新显示状态与变换；运行用平台的 `Rebuild()` 复用烘焙数据。
 
@@ -188,7 +189,7 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 ## 爆炸特效与音效导入
 
-`Assets/Core/Prefabs/GamePlay/Effects/Explosion.prefab` 是独立的一次性表现 Prefab。在爆炸位置实例化时，根节点的 Particle System 播放朝向相机的逐帧动画，AudioSource 同时播放空间音效。粒子系统的持续时间覆盖音效尾音，播放结束后销毁根对象。播放和距离设置以 Prefab 的 Inspector 为准。
+`ParticleTriggerManager` 和 `AudioTriggerManager` 订阅 `DestructionEventSO`。粒子只对 `BarrelExplosion` 按 `WorldHitPoint` 请求爆炸表现；音频对 `BarrelExplosion` 请求爆炸音效，对普通攻击的 `Explosion` 请求岩石碎裂音效。`ParticleEventSO` 将请求交给 `ParticlePlayerManager`，它按 `Assets/Core/SO/ParticleConfig.asset` 分类型预热和扩容。`ParticlePlayer` 等全部子粒子播放结束后归还实例。空间音效独立归还音频池。场景卸载时两个池分别清理活动的爆炸实例。
 
 | 资产 | 位置 | 职责 |
 |---|---|---|
@@ -200,22 +201,24 @@ Blender 启用 `BlenderMCP` 与 `Cell Fracture`，交互使用 `Industry_Compati
 
 1. 在 Blender 中打开 `Explosion.blend`，通过相机和时间轴确认开头、峰值与尾帧。导入同类素材时，将透明 PNG 载入 Image Texture，根据图集网格校对从左到右、从上到下的帧顺序。将图集打包进 `.blend`，通过 `File > External Data > Unpack Resources` 导出原分辨率 PNG，并放入 `Assets/Materials/Particles/<效果名>/`。
 2. 在 Unity 的 Texture Import Settings 中保留输入 Alpha，将 Max Size 设为图集原尺寸，并在预览里检查实际导入尺寸。复制项目的透明 URP 粒子材质，将 Base Map 指向图集。在 Particle System 的 Texture Sheet Animation 中配置网格，按源帧顺序取样，通过 Frame over Time 略过开头空帧并限制在尾帧内。
-3. 将音源转换为单声道 PCM WAV，保留源采样率并放入 `Assets/Materials/SFX/<效果名>/`。在 Prefab 的根节点配置 3D AudioSource 与单次粒子发射。两者在实例启用时播放，粒子系统的 Stop Action 设为 Destroy，持续时间覆盖音效长度。
-4. 将装配后的 Prefab 保存到 `Assets/Core/Prefabs/GamePlay/Effects/`。在预览场景实例化，检查首帧、峰值和尾帧的透明渲染，核对音频引用，并确认实体在音效结束后回收。
+3. 将音源转换为单声道 PCM WAV，保留源采样率并放入 `Assets/Materials/SFX/<效果名>/`，按 `AudioType` 登记到 `AudioConfig.asset`。
+4. 将单次发射的粒子预制体保存到 `Assets/Core/Prefabs/GamePlay/Effects/` 并登记到 `ParticleConfig.asset`。`Explosion.prefab` 关闭自动播放和自动销毁，由播放器控制生命周期。
 
 ## 音效播放与回收
 
 `AudioPlayerManager.PlaySfx(AudioType audioType, Vector3? worldPosition = null)` 从 `AudioConfigSO` 选取片段，再交给 `AudioPlayer` 播放。省略坐标时使用 2D 音效；传入世界坐标时将音源放到该位置，使用 3D 音效。传入角色的 `transform.position` 表示调用时的角色位置。
 
+`SFXEntry.playbackMode` 决定同类型多片段的选取方式：`Random` 按权重随机取一条，`Sequential` 按 `items` 数组顺序循环并忽略权重。`AudioPlayerManager` 按 `AudioType` 维护顺序游标，`Run` 使用顺序模式。
+
 每个 `AudioPlayer` 管理一个带 `AudioSource` 的场景 GameObject，预热与按需创建的对象统一位于 `AudioPlayerManager` 节点下。每次播放都重新设置位置与 `spatialBlend`，同一实例可以交替承载 2D 与 3D 音效。播放结束或主动停止时，管理器停用对象并将其归还空闲队列；重复停止保持每个实例只入队一次。背景音乐使用管理器上的独立循环音源。
 
 `FeedbackEventSO` 是跨模块的音效请求入口，`AudioRequest` 携带音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅并负责本地播放；联网时再将请求交给本地玩家的 `NetworkAudioPlayer`，由其通过 Command 和排除拥有者的 ClientRpc 转发给其他观察者。省略坐标的请求在所有客户端都按 2D 音效播放。
 
-音效请求事件资产为 `Assets/Core/SO/Events/FeedbackEventSO.asset`，常驻场景将其配置在 `AudioPlayerManager`。`Assets/Core/SO/Events/DestructionEventSO.asset` 是攻击结算后的表现通知，由 `Attack` 在本地结算后及 `DestructionSync` 在远端 RPC 结算后发布，载荷包括攻击类型、世界位置和水平半径，供粒子与音效订阅者使用；`Attack` 以 `NetworkClient.localPlayer` 为键缓存 `DestructionSync` 并直接调用 `CommandAttack`。链路见 `../Multiplayer/Sync_Protocol.md` 的「破坏事件」一节。
+`Assets/Core/SO/Events/FeedbackEvent.asset` 和 `DestructionEvent.asset` 分别传递音效请求与命中通知。油桶命中由 `BarrelFlight` 和 `DestructionSync` 分别在投掷端和观察端发布。`AudioTriggerManager` 订阅命中通知并按攻击类型映射音效：普通攻击的破坏请求 `AudioType.RockBroken`，油桶爆炸请求 `AudioType.BarrelExplosion`，位置都取自命中包的世界命中点。`InventoryManager` 在实际拾取到物品后按掉落物位置请求 `AudioType.PickUp`。命中音效与拾取音效都只在本机播放，不进入网络音频转发。链路见 `../Multiplayer/Sync_Protocol.md` 的「音频事件」与「破坏事件」章节。
 
 岩石碎裂音效位于 `Assets/Materials/SFX/岩石碎裂/`，为单声道 PCM 片段，按 `AudioType.RockBroken` 登记在 `AudioConfigSO`。素材选用 OpenGameArt 上 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
 
-`Assets/Tests/Editor/AudioPlayerTests.cs` 覆盖世界原点、带位移与旋转的管理器下的世界坐标、不同位置间复用、3D 切回 2D、重复停止与播放结束回收。
+`Assets/Tests/Editor/AudioPlayerTests.cs` 覆盖世界原点、带位移与旋转的管理器下的世界坐标、不同位置间复用、3D 切回 2D、重复停止、播放结束回收、顺序选取与真实配置的跑步片段循环。`AudioEventRoutingTests` 覆盖命中与拾取音效的本地播放及攻击类型映射，`CharacterAudioEmitterTests` 覆盖音效组件接线与起跳边沿判定。
 
 ## Addressables
 

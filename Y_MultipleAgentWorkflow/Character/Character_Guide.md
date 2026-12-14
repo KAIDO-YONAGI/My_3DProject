@@ -42,7 +42,8 @@ CharacterInputReader（PlayerControls.inputactions）
 ```
 
 - `CharacterInputReader` 是唯一输入入口，按需创建并启用 `PlayerControls`。
-- `AudioTriggerManager` 复用 `CharacterInputReader` 读取测试音效输入，在组件停用时释放输入资源。
+- `AudioTriggerManager` 复用 `CharacterInputReader` 读取测试音效输入，并订阅命中通知按攻击类型请求油桶爆炸与岩石碎裂音效；组件停用时释放输入资源。
+- `CharacterAudioEmitter` 挂在本地玩法模块上，读取 `PlayerCharacterController.CurrentMotion` 的相邻两帧：进入 `Rising` 时请求起跳音效，`Run`/`Sprint` 期间按间隔请求跑步音效，订阅 `PlayerDamagedEventSO` 请求受伤音效。请求经 `FeedbackEventSO` 交给 `AudioPlayerManager` 的对象池播放，联机时再由本地玩家转发给其他观察者。
 - `Attack` 保留序列化引用、公开接口与 Unity 回调，组件自身持有 `CharacterInputReader`、`AttackSync` 与攻击拒绝状态，在回调内完成事件订阅与退订、输入读取、射线提交与表现事件发布。
 - `PlayerCharacterController` 读取输入并组织移动和表现更新。
 - `CharacterInput` 保存当前帧的移动、疾跑和跳跃输入。
@@ -151,6 +152,10 @@ CharacterInputReader（PlayerControls.inputactions）
 - `Assets/Plugins/Mirror/` 中的示例与部分组件使用旧输入 API，均不在构建场景引用内。
 
 ## 准心交互
+
+`CharacterInputReader.PressedSlot` 将 `Hotbar1`、`Hotbar2`、`Hotbar3` 映射为槽位下标。`Attack.Update` 先处理本地玩家的槽位输入。选中投掷物后再次按同一键取消，切换槽位时处理目标道具。释放光标后可以操作槽位，点击场景重新锁定光标。重试、角色失效和场景卸载时清除选择。
+
+开局后，`Attack.LateUpdate` 从本机镜头方向生成轨迹。初速大小为最大同高射程与重力加速度乘积的平方根。预览和 `BarrelFlight` 共用 `ProjectileLaunchPack.Position` 与逐物理步胶囊扫掠。锁定光标时，选中油桶的左键只执行投掷，投出时固定范围倍率。模型按累计时间绕自身纵轴旋转。运动学触发器补充扫掠检测，忽略投掷者和触发区。首次实体接触按世界坐标发布 `BarrelExplosion`，平台接触同时结算方块破坏，飞行超时直接回收。
 
 `Attack` 位于独立的 `LocalGamePlayModule.prefab`。联机时组装链路只为本地拥有者实例化该模块，并把 `Attack` 绑定到玩家根和本地视觉输入相机，远程角色不装配；单机角色的模块随 `CharacterRig` 嵌在完整角色 Prefab 内，由模块在启动时按视觉层相机自行绑定。`Attack.Update` 先通过 `AttackSync.IsLocalCharacter()` 排除远程角色，再检查攻击拒绝状态、`AttackPressed` 与光标锁定；按住 `Alt` 或按 `Escape` 释放光标后，左键留给 UI。公开方法 `AttackFromCrosshair()` 同步完成本地破坏并返回 `AttackResult`，网络发送与表现事件由输入流程处理。
 

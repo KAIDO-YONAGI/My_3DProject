@@ -30,17 +30,17 @@
 - `EnemyFootTracker`：挂在 `NetworkPlayer` 根节点下的 `NetworkGamePlayModule` 上，网络身份与角色碰撞体从玩家根解析；本地玩家位于远程角色下方且目标脚底处于相机视口内时显示红色三角形。箭头尖端以角色碰撞体底部为锚点，朝向本地相机，保持屏幕尺寸，并通过专用材质穿过平台显示。角色高度与视口条件由各客户端本地计算。
 - `CharacterIdSync`：同步 `characterId`，通过 `CommandSetCharacter` 接收本地玩家启动时上报的本机默认编号和本地拥有者提交的角色选择。
 - `CharacterMotionSync`：同步运动表现快照（状态编号、局部方向、动画权重），拥有者上行、服务器校验并转发、远程客户端据此驱动动画。线格式与约束见 `Sync_Protocol.md` 的「运动表现」一节。
-- `NetworkAudioPlayer`：接收 `AudioPlayerManager` 转交的本地音效请求，仅由本地拥有者通过 Command 上行音效类型和可选位置，服务器经 ClientRpc 转发给观察者，拥有者由 `includeOwner = false` 排除。
-- `DestructionSync`：接收本地攻击经 `AttackSync` 提交的 `CommandAttack`，请求携带攻击类型、真实命中点、命中方块位置键、伤害、世界水平半径与平台 ID；服务器通过 `RpcRequestAttack` 通知其他观察者按平台 ID 与位置键结算，远端结算有效时发布 `DestructionEventSO` 表现通知。
+- `NetworkAudioPlayer`：接收 `AudioPlayerManager` 转交的本地音效请求，仅由本地拥有者通过 Command 上行音效类型和可选位置，服务器经 ClientRpc 转发给观察者，拥有者由 `includeOwner = false` 排除。`BarrelExplosion`、`RockBroken` 与 `PickUp` 属于本地专用音效，不经过该组件转发。
+- `DestructionSync` 接收 `AttackSync` 提交的 `CommandLaunch` 和 `CommandAttack`。服务器通过 `RpcLaunch` 和 `RpcRequestAttack` 通知其他观察者。每个玩家的同步组件按投掷编号关联飞行实例和命中消息。
 - `NetworkPlayer.prefab`：根节点承载 `Transform`、`NetworkIdentity`、`NetworkTransformReliable`、`CharacterController`、`PlayerCharacterController`、`CharacterIdSync`、`CharacterMotionSync` 与 `PlayerSpawnPointReceiver`；根节点下嵌套 `Assets/Core/Prefabs/Characters/NetworkGamePlayModule.prefab`，承载 `NetworkAudioPlayer`、`DestructionSync` 与 `EnemyFootTracker`，脚底箭头 `EnemyFootArrow` 是该模块的子对象；`Attack` 所在的 `LocalGamePlayModule.prefab` 由组装链路只为本地拥有者装配。
 - `PersistentScene` 的 `Managers/NetworkManager` 节点：承载 Mirror `NetworkManager`、`NetworkManagerHUD`、`KcpTransport` 和 `AutoStartClient`。
 - `NetworkStartPosition`：玩法场景 `MultiplayerSampleScene` 中的两个网络出生点。
 
 项目网络脚本位于 `Assets/Core/Scripts/Networking/`：`Connection/` 放自动连接，`Sync/` 放角色编号、运动、音频与破坏请求同步，`CharacterPresentation/` 放角色表现装配。
 
-`FeedbackEventSO` 是跨模块的音效请求入口，载荷为 `AudioRequest`，包含音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅该事件并负责本地播放；联网且存在本地玩家时，再把请求交给该玩家网络根下 `NetworkGamePlayModule` 上的 `NetworkAudioPlayer`。网络组件只校验本地拥有者与客户端 Ready 状态，随后通过 Command 和 ClientRpc 向其他观察者转发。
+`FeedbackEventSO` 是跨模块的音效请求入口，资产为 `Assets/Core/SO/Events/FeedbackEvent.asset`，载荷 `AudioRequest` 包含音效类型和可选世界坐标。`AudioPlayerManager` 统一订阅该事件并负责本地播放；联网且存在本地玩家、且音效类型不属于本地专用集合时，再把请求交给该玩家网络根下 `NetworkGamePlayModule` 上的 `NetworkAudioPlayer`。网络组件只校验本地拥有者与客户端 Ready 状态，随后通过 Command 和 ClientRpc 向其他观察者转发。
 
-`Attack` 在组件内持有一份 `AttackSync`。桥接器缓存玩家根的 `NetworkIdentity`，按 `NetworkClient.localPlayer` 缓存玩家层级内的 `DestructionSync`，在已连接、组件属于本地玩家且客户端 Ready 时提交 `CommandAttack`。本地射线破坏结算成功后，`Attack` 直接提交 `AttackRequestPack`，并在本地攻击回路末尾将同一个载荷发布到 `DestructionEventSO`。`PlatformLocalPosition` 是射线真实命中点的平台局部坐标，`PlatformLocalBlockKey` 是命中方块的位置键（整数），`Radius` 为世界单位的水平半径。服务器通过 `RpcRequestAttack(includeOwner = false)` 让远端观察者按平台 ID 与位置键重建世界破坏中心并结算，随后发布同一载荷供表现订阅者使用；拥有者不接收 RPC，因此本地表现只触发一次。
+`AttackSync` 按本地玩家身份缓存 `DestructionSync`，仅在客户端 Ready 且拥有该组件时提交请求。普通攻击由 `Attack` 在平台命中后提交。油桶由投掷者判定接触，观察端按网络时间重播飞行和横滚，在收到命中消息时结束飞行。所有观察端均按平台编号和方块键复算平台破坏，按 `WorldHitPoint` 播放油桶爆炸。油桶表现独立于复算结果，音效在本机播放。字段与去重机制见 `Sync_Protocol.md` 的破坏事件章节。
 
 ## 连接与玩家生成
 

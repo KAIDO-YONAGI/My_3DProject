@@ -4,6 +4,22 @@
 
 按项目约定记录带日期的任务事实、验证证据与维护计数，现行结论同步到对应 Guide。了解现状优先读取 Guide；需要任务历史时，只定位并读取最近一天或两天的相关条目，禁止整份日志载入上下文。只有任务需要追溯历史时才按日期、标题或关键词定向读取更早条目。读取范围不改变存储保留，删除具体历史条目须经用户明确确认。纯文档维护不增加业务计数。
 
+## 2026-12-14：音频顺序播放与攻击破坏音效
+
+- `AudioConfigSO` 增加 `SFXPlaybackMode` 与带顺序序号的 `GetSFXClip`：`Sequential` 按 `items` 顺序循环，`Random` 保持权重随机；`AudioPlayerManager` 按音效类型维护顺序游标。依据：`Assets/Core/Scripts/Audio/AudioEnums.cs:26`、`Assets/Core/Scripts/Audio/AudioConfigSO.cs:48`、`Assets/Core/Scripts/Audio/AudioPlayerManager.cs:180`。
+- `AudioConfig.asset` 的 `Run` 条目改为顺序模式。依据：`Assets/Core/SO/Audio/AudioConfig.asset:78`。
+- `AudioTriggerManager` 订阅命中通知并按攻击类型映射音效：`AttackType.Explosion → AudioType.RockBroken`，`AttackType.BarrelExplosion → AudioType.BarrelExplosion`。两类音效在 `AudioPlayerManager` 中跳过网络转发，由各端命中表现就地播放。依据：`Assets/Core/Scripts/Audio/AudioTriggerManager.cs:39`、`:51`、`Assets/Core/Scripts/Audio/AudioPlayerManager.cs:132`、`:139`。
+- `InventoryManager` 在拾取请求至少放入一个物品后，按掉落物世界位置请求 `AudioType.PickUp`；`PickUp` 与命中音效同样只在本机播放。常驻场景已为该组件接上 `FeedbackEventSO`。依据：`Assets/Core/Scripts/Gameplay/Inventory/InventoryManager.cs:167`、`:175`、`Assets/Core/Scenes/PersistentScene.unity:3874`。
+- `Assets/Tests/PlayMode/Camera/RangeLootBehaviourTests.cs` 与 `AttackServiceBehaviourTests.cs` 在装配 `InventoryManager` 时补上 `feedbackEvent` 注入。
+- 验证：csc 按 `Assembly-CSharp`、`Core.EditorTests` 与 `Core.Camera.PlayModeTests` 的 rsp 编译到临时目录，退出码均为 `0`；Unity 2022.3.62f3 重新编译通过，`Editor.log` 无 `error CS`。未在 Test Runner 执行测试。
+- 维护计数：`1/5 → 2/5`。
+
+## 2026-12-14：快捷栏道具与爆炸表现
+
+- `Assets/Core/Scripts/Gameplay/Inventory/InventoryManager.cs` 按配置入栏和使用，`Assets/Core/Editor/RangeLoot/RangeLootAssetBuilder.cs` 管理范围道具和图标。`ParticlePlayerManager` 与 `AudioPlayerManager` 独立回收爆炸表现。
+- Unity EditMode 任务 `ceb593442a3e44c8a6385b643e34fcd3` 通过 21 项，覆盖 20 个范围预制体、详情、轨迹与音频。PlayMode 用例 `ParticlePoolReusesInstancesAfterSceneCleanup` 覆盖粒子扩容与回收。
+- 维护计数：`0/5 → 1/5`。
+
 ## 2026-12-14：岩石碎裂音效导入与登记
 
 - 音效位于 `Assets/Materials/SFX/岩石碎裂/岩石碎裂.wav`，为 48 kHz 单声道 16 位 PCM。素材选用 OpenGameArt 的 `bfh1_rock_breaking_01.ogg`，来自 rubberduck 的 [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)，许可为 CC0 1.0。
