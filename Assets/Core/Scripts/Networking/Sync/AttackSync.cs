@@ -26,6 +26,20 @@ namespace Core.Scripts.Networking.Sync
         /// <summary>按本地玩家身份刷新网络组件缓存，并在联机 Ready 后提交攻击命令。</summary>
         public void SubmitNetworkAttack(AttackRequestPack request)
         {
+            if (Ready()) _destructionSync.CommandAttack(request);
+        }
+
+        /// <summary>通过本地玩家的网络组件发送投掷起始状态。</summary>
+        /// <param name="launch">包含投掷编号和网络发射时间的轨迹快照。</param>
+        public void SubmitLaunch(ProjectileLaunchPack launch)
+        {
+            if (Ready()) _destructionSync.CommandLaunch(launch);
+        }
+
+        /// <summary>根据当前玩家身份刷新发射和命中共用的同步组件缓存。</summary>
+        /// <returns>客户端就绪且拥有同步组件时为真。</returns>
+        private bool Ready()
+        {
             NetworkIdentity localPlayer = NetworkClient.localPlayer;
             if (!NetworkClient.isConnected || localPlayer == null)
             {
@@ -40,10 +54,8 @@ namespace Core.Scripts.Networking.Sync
                     cachedLocalPlayer = localPlayer;
                     _destructionSync = localPlayer.GetComponentInChildren<DestructionSync>(true);
                 }
-
-                if (_destructionSync != null && _destructionSync.isLocalPlayer && NetworkClient.ready)
-                    _destructionSync.CommandAttack(request);
             }
+            return _destructionSync != null && _destructionSync.isLocalPlayer && NetworkClient.ready;
         }
     }
 }

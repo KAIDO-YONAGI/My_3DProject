@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcc1639e1765432c9475f688c7da2657, type: 3}
+  m_Name: RangeMultiply_03
+  m_EditorClassIdentifier: 
+  itemName: "\u8303\u56F4\u500D\u7387 x1.3"
+  itemDescription: "\u6269\u5927\u653B\u51FB\u548C\u6CB9\u6876\u7206\u70B8\u7684\u6C34\u5E73\u7834\u574F\u8303\u56F4\u3002"
+  icon: {fileID: 21300000, guid: 5c3094b24090c3642975f163cbabfd69, type: 3}
+  stackableSize: 5
+  attributes:
+  - type: 6
+    value: 1.3

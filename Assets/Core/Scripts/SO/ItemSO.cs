@@ -1,7 +1,25 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Core.Scripts.SO
 {
+    /// <summary>道具效果的序列化类型，顺序对应详情面板中的属性名称。</summary>
+    public enum ItemAttributeType
+    {
+        Health, MaxHealth, Speed, Damage, Duration, RangeAdd, RangeMultiply
+    }
+
+    /// <summary>记录一次属性运算，列表中的位置决定其执行顺序。</summary>
+    [System.Serializable]
+    public struct ItemAttribute
+    {
+        public ItemAttributeType type;
+        public float value;
+
+        /// <summary>仅正数生效，乘数为一时范围保持不变。</summary>
+        public bool Effective => value > 0 && (type != ItemAttributeType.RangeMultiply || value != 1);
+    }
+
     /// <summary>
     /// 道具定义资产：名称、图标、堆叠上限与使用效果。
     /// 运行期资产只读，快捷栏槽位保存对资产本身的引用。
@@ -24,19 +42,7 @@ namespace Core.Scripts.SO
         public int stackableSize = 1;
 
         [Header("使用效果")]
-        [Tooltip("使用后增加的当前生命；0 表示无此效果。")]
-        public int currentHealth;
-
-        [Tooltip("使用后增加的生命上限；0 表示无此效果。")]
-        public int maxHealth;
-
-        [Tooltip("使用后增加的移动速度；0 表示无此效果。")]
-        public float speed;
-
-        [Tooltip("使用后增加的攻击伤害；0 表示无此效果。")]
-        public int damage;
-
-        [Tooltip("大于 0 时，本次使用带来的生命上限、移动速度与攻击伤害变化在持续时间结束后还原；小于等于 0 表示永久生效。")]
-        public float duration;
+        [Tooltip("按顺序结算。持续时间作用于生命上限、移动速度和攻击伤害。")]
+        public List<ItemAttribute> attributes = new();
     }
 }

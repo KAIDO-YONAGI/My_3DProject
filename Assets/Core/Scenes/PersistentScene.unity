@@ -1688,6 +1688,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   feedbackEvent: {fileID: 11400000, guid: eb537b2f9071f244fb09d086d5cecdcb, type: 2}
+  destructionEvent: {fileID: 11400000, guid: a38fca01d65d4f42a7bfb4469e6cf7cb, type: 2}
 --- !u!1 &939602276
 GameObject:
   m_ObjectHideFlags: 0
@@ -2030,6 +2031,67 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   button: {fileID: 1179169158}
   retryEventSO: {fileID: 11400000, guid: f223c4c8c8ff5932b9f5cf4000d886da, type: 2}
+--- !u!1 &1281924753
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1281924754}
+  - component: {fileID: 1281924756}
+  - component: {fileID: 1281924755}
+  m_Layer: 0
+  m_Name: ParticleManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1281924754
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281924753}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2114000002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1281924755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281924753}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcf2b7afbc2ac244aa4b01886c2291f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  destructionEvent: {fileID: 11400000, guid: a38fca01d65d4f42a7bfb4469e6cf7cb, type: 2}
+  particleEvent: {fileID: 11400000, guid: 049c301fc06404d40bed2f7e11c9619f, type: 2}
+--- !u!114 &1281924756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281924753}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e5d7161a7430f24f9dbccf8a449f910, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  config: {fileID: 11400000, guid: b20419596e194284f9e2394c5eb87b06, type: 2}
+  particleEvent: {fileID: 11400000, guid: 049c301fc06404d40bed2f7e11c9619f, type: 2}
 --- !u!1 &1508053545
 GameObject:
   m_ObjectHideFlags: 0
@@ -3281,6 +3343,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 932460573}
+  - {fileID: 1281924754}
   m_Father: {fileID: 1545904442}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2114000003
@@ -3690,6 +3753,7 @@ MonoBehaviour:
   - {fileID: 7299999999567743191}
   - {fileID: 7300000000288411900}
   inventoryChangedEvent: {fileID: 11400000, guid: 97c6a94b83d8452fa7f91f774866e588, type: 2}
+  hoverDelay: 0.5
 --- !u!224 &7067235939237619303
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3807,6 +3871,7 @@ MonoBehaviour:
   lootEvent: {fileID: 11400000, guid: a9554358d7654a9381260e950b35d5fd, type: 2}
   dropHeight: 0.5
   inventoryChangedEvent: {fileID: 11400000, guid: 97c6a94b83d8452fa7f91f774866e588, type: 2}
+  feedbackEvent: {fileID: 11400000, guid: eb537b2f9071f244fb09d086d5cecdcb, type: 2}
 --- !u!114 &7300000000288411900 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6443514742528085800, guid: 1f48cb83fb6cda94d8c6960b89ac8c77, type: 3}

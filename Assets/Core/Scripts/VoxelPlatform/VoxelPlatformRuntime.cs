@@ -144,8 +144,16 @@ namespace Core.Scripts.VoxelPlatform
 
         /// <summary>由命中 Collider 找到对应 chunk，并解析命中方块的位置键。</summary>
         public bool TryGetBlockPosition(RaycastHit hit, out Vector3Int positionKey)
+            => TryGetContactBlock(hit.collider, hit.point, out positionKey);
+
+        /// <summary>从分块碰撞体和表面位置反查方块，供射线与触发器共用。</summary>
+        /// <param name="collider">目标平台的分块碰撞体。</param>
+        /// <param name="point">世界空间接触点。</param>
+        /// <param name="positionKey">找到的方块局部整数键。</param>
+        /// <returns>接触点能定位到有效方块时为真。</returns>
+        public bool TryGetContactBlock(Collider collider, Vector3 point, out Vector3Int positionKey)
         {
-            if (!meshes.Collisions.TryGetChunk(hit.collider, out Vector3Int chunk) ||
+            if (!meshes.Collisions.TryGetChunk(collider, out Vector3Int chunk) ||
                 !blocks.TryGetChunkBlocks(chunk, out List<VoxelPlatformBlock> candidates))
             {
                 positionKey = default;
@@ -155,7 +163,7 @@ namespace Core.Scripts.VoxelPlatform
             positionKey = default;
 
             // 命中点先换到平台局部空间，后续比较都在同一套坐标里进行。
-            Vector3 platformPoint = Resources.PlatformRoot.InverseTransformPoint(hit.point);
+            Vector3 platformPoint = Resources.PlatformRoot.InverseTransformPoint(point);
             VoxelPlatformBlock result = null;
             // 命中点可能压在相邻方块的公共边界上，取包围盒距离最小的那个。
             float closestDistance = float.MaxValue;

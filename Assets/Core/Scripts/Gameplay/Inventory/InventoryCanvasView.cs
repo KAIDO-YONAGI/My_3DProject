@@ -14,6 +14,11 @@ namespace Core.Scripts.Gameplay.Inventory
         [SerializeField] private VoidEventSO inventoryChangedEvent;
 
         private bool subscribed;
+        [SerializeField, Min(0f)] private float hoverDelay = 0.5f;
+        private InventorySlot hovered;
+        private ItemSO hoveredItem;
+        private float showAt;
+        private ItemTooltip tooltip;
 
         private void Awake()
         {
@@ -33,7 +38,7 @@ namespace Core.Scripts.Gameplay.Inventory
         {
             InventoryManager manager = InventoryManager.RequiredInstance;
             for (int index = 0; index < slots.Length; index++)
-                slots[index].ConfigureSlot(index);
+                slots[index].ConfigureSlot(index, this);
 
             Debug.Assert(manager.HotbarCount == slots.Length,
                 $"快捷栏槽位数量不一致：管理器 {manager.HotbarCount} 个，控件 {slots.Length} 个。", this);
@@ -64,8 +69,47 @@ namespace Core.Scripts.Gameplay.Inventory
             for (int index = 0; index < slots.Length; index++)
             {
                 InventorySlotState slot = manager.GetSlot(index);
-                slots[index].RestoreState(slot.item, slot.quantity);
+                slots[index].RestoreState(slot.item, slot.quantity, index == manager.SelectedSlot);
             }
+        }
+
+        /// <summary>切换悬停目标并重新计算详情显示时间。</summary>
+        /// <param name="slot">指针进入的槽位。</param>
+        /// <param name="item">该槽位当前显示的道具。</param>
+        public void BeginHover(InventorySlot slot, ItemSO item)
+        {
+            EndHover(hovered);
+            hovered = slot;
+            hoveredItem = item;
+            // 界面等待时间独立于游戏暂停和慢动作。
+            showAt = Time.unscaledTime + hoverDelay;
+        }
+
+        /// <summary>关闭对应槽位的详情，忽略其他槽位迟到的移出事件。</summary>
+        /// <param name="slot">移出指针或内容变化的槽位。</param>
+        public void EndHover(InventorySlot slot)
+        {
+            if (hovered != slot) return;
+            hovered = null;
+            hoveredItem = null;
+            tooltip?.Hide();
+        }
+
+        /// <summary>隐藏快捷栏时清除悬停计时和面板。</summary>
+        private void OnDisable() => EndHover(hovered);
+
+        /// <summary>在槽位刷新后检查悬停时长和光标状态，按需显示详情。</summary>
+        private void LateUpdate()
+        {
+            if (!hovered) return;
+            if (Cursor.lockState == CursorLockMode.Locked || !hovered.isActiveAndEnabled)
+            {
+                EndHover(hovered);
+                return;
+            }
+            if (Time.unscaledTime < showAt) return;
+            tooltip ??= new ItemTooltip((RectTransform)transform);
+            tooltip.Show((RectTransform)hovered.transform, hoveredItem);
         }
     }
 }

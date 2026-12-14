@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b4f9a01b855404429095b3f967f9b69, type: 3}
+  m_Name: BarrelItem
+  m_EditorClassIdentifier: 
+  itemName: "\u6CB9\u6876"
+  itemDescription: "\u63A5\u89E6\u5B9E\u4F53\u8868\u9762\u65F6\u7206\u70B8\uFF0C\u7834\u574F\u547D\u4E2D\u5E73\u53F0\u4E0A\u7684\u65B9\u5757\u3002"
+  icon: {fileID: 21300000, guid: 323b1544740f46319f0b1b19e5458dc1, type: 3}
+  stackableSize: 5
+  attributes: []
+  maxRange: 18
+  gravity: 18
+  launchOffset: {x: 0.35, y: 1.4, z: 0.6}
+  rollSpeed: 540
+  explosionRadius: 1.5
+  lifetime: 6
+  projectilePrefab: {fileID: 1913262373681592407, guid: cabdfc429d22afe4d94f242e792d0701, type: 3}
+  trajectoryMaterial: {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  attackType: 1

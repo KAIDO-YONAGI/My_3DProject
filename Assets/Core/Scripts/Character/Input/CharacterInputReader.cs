@@ -68,6 +68,11 @@ namespace Core.Scripts.Character.Input
         public bool TestPressed => Controls.Player.Test.WasPressedThisFrame();
         public bool AttackPressed => Controls.Player.Attack.WasPressedThisFrame();
 
+        /// <summary>本帧按下的首个快捷栏下标，同时按键时按键号优先，无输入时为 -1。</summary>
+        public int PressedSlot => Controls.Player.Hotbar1.WasPressedThisFrame() ? 0 :
+            Controls.Player.Hotbar2.WasPressedThisFrame() ? 1 :
+            Controls.Player.Hotbar3.WasPressedThisFrame() ? 2 : -1;
+
         /// <summary>
         /// 释放输入资源。必须调用：生成的包装类在终结时会断言动作表仍处于启用状态。
         /// </summary>

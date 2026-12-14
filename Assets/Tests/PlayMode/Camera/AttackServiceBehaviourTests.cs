@@ -232,6 +232,7 @@ public class AttackServiceBehaviourTests
         Component replacementIdentity = replacement.AddComponent(MirrorType("NetworkIdentity"));
         Component replacementDestruction = replacement.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"));
         SetField(replacementDestruction, "destructionEvent", presentation);
+        SetField(replacementDestruction, "barrel", CreateBarrel());
         replacement.SetActive(true);
         MethodInfo replacePlayer = server.GetMethod("ReplacePlayerForConnection", new[]
         {
@@ -348,6 +349,7 @@ public class AttackServiceBehaviourTests
         Component identity = player.AddComponent(MirrorType("NetworkIdentity"));
         Component networkDestruction = player.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"));
         SetField(networkDestruction, "destructionEvent", presentation);
+        SetField(networkDestruction, "barrel", CreateBarrel());
         player.SetActive(true);
         Invoke(attack, "Bind", player.transform, player.transform);
         object connection = StaticProperty(server, "localConnection");
@@ -357,6 +359,178 @@ public class AttackServiceBehaviourTests
         });
         Assert.That((bool)addPlayer.Invoke(null, new[] { connection, player }), Is.True);
         return identity;
+    }
+
+    /// <summary>创建独立油桶模板，避免测试依赖玩法场景的资源装配。</summary>
+    /// <returns>含运动学刚体和胶囊触发器引用的投掷配置。</returns>
+    private ScriptableObject CreateBarrel()
+    {
+        var item = CreateEvent("ThrowableItemSO");
+        var root = CreateObject("TestBarrel");
+        // 模板保留激活状态以便克隆，将其移出测试区域以免参与接触。
+        root.transform.position = Vector3.one * 20000;
+        var shape = root.AddComponent<CapsuleCollider>();
+        shape.isTrigger = true;
+        shape.radius = 0.32f;
+        shape.height = 1f;
+        var body = root.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+        root.SetActive(true);
+        SetField(item, "projectilePrefab", shape);
+        return item;
+    }
+
+    /// <summary>模拟三个数字键及左键，检查投掷消耗、范围快照和普通攻击互斥。</summary>
+    [Test]
+    public void NumberKeysSelectAndThrowWithoutCrosshairAttack()
+    {
+        var item = CreateBarrel();
+        var config = CreateEvent("InventoryConfigSO");
+        var slots = Array.CreateInstance(RuntimeType("Core.Scripts.Gameplay.Inventory.InventorySlotState"), 3);
+        SetField(config, "hotbarSlots", slots);
+        var lootEvent = CreateEvent("LootEventSO");
+        var template = CreateObject("Drop").AddComponent(RuntimeType("Core.Scripts.Gameplay.Inventory.Loot"));
+        SetField(template, "lootEvent", lootEvent);
+        var root = CreateObject("Hotbar");
+        var inventory = root.AddComponent(RuntimeType("Core.Scripts.Gameplay.Inventory.InventoryManager"));
+        SetField(inventory, "inventoryConfig", config);
+        SetField(inventory, "lootEvent", lootEvent);
+        SetField(inventory, "inventoryChangedEvent", CreateEvent("VoidEventSO"));
+        SetField(inventory, "feedbackEvent", CreateEvent("FeedbackEventSO"));
+        SetField(inventory, "lootPrefab", template);
+        root.SetActive(true);
+        Invoke(inventory, "AddItem", item, 3);
+        // 临时数值模板中生命上限为零，需要先建立存活角色才能读取快捷键。
+        var stats = UnityEngine.Object.FindObjectOfType(RuntimeType("Core.Scripts.Character.Stats.StatsManager"));
+        Invoke(stats, "UpdateMaxHealth", 10);
+        Invoke(stats, "UpdateHealth", 10);
+        Invoke(gameStart, "OnEventRaised");
+        Cursor.lockState = CursorLockMode.Locked;
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        try
+        {
+            // 首次更新创建动作表，并记录光标锁定状态，后续输入走正常的玩家入口。
+            Invoke(attack, "Update");
+            var keys = new[] { Key.Digit1, Key.Digit2, Key.Digit3 };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys[i]));
+                InputSystem.Update();
+                Invoke(attack, "Update");
+                Assert.AreEqual(i, inventory.GetType().GetProperty("SelectedSlot").GetValue(inventory));
+            }
+            Invoke(stats, "MultiplyAttackRange", 2f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left, true));
+            InputSystem.Update();
+            Invoke(attack, "Update");
+            var flight = (Component)UnityEngine.Object.FindObjectOfType(RuntimeType("Core.Scripts.Gameplay.Interactions.BarrelFlight"));
+            Assert.IsNotNull(flight);
+            objects.Add(flight.gameObject);
+            Invoke(stats, "MultiplyAttackRange", 2f);
+            Assert.AreEqual(3f, Field(flight, "radius"));
+            Assert.AreEqual(0, Field(Invoke(inventory, "GetSlot", 2), "quantity"));
+            Assert.AreEqual(-1, inventory.GetType().GetProperty("SelectedSlot").GetValue(inventory));
+            // 同一按键若又走普通准心攻击，脚下方块会立即消失并产生表现事件。
+            Assert.IsTrue(intact.activeSelf);
+            Assert.Zero(counter.Count);
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(keyboard);
+        }
+    }
+
+    /// <summary>验证高速油桶在平台各面仅结算一次，且表现位置落在表面。</summary>
+    /// <param name="face">正一表示上面，负一表示下面，零表示侧面。</param>
+    [TestCase(1)]
+    [TestCase(-1)]
+    [TestCase(0)]
+    public void FlightPublishesOnceAtPlatformSurface(int face)
+    {
+        var item = CreateBarrel();
+        Vector3 direction = face == 0 ? Vector3.right : Vector3.up * face;
+        object launch = Invoke(attack, "Aim", item);
+        Vector3 center = intact.transform.position;
+        SetField(launch, "Origin", center + direction * 3);
+        SetField(launch, "Velocity", -direction * 120f);
+        SetField(launch, "Id", 72u);
+        Type type = RuntimeType("Core.Scripts.Gameplay.Interactions.BarrelFlight");
+        var flight = (Component)type.GetMethod("Spawn").Invoke(null,
+            new object[] { item, launch, attack.transform, Field(attack, "network"), presentation, 0.4f });
+        objects.Add(flight.gameObject);
+        // 出手阶段只创建飞行实例，推进两个物理步检查重复结算。
+        Assert.Zero(counter.Count);
+        Invoke(flight, "FixedUpdate");
+        Invoke(flight, "FixedUpdate");
+        Assert.AreEqual(1, counter.Count);
+        Assert.AreEqual(72u, Packet<uint>("ProjectileId"));
+        Assert.IsTrue(Packet<bool>("HasPlatform"));
+        Assert.AreEqual(PlatformId, Packet<int>("PlatformId"));
+        Assert.That(Vector3.Dot(Packet<Vector3>("WorldHitPoint") - center, direction), Is.EqualTo(0.5f).Within(0.01f));
+        Assert.IsFalse(intact.activeSelf);
+    }
+
+    /// <summary>验证命中普通实体只发布一次表面爆炸，保留平台完整状态。</summary>
+    [Test]
+    public void WallImpactHasNoPlatform()
+    {
+        var item = CreateBarrel();
+        var wall = CreateObject("Wall");
+        wall.transform.position = Vector3.one * 5000;
+        wall.AddComponent<BoxCollider>();
+        wall.SetActive(true);
+        Physics.SyncTransforms();
+        object launch = Invoke(attack, "Aim", item);
+        SetField(launch, "Origin", wall.transform.position + Vector3.left * 2);
+        SetField(launch, "Velocity", Vector3.right * 120);
+        var type = RuntimeType("Core.Scripts.Gameplay.Interactions.BarrelFlight");
+        var flight = (Component)type.GetMethod("Spawn").Invoke(null,
+            new object[] { item, launch, attack.transform, Field(attack, "network"), presentation, 1f });
+        objects.Add(flight.gameObject);
+        Invoke(flight, "FixedUpdate");
+        // 补发同一次触发，确认扫掠已完成结算时触发器不会重复播放。
+        Invoke(flight, "OnTriggerEnter", wall.GetComponent<Collider>());
+        Assert.AreEqual(1, counter.Count);
+        Assert.IsFalse(Packet<bool>("HasPlatform"));
+        Assert.That(Packet<Vector3>("WorldHitPoint").x, Is.EqualTo(4999.5f).Within(0.01f));
+        Assert.IsTrue(intact.activeSelf);
+    }
+
+    /// <summary>验证观察端只响应命中包，即使平台缺失或重复收包也只播放一次。</summary>
+    [Test]
+    public void RemoteFlightIgnoresTriggersAndUsesPacketEvenWithoutPlatform()
+    {
+        var item = CreateBarrel();
+        var root = CreateObject("Observer");
+        root.AddComponent(MirrorType("NetworkIdentity"));
+        var observer = root.AddComponent(RuntimeType("Core.Scripts.Networking.Sync.DestructionSync"));
+        SetField(observer, "barrel", item);
+        SetField(observer, "destructionEvent", presentation);
+        object launch = Invoke(attack, "Aim", item);
+        SetField(launch, "Id", 10u);
+        SetField(launch, "LaunchTime", StaticProperty(MirrorType("NetworkTime"), "time"));
+        Invoke(observer, "ReplayLaunch", launch);
+        var flights = (System.Collections.IDictionary)Field(observer, "flights");
+        var flight = (Component)flights[10u];
+        objects.Add(flight.gameObject);
+        Assert.IsFalse(flight.GetComponent<Collider>().enabled);
+        Invoke(flight, "OnTriggerEnter", intact.GetComponent<Collider>());
+        Assert.Zero(counter.Count);
+        object hit = Activator.CreateInstance(RuntimeType("Core.Scripts.SO.AttackRequestPack"));
+        SetField(hit, "AttackType", Field(launch, "AttackType"));
+        SetField(hit, "ProjectileId", 10u);
+        SetField(hit, "WorldHitPoint", Vector3.left);
+        SetField(hit, "HasPlatform", true);
+        // 指定未登记的平台，隔离方块复算与表现通知。
+        SetField(hit, "PlatformId", 9876);
+        Invoke(observer, "ReplayImpact", hit);
+        Invoke(observer, "ReplayImpact", hit);
+        Assert.Zero(flights.Count);
+        Assert.AreEqual(1, counter.Count);
+        Assert.AreEqual(Vector3.left, Packet<Vector3>("WorldHitPoint"));
+        Assert.IsTrue(intact.activeSelf);
     }
 
     private void StopHost()

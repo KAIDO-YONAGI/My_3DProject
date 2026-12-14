@@ -42,10 +42,15 @@ public class RangeLootTests
         {
             string name = "Range" + (operation == 0 ? "Multiply_" : "Add_") + step.ToString("00");
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/GamePlay/Inventory/AttackRange/" + name + ".prefab");
-            Component loot = prefab.GetComponent(RuntimeType("Inventory.AttackRangeLoot"));
-            var fields = new SerializedObject(loot);
-            Assert.That(fields.FindProperty("operation").enumValueIndex, Is.EqualTo(operation), name);
-            Assert.That(fields.FindProperty("value").floatValue,
+            Component loot = prefab.GetComponent(RuntimeType("Gameplay.Inventory.Loot"));
+            var item = new SerializedObject(loot).FindProperty("item").objectReferenceValue;
+            Assert.That(item.name, Is.EqualTo(name));
+            var fields = new SerializedObject(item);
+            Assert.That(fields.FindProperty("icon").objectReferenceValue, Is.Not.Null);
+            var entry = fields.FindProperty("attributes").GetArrayElementAtIndex(0);
+            var type = entry.FindPropertyRelative("type");
+            Assert.That(type.enumNames[type.enumValueIndex], Is.EqualTo(operation == 0 ? "RangeMultiply" : "RangeAdd"));
+            Assert.That(entry.FindPropertyRelative("value").floatValue,
                 Is.EqualTo(operation == 0 ? 1f + step * 0.1f : step * 0.1f).Within(0.0001f), name);
             Assert.That(prefab.GetComponent<Rigidbody>().isKinematic, Is.True, name);
             Assert.That(prefab.GetComponent<Collider>().isTrigger, Is.True, name);
@@ -56,14 +61,82 @@ public class RangeLootTests
         }
     }
 
+    /// <summary>验证详情只显示有效属性并保留配置顺序，且面板在画布边缘仍完整可见。</summary>
+    [Test]
+    public void DetailsRespectAttributeOrderAndCanvasEdges()
+    {
+        var item = ScriptableObject.CreateInstance(RuntimeType("SO.ItemSO"));
+        objects.Add(item);
+        var data = new SerializedObject(item);
+        data.FindProperty("itemName").stringValue = "范围测试";
+        var entries = data.FindProperty("attributes");
+        entries.arraySize = 4;
+        var types = new[] { "Speed", "RangeMultiply", "Damage", "Health" };
+        var values = new[] { 3f, 1f, 0f, 2f };
+        for (int i = 0; i < types.Length; i++)
+        {
+            var entry = entries.GetArrayElementAtIndex(i);
+            var type = entry.FindPropertyRelative("type");
+            type.enumValueIndex = Array.IndexOf(type.enumNames, types[i]);
+            entry.FindPropertyRelative("value").floatValue = values[i];
+        }
+        data.ApplyModifiedPropertiesWithoutUndo();
+        var tooltipType = RuntimeType("Gameplay.Inventory.ItemTooltip");
+        var text = (string)tooltipType.GetMethod("Describe").Invoke(null, new object[] { item });
+        StringAssert.DoesNotContain("范围倍率", text);
+        StringAssert.DoesNotContain("攻击伤害", text);
+        StringAssert.Contains("移动速度", text);
+        Assert.Less(text.IndexOf("移动速度", StringComparison.Ordinal), text.IndexOf("生命值", StringComparison.Ordinal));
+        var canvas = new GameObject("Canvas", typeof(RectTransform)).GetComponent<RectTransform>();
+        objects.Add(canvas.gameObject);
+        canvas.sizeDelta = new Vector2(640, 360);
+        var slot = new GameObject("Slot", typeof(RectTransform)).GetComponent<RectTransform>();
+        slot.SetParent(canvas, false);
+        // 显式指定参数数组，避免 Unity 对象隐式转成布尔值后匹配无参构造重载。
+        var tooltip = Activator.CreateInstance(tooltipType, new object[] { canvas });
+        var panel = (RectTransform)canvas.Find("ItemDetails");
+        // 同时覆盖左上和右下角，验证局部坐标换算及宽高限制。
+        foreach (var edge in new[] { canvas.rect.min, canvas.rect.max })
+        {
+            slot.localPosition = edge;
+            tooltipType.GetMethod("Show").Invoke(tooltip, new object[] { slot, item });
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            foreach (var p in corners) Assert.IsTrue(canvas.rect.Contains(canvas.InverseTransformPoint(p)));
+        }
+    }
+
+    /// <summary>验证不同俯仰角共用固定初速，四十五度同高射程符合配置。</summary>
+    /// <param name="pitch">镜头向上为正的俯仰角，单位为度。</param>
+    [TestCase(0f)]
+    [TestCase(45f)]
+    [TestCase(75f)]
+    [TestCase(-30f)]
+    public void ThrowVelocityUsesConfiguredRange(float pitch)
+    {
+        var item = ScriptableObject.CreateInstance(RuntimeType("SO.ThrowableItemSO"));
+        objects.Add(item);
+        item.GetType().GetField("maxRange").SetValue(item, 32f);
+        item.GetType().GetField("gravity").SetValue(item, 8f);
+        var forward = Quaternion.AngleAxis(-pitch, Vector3.right) * Vector3.forward;
+        var velocity = (Vector3)item.GetType().GetMethod("Velocity").Invoke(item, new object[] { forward });
+        Assert.That(Vector3.Distance(velocity, forward * 16), Is.LessThan(0.0001f));
+        if (pitch != 45f) return;
+        // 从竖直分量求回到出手高度的时刻，再用实际轨迹函数核对水平位移。
+        var launch = Activator.CreateInstance(RuntimeType("SO.ProjectileLaunchPack"));
+        launch.GetType().GetField("Velocity").SetValue(launch, velocity);
+        launch.GetType().GetField("Gravity").SetValue(launch, 8f);
+        var point = (Vector3)launch.GetType().GetMethod("Position").Invoke(launch, new object[] { velocity.y / 4f });
+        Assert.That(Vector3.Distance(point, Vector3.forward * 32), Is.LessThan(0.0001f));
+    }
+
     [Test]
     public void BarrelAndInventoryLootKeepTheSharedBaseAndExistingItemReferences()
     {
-        Type baseType = RuntimeType("Inventory.LootBase");
-        Assert.That(baseType.IsAssignableFrom(RuntimeType("Inventory.Loot")), Is.True);
-        Assert.That(baseType.IsAssignableFrom(RuntimeType("Inventory.AttackRangeLoot")), Is.True);
+        Type baseType = RuntimeType("Gameplay.Inventory.Loot");
+        Assert.That(baseType.IsAssignableFrom(RuntimeType("Gameplay.Inventory.ThrowableLoot")), Is.True);
         GameObject barrel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/GamePlay/Inventory/BarrelLoot.prefab");
-        Component loot = barrel.GetComponent(RuntimeType("Inventory.Loot"));
+        Component loot = barrel.GetComponent(RuntimeType("Gameplay.Inventory.ThrowableLoot"));
         Assert.That(loot.GetType().GetField("item").GetValue(loot), Is.Not.Null);
         Assert.That(loot.GetType().GetField("lootEvent").GetValue(loot), Is.Not.Null);
     }
@@ -85,7 +158,7 @@ public class RangeLootTests
     [Test]
     public void GameplayModuleWiresTheArrowTipToTheFootOrigin()
     {
-        GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/System/NetworkPlayer.prefab");
+        GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Prefabs/Characters/NetworkPlayer.prefab");
         foreach (MonoBehaviour component in player.GetComponents<MonoBehaviour>())
             if (component.GetType().Name == "NetworkIdentity")
                 Assert.That(new SerializedObject(component).FindProperty("_assetId").longValue, Is.GreaterThan(0));
@@ -126,16 +199,16 @@ public class RangeLootTests
         GameObject root = NewObject("RangePickup");
         root.AddComponent<Rigidbody>().isKinematic = true;
         root.AddComponent<SphereCollider>().isTrigger = true;
-        Component loot = root.AddComponent(RuntimeType("Inventory.AttackRangeLoot"));
-        SetField(loot, "value", 1.5f);
+        Component loot = root.AddComponent(RuntimeType("Gameplay.Inventory.Loot"));
+        SetField(loot, "item", AssetDatabase.LoadMainAssetAtPath("Assets/Core/SO/Inventory/AttackRange/RangeMultiply_05.asset"));
         GameObject other = NewObject("PickupVisitor");
         Collider collider = other.AddComponent<BoxCollider>();
-        MethodInfo enter = loot.GetType().BaseType.GetMethod("OnTriggerEnter", Members);
+        MethodInfo enter = loot.GetType().GetMethod("OnTriggerEnter", Members);
         enter.Invoke(loot, new object[] { collider });
         Assert.That(Multiplier(stats), Is.EqualTo(1f));
         other.tag = "Player";
         loot.GetType().GetMethod("LockPickup").Invoke(loot, new object[] { 10f });
-        loot.GetType().BaseType.GetMethod("OnTriggerExit", Members).Invoke(loot, new object[] { collider });
+        loot.GetType().GetMethod("OnTriggerExit", Members).Invoke(loot, new object[] { collider });
         enter.Invoke(loot, new object[] { collider });
         Assert.That(Multiplier(stats), Is.EqualTo(1f));
     }

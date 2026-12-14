@@ -181,11 +181,40 @@ namespace Core.Scripts.VoxelPlatform.Destruction
 
             // 射线命中点常压在方块边界上，只按方块中心距离筛会漏掉命中的那块方块。
             // 因此破坏结算以命中方块中心为圆心，真实命中点单独保留给表现；中心由位置键换算。
+            return DestroyContact(platform, platformId, blockLocalKey, hit.point, radius);
+        }
+
+        /// <summary>由实体接触反查平台和方块，支持从任意表面命中。</summary>
+        /// <param name="collider">实际接触的实体碰撞体。</param>
+        /// <param name="point">表面接触点的世界坐标。</param>
+        /// <param name="radius">投出时确定的水平破坏半径。</param>
+        /// <returns>平台破坏结果，非平台命中只保留表现位置和半径。</returns>
+        public AttackResult DestroyFromContact(Collider collider, Vector3 point, float radius)
+        {
+            var platform = collider.GetComponentInParent<VoxelPlatformRenderer>();
+            if (!platform || !platform.isActiveAndEnabled ||
+                !TryGetRegisteredPlatformId(platform, out int platformId) ||
+                !platform.Runtime.TryGetContactBlock(collider, point, out Vector3Int key))
+                return new AttackResult(point, null, default, default, 0, 0, radius);
+            return DestroyContact(platform, platformId, key, point, radius);
+        }
+
+        /// <summary>统一结算射线和投掷物命中的平台方块。</summary>
+        /// <param name="platform">目标平台渲染器及其运行时数据。</param>
+        /// <param name="platformId">跨端一致的平台编号。</param>
+        /// <param name="blockLocalKey">命中方块在平台中的整数键。</param>
+        /// <param name="point">供表现使用的世界接触点。</param>
+        /// <param name="radius">以米计的水平破坏半径。</param>
+        /// <returns>包含方块中心、真实接触点及破坏数量的结果。</returns>
+        private static AttackResult DestroyContact(VoxelPlatformRenderer platform, int platformId,
+            Vector3Int blockLocalKey, Vector3 point, float radius)
+        {
+            // 以整数键对应的中心结算，避免不同客户端在方块边缘出现半径取舍差异。
             Vector3 blockLocalCenter = VoxelPlatformGeometry.CenterOf(blockLocalKey);
             Vector3 worldBlockCenter = platform.transform.TransformPoint(blockLocalCenter);
             int destroyed = platform.Runtime.DestroyBlocksAroundWorldCenter(worldBlockCenter, radius);
-            Vector3 platformLocalPosition = platform.transform.InverseTransformPoint(hit.point);
-            return new AttackResult(hit.point, worldBlockCenter, platformLocalPosition, blockLocalKey,
+            Vector3 platformLocalPosition = platform.transform.InverseTransformPoint(point);
+            return new AttackResult(point, worldBlockCenter, platformLocalPosition, blockLocalKey,
                 platformId, destroyed, radius);
         }
 

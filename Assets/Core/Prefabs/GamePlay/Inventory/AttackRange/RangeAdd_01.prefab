@@ -125,11 +125,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 6180977956983176742}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 22eae53d8165e5e44a3393e39be19eef, type: 3}
+  m_Script: {fileID: 11500000, guid: e25a5fc30960489c86fb9ec4e5e10aed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  operation: 1
-  value: 0.1
+  item: {fileID: 11400000, guid: fdebe1c6e4f1f0c42afc5e52dde1111c, type: 2}
+  sr: {fileID: 0}
+  lootEvent: {fileID: 11400000, guid: a9554358d7654a9381260e950b35d5fd, type: 2}
+  quantity: 1
 --- !u!114 &8527613993546566240
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,5 +1,6 @@
 using Core.Scripts.Character.Input;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Core.Scripts.Camera
 {
@@ -60,6 +61,8 @@ namespace Core.Scripts.Camera
             }
             else if (lockCursor && input.LockCursorPressed)
             {
+                // 释放光标后，槽位在抬键时才收到点击事件。按下时保留 UI 的光标所有权。
+                if (!IsLocked && EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
                 SetCursorLock(true);
             }
         }

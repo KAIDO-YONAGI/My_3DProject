@@ -4,10 +4,32 @@ using UnityEngine;
 
 namespace Core.Scripts.SO
 {
+    /// <summary>投掷者和观察者共用的飞行快照，编号在所属玩家的同步组件内解析。</summary>
+    public struct ProjectileLaunchPack
+    {
+        public uint Id;
+        public AttackType AttackType;
+        public Vector3 Origin;
+        public Vector3 Velocity;
+        public float Gravity;
+        public float RollSpeed;
+        public float Lifetime;
+        public double LaunchTime;
+
+        /// <summary>用恒定重力解析式计算轨迹，确保预览、本地和远端使用同一时间基准。</summary>
+        /// <param name="seconds">从出手开始累计的飞行秒数。</param>
+        /// <returns>油桶中心的世界坐标。</returns>
+        public Vector3 Position(float seconds) =>
+            Origin + Velocity * seconds + Vector3.down * (0.5f * Gravity * seconds * seconds);
+    }
+
     /// <summary>网络攻击请求与本地表现共用的数据载荷。</summary>
     public struct AttackRequestPack
     {
         public AttackType AttackType;
+        public uint ProjectileId;
+        public Vector3 WorldHitPoint;
+        public bool HasPlatform;
 
         /// <summary>射线真实命中的平台局部位置，用于表现。</summary>
         public Vector3 PlatformLocalPosition;
@@ -20,10 +42,19 @@ namespace Core.Scripts.SO
         public int PlatformId;
 
         /// <summary>创建包含攻击类别、真实命中点、命中方块位置键、伤害、半径和平台 ID 的请求。</summary>
+        /// <param name="attackType">区分普通攻击和油桶的攻击类型。</param>
+        /// <param name="platformLocalPosition">表面接触点的平台局部坐标。</param>
+        /// <param name="platformLocalBlockKey">用于跨端复算的整数方块键。</param>
+        /// <param name="damage">请求携带的伤害值。</param>
+        /// <param name="radius">包含玩家倍率的世界水平半径。</param>
+        /// <param name="platformId">平台登记编号，零代表非平台命中。</param>
         public AttackRequestPack(AttackType attackType, Vector3 platformLocalPosition,
             Vector3Int platformLocalBlockKey, int damage, float radius, int platformId)
         {
             AttackType = attackType;
+            ProjectileId = 0;
+            WorldHitPoint = default;
+            HasPlatform = platformId > 0;
             PlatformLocalPosition = platformLocalPosition;
             PlatformLocalBlockKey = platformLocalBlockKey;
             Damage = damage;
